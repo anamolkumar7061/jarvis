@@ -1,0 +1,4 @@
+<resources>
+    <!-- Dark status-bar icons on the light theme; light icons on the dark theme. -->
+    <bool name="window_light_status_bar">true</bool>
+</resources>

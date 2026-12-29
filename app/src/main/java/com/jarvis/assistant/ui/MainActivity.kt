@@ -31,9 +31,11 @@ class MainActivity : AppCompatActivity() {
         return ctx.createConfigurationContext(conf)
     }
 
-    /** Applies the selected UI language and font scale; recreates only when needed. */
+    /** Applies the selected UI theme, language and font scale; recreates only when needed. */
     fun applyDisplaySettings() {
-        val wanted = when (Settings(this).uiLanguage) {
+        val settings = Settings(this)
+        AppCompatDelegate.setDefaultNightMode(settings.nightMode())
+        val wanted = when (settings.uiLanguage) {
             "hi" -> "hi"
             "en" -> "en"
             else -> ""

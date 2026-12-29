@@ -1,16 +1,16 @@
 <resources>
-    <!-- Minimal futuristic monochrome palette: super black, graphite, charcoal, soft silver. -->
-    <color name="bg">#050505</color>
-    <color name="surface">#111111</color>
-    <color name="surface_high">#1B1B1B</color>
-    <color name="stroke">#2A2A2D</color>
-    <color name="accent">#F5F5F7</color>
-    <color name="on_accent">#050505</color>
-    <color name="accent_dim">#66F5F5F7</color>
-    <color name="accent_faint">#1FF5F5F7</color>
-    <color name="text">#F5F5F7</color>
-    <color name="text_dim">#9A9AA0</color>
-    <color name="ok">#6CC98A</color>
-    <color name="warn">#D9A44A</color>
-    <color name="danger">#C95552</color>
+    <!-- Light theme: super-white background, clean white cards, charcoal typography, subtle silver borders. -->
+    <color name="bg">#F5F5F7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_high">#ECECEF</color>
+    <color name="stroke">#D6D6DC</color>
+    <color name="accent">#111114</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="accent_dim">#88111114</color>
+    <color name="accent_faint">#14111114</color>
+    <color name="text">#111114</color>
+    <color name="text_dim">#606068</color>
+    <color name="ok">#2D7A4E</color>
+    <color name="warn">#9A6A16</color>
+    <color name="danger">#B43B39</color>
 </resources>

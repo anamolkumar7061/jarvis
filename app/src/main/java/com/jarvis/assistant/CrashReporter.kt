@@ -64,6 +64,7 @@ object CrashReporter {
 
 class JarvisApp : Application() {
     override fun onCreate() {
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(Settings(this).nightMode())
         super.onCreate()
         CrashReporter.install(this)
     }

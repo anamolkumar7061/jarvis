@@ -1,6 +1,7 @@
 package com.jarvis.assistant
 
 import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.profile.AssistantProfile
@@ -162,6 +163,18 @@ class Settings(context: Context) {
     var uiLanguage: String
         get() = prefs.getString("ui_language", "system") ?: "system"
         set(v) = prefs.edit().putString("ui_language", if (v in listOf("system", "hi", "en")) v else "system").apply()
+
+    /** Interface theme: "dark" (default), "light" or "system". */
+    var uiTheme: String
+        get() = prefs.getString("ui_theme", "dark") ?: "dark"
+        set(v) = prefs.edit().putString("ui_theme", if (v in listOf("dark", "light", "system")) v else "dark").apply()
+
+    /** AppCompat night mode matching [uiTheme]. */
+    fun nightMode(): Int = when (uiTheme) {
+        "light" -> AppCompatDelegate.MODE_NIGHT_NO
+        "system" -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        else -> AppCompatDelegate.MODE_NIGHT_YES
+    }
 
     /** Larger interface text for readability. */
     var largeFont: Boolean

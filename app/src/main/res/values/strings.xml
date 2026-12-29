@@ -73,6 +73,9 @@
     <string name="settings_permissions">Permissions</string>
     <string name="settings_display">Display &amp; language</string>
     <string name="ui_language">App language</string>
+    <string name="ui_theme_dark">Dark</string>
+    <string name="ui_theme_light">Light</string>
+    <string name="ui_theme_system">System</string>
     <string name="ui_lang_system">System</string>
     <string name="ui_lang_hi">हिन्दी</string>
     <string name="ui_lang_en">English</string>

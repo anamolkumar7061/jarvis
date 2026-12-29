@@ -102,6 +102,13 @@
                     android:orientation="vertical">
 
                     <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/uiThemeChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true" />
+
+                    <com.google.android.material.chip.ChipGroup
                         android:id="@+id/uiLanguageChips"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

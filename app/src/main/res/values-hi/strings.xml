@@ -73,6 +73,9 @@
     <string name="settings_permissions">अनुमतियाँ</string>
     <string name="settings_display">डिस्प्ले और भाषा</string>
     <string name="ui_language">ऐप की भाषा</string>
+    <string name="ui_theme_dark">डार्क</string>
+    <string name="ui_theme_light">लाइट</string>
+    <string name="ui_theme_system">सिस्टम</string>
     <string name="ui_lang_system">सिस्टम</string>
     <string name="ui_lang_hi">हिन्दी</string>
     <string name="ui_lang_en">English</string>

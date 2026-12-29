@@ -56,6 +56,14 @@ class SettingsFragment : Fragment() {
         ui.openProfilesButton.setOnClickListener {
             startActivity(Intent(requireContext(), ProfilesActivity::class.java))
         }
+        ui.uiThemeChips.addChoice(getString(R.string.ui_theme_dark), "dark")
+        ui.uiThemeChips.addChoice(getString(R.string.ui_theme_light), "light")
+        ui.uiThemeChips.addChoice(getString(R.string.ui_theme_system), "system")
+        ui.uiThemeChips.select(settings.uiTheme)
+        ui.uiThemeChips.setOnCheckedStateChangeListener { _, _ ->
+            settings.uiTheme = ui.uiThemeChips.selectedTag ?: "dark"
+            (activity as? MainActivity)?.applyDisplaySettings()
+        }
         ui.uiLanguageChips.addChoice(getString(R.string.ui_lang_system), "system")
         ui.uiLanguageChips.addChoice(getString(R.string.ui_lang_hi), "hi")
         ui.uiLanguageChips.addChoice(getString(R.string.ui_lang_en), "en")
