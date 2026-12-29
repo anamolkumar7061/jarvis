@@ -47,8 +47,8 @@ object AssistantSection {
 
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
-        langChips.addChoice(context.getString(R.string.lang_en), "en")
         langChips.addChoice(context.getString(R.string.lang_hi), "hi")
+        langChips.addChoice(context.getString(R.string.lang_en), "en")
         langChips.select(settings.speechLanguage)
         langHint.setText(langText(settings.speechLanguage))
         langChips.setOnCheckedStateChangeListener { _, _ ->

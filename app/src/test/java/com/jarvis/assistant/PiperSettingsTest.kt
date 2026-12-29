@@ -20,6 +20,14 @@ class PiperSettingsTest {
     }
 
     @Test
+    fun hindiAndPiperHindiAreTheDefaults() {
+        val settings = Settings(ctx)
+        assertEquals("hi", settings.speechLanguage)
+        assertEquals("piper", settings.voiceEngine)
+        assertEquals("priyamvada", settings.piperVoiceId)
+    }
+
+    @Test
     fun piperVoiceSelectionIsPersistedAndUnknownIdsFallBack() {
         val settings = Settings(ctx)
         assertEquals("priyamvada", settings.piperVoiceId)

@@ -22,7 +22,8 @@ import com.jarvis.assistant.service.JarvisService
  */
 class OnboardingActivity : AppCompatActivity() {
 
-    private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH, Setup.Item.VOICE)
+    // Hindi-first offline setup: wake word, streaming speech recognition for Hindi and English, and the Piper Hindi voice.
+    private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.VOSK_HINDI, Setup.Item.VOSK_ENGLISH, Setup.Item.PIPER_VOICE)
 
     private enum class Step { WELCOME, MICROPHONE, PHONE_CONTROL, BACKGROUND, DOWNLOADS, MODEL, DONE }
 

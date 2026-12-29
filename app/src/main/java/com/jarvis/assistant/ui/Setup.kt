@@ -24,11 +24,14 @@ import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.R
+import com.jarvis.assistant.Settings
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.databinding.ItemCheckBinding
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.voice.ModelDownloader
+import com.jarvis.assistant.voice.PiperTts
 import com.jarvis.assistant.voice.SpeechModel
+import com.jarvis.assistant.voice.VoskModels
 import com.jarvis.assistant.voice.WakeModel
 
 /** The things Jarvis needs before it can work, shared by onboarding, home and settings. */
@@ -48,6 +51,9 @@ object Setup {
         WAKE_WORD(R.drawable.ic_wave, R.string.item_wake_title, R.string.item_wake_sub, R.string.download, false),
         SPEECH(R.drawable.ic_mic, R.string.item_speech_title, R.string.item_speech_sub, R.string.download, false),
         VOICE(R.drawable.ic_voice, R.string.item_voice_title, R.string.item_voice_sub, R.string.download, false),
+        VOSK_HINDI(R.drawable.ic_mic, R.string.item_vosk_hi_title, R.string.item_vosk_hi_sub, R.string.download, false),
+        VOSK_ENGLISH(R.drawable.ic_mic, R.string.item_vosk_en_title, R.string.item_vosk_en_sub, R.string.download, false),
+        PIPER_VOICE(R.drawable.ic_voice, R.string.item_piper_title, R.string.item_piper_sub, R.string.download, false),
     }
 
     val PERMISSIONS: Array<String> = buildList {
@@ -63,6 +69,9 @@ object Setup {
         Item.WAKE_WORD -> WakeModel.isInstalled(context)
         Item.SPEECH -> SpeechModel.isInstalled(context)
         Item.VOICE -> Kokoro.isInstalled(context)
+        Item.VOSK_HINDI -> VoskModels.isInstalled(context, VoskModels.HINDI)
+        Item.VOSK_ENGLISH -> VoskModels.isInstalled(context, VoskModels.ENGLISH)
+        Item.PIPER_VOICE -> PiperTts.isReady(context, Settings(context).piperVoiceId)
     }
 
     fun remaining(context: Context) = Item.entries.filter { !isDone(context, it) }
@@ -91,7 +100,8 @@ object Setup {
                 }
             }
             Item.NOTIFICATIONS -> com.jarvis.assistant.notifications.JarvisNotificationListener.openSettings(activity)
-            Item.WAKE_WORD, Item.SPEECH, Item.VOICE -> Downloads.start(activity.applicationContext, item)
+            Item.WAKE_WORD, Item.SPEECH, Item.VOICE, Item.VOSK_HINDI, Item.VOSK_ENGLISH, Item.PIPER_VOICE ->
+                Downloads.start(activity.applicationContext, item)
         }
     }
 
@@ -154,6 +164,12 @@ object Downloads {
                 when (item) {
                     Setup.Item.VOICE -> ModelDownloader.downloadKokoro(context, report)
                     Setup.Item.SPEECH -> ModelDownloader.downloadSpeech(context, report)
+                    Setup.Item.VOSK_HINDI -> ModelDownloader.downloadVosk(context, VoskModels.HINDI, report)
+                    Setup.Item.VOSK_ENGLISH -> ModelDownloader.downloadVosk(context, VoskModels.ENGLISH, report)
+                    Setup.Item.PIPER_VOICE -> {
+                        val piper = com.jarvis.assistant.voice.piperVoice(Settings(context).piperVoiceId)
+                        ModelDownloader.downloadPiper(context, piper, report)
+                    }
                     else -> ModelDownloader.downloadWakeWord(context, report)
                 }
                 null

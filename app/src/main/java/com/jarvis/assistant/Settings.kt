@@ -217,11 +217,11 @@ class Settings(context: Context) {
     // ---- Voice ----
 
     /**
-     * "piper" (Piper Hindi neural voices), "kokoro" (English on-device voice), "system" (Android text-to-speech), or
-     * the id of a cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
+     * "piper" (Piper Hindi neural voices, the default), "kokoro" (English on-device voice), "system" (Android
+     * text-to-speech), or the id of a cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "kokoro")!!
+        get() = prefs.getString("voice_engine", "piper")!!
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
@@ -288,9 +288,13 @@ class Settings(context: Context) {
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
-    /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
+    /**
+     * Reply and recognition language. "hi" (the default) is Hindi-first: Jarvis understands Hindi, Hinglish and
+     * English and replies in Hindi (Vosk Hindi when its model is downloaded, Piper Hindi or Android's Hindi voice).
+     * "en" is all-English (Vosk English / Sherpa English and Kokoro or the phone's English voice).
+     */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
+        get() = prefs.getString("speech_lang", "hi") ?: "hi"
         set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
 
     /** Ask before placing calls or sending messages. */
