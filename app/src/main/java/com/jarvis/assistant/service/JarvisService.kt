@@ -43,6 +43,8 @@ import com.jarvis.assistant.ai.LocalServerManager
 import com.jarvis.assistant.ai.LocalWarmup
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.memory.MemoryStore
+import com.jarvis.assistant.profile.AssistantProfile
+import com.jarvis.assistant.profile.ProfileStore
 import com.jarvis.assistant.persona.DailyGreeting
 import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
@@ -171,6 +173,14 @@ class JarvisService : Service() {
         if (key == "island" && !destroyed) applyIslandSetting()
         // A new listening/reply language: warm up the right offline recognizer when idle.
         if (key == "speech_lang" && !destroyed && state == State.IDLE) { voice.stop(); resumeListening() }
+        // Switching assistant profile changes the wake word and voice live; no restart needed.
+        if (key == "profile_data_v1" && !destroyed) {
+            voice.customWakePhrase = settings.customWakePhrase
+            speaker.profileChanged()
+            if (state == State.IDLE) { voice.stop(); resumeListening() }
+            update(status)
+        }
+        if (key == "low_battery_light_animation" && !destroyed) publishLive()
     }
 
     /** Shows or hides the island to match the setting. Hiding it never stops the task; it only stops being shown. */
@@ -264,10 +274,9 @@ class JarvisService : Service() {
             ACTION_RUN -> intent.getStringExtra(EXTRA_TASK)?.let { runTask(it) }
             ACTION_WAKE_SETTINGS -> {
                 voice.customWakePhrase = settings.customWakePhrase
-                if (state == State.IDLE && voice.hasWakeWord && settings.wakeWordEnabled) {
-                    update("Say \"${settings.wakePromptPhrase}\"")
-                }
+                if (state == State.IDLE) { voice.stop(); resumeListening() }
             }
+            ACTION_REMOVE_TASK -> removeTask()
             ACTION_LISTEN -> if (state == State.IDLE) onWakeWord()
             ACTION_TOGGLE_ISLAND -> settings.showIsland = !settings.showIsland // applied by the preference listener
         }
@@ -371,6 +380,8 @@ class JarvisService : Service() {
      */
     private fun say(text: String, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) {
         if (locked && !public && text != UNLOCK_PROMPT) { main.post(then); return }
+        speaking = true
+        publishLive(words = text)
         val id = ++speechId
         val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening
         if (bargeIn) voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) } else voice.muted = true
@@ -386,6 +397,8 @@ class JarvisService : Service() {
     private fun finishSpeech() {
         val then = afterSpeech ?: return
         afterSpeech = null
+        speaking = false
+        publishLive()
         island { if (it.isShowing) it.speakingDone() }
         then()
     }
@@ -393,18 +406,21 @@ class JarvisService : Service() {
     /** Stops talking now, carrying on as if the speech had finished. */
     private fun stopSpeaking() {
         speechId++
+        speaking = false
         speaker.stop()
-        if (afterSpeech != null) finishSpeech() else island { if (it.isShowing) it.speakingDone() }
+        if (afterSpeech != null) finishSpeech() else { publishLive(); island { if (it.isShowing) it.speakingDone() } }
     }
 
     /** Stops talking now and forgets what was going to happen next (the user has taken over). */
     private fun interruptSpeech() {
         streamerFor?.second?.cancel()
         speechId++
+        speaking = false
         afterSpeech = null
         voice.stopListeningWhileSpeaking()
         voice.muted = false
         speaker.stop()
+        publishLive()
         island { if (it.isShowing) it.speakingDone() }
     }
 
@@ -558,6 +574,7 @@ class JarvisService : Service() {
         planner: IncrementalCommandPlanner? = null,
     ) {
         if (state != State.LISTENING_COMMAND) return
+        if (!text.isNullOrBlank()) publishLive(words = text)
         if (planner != null && streamPlanner !== planner) return
         cancelStreamSettle()
         if (planner != null) {
@@ -661,6 +678,7 @@ class JarvisService : Service() {
     private fun hasStreamedResults(): Boolean = synchronized(streamResults) { streamResults.isNotEmpty() }
 
     private fun onStreamPartial(planner: IncrementalCommandPlanner, text: String) {
+        publishLive(words = text)
         val now = SystemClock.elapsedRealtime()
         applyStreamPlan(planner, text, planner.onPartial(text, now))
     }
@@ -775,7 +793,7 @@ class JarvisService : Service() {
         val id = idCounter.incrementAndGet()
         if (!locked) {
             history.start(id, title, forContext = false)
-            outcomes.forEach { if (it.message.isNotBlank()) history.step(id, it.message) }
+            outcomes.forEach { if (it.message.isNotBlank()) recordStep(id, it.message) }
             history.finish(id, if (ok) "Completed" else "Failed")
         }
         val prefix = greeting.takePrefix()
@@ -841,7 +859,7 @@ class JarvisService : Service() {
                 val memory = aiRouter.memoryContext(task, profile)
                 val message = if (memory.isEmpty()) task else "$memory\n\n$task"
 
-                val session = Llm.newSession(config, chatPrompt(settings.speechLanguage), emptyList())
+                val session = Llm.newSession(config, chatPrompt(settings.speechLanguage, settings.activeProfile), emptyList())
                 session.onStatus { text -> main.post { if (!isStale(id) && !destroyed) update(text) } }
 
                 session.seedHistory(earlier)
@@ -856,7 +874,7 @@ class JarvisService : Service() {
                     }
                 } else null
                 streamerFor = streamer?.let { id to it }
-                history.step(id, "Requested an answer from ${profile.name}.")
+                recordStep(id, "Requested an answer from ${profile.name}.")
                 val turn = try {
                     if (locked || isStale(id) || (settings.aiMode == AiMode.OFFLINE && profile.runtimeClient == null)) return AgentResult(false, "Task stopped.")
                     session.send(message, emptyList()) { delta -> streamer?.onDelta(delta) }
@@ -870,7 +888,7 @@ class JarvisService : Service() {
 
                 val reply = turn.text.trim()
                 if (reply.isNotBlank()) {
-                    history.step(id, "Received the answer.")
+                    recordStep(id, "Received the answer.")
                     aiRouter.report(profile, true)
                     streamer?.finish()
                     return AgentResult(true, reply)
@@ -879,7 +897,7 @@ class JarvisService : Service() {
 
                 note(turn.stopNote ?: "${profile.name} returned an empty reply")
             } catch (e: Throwable) {
-                history.step(id, "The model request failed.")
+                recordStep(id, "The model request failed.")
                 if (isStale(id)) {
                     return AgentResult(false, "Okay, I stopped.")
                 }
@@ -910,7 +928,7 @@ class JarvisService : Service() {
             Thread({
                 try {
                     if (runtime.ensureRunning(20_000)) {
-                        LocalWarmup.warmAsync(runtime, runtime.modelName(), chatPrompt(settings.speechLanguage))
+                        LocalWarmup.warmAsync(runtime, runtime.modelName(), chatPrompt(settings.speechLanguage, settings.activeProfile))
                     }
                 } finally {
                     prestarting = false
@@ -993,7 +1011,7 @@ class JarvisService : Service() {
         val fg = board.foreground()
         val moved = fg != null && board.moveToBackground(fg.id)
         if (moved) {
-            history.step(fg.id, "Moved to the background.")
+            recordStep(fg.id, "Moved to the background.")
             cancelAck()
         }
         interruptedWork = false
@@ -1123,6 +1141,7 @@ class JarvisService : Service() {
         // Do not restart wake-word detection during model processing.
         // This prevents accidental wake-word detections from cancelling a slow Qwen request.
         lastTask = task
+        publishLive(words = task, steps = emptyList())
         island { it.working(board.foreground()?.text ?: task) }
         update("Working on: ${board.foreground()?.text ?: task}")
 
@@ -1151,7 +1170,7 @@ class JarvisService : Service() {
                             val command = requireNotNull(fast)
                             val requiresUnlock = needsUnlock(command)
                             if ((requiresUnlock && !waitForUnlock(id)) || destroyed || isStale(id)) return@withUi FastActionExecutor.Result(true, false, UNLOCK_PROMPT)
-                            fastActions.execute(command, canAct = { !destroyed && !isStale(id) && (!requiresUnlock || !locked) }, recordStep = { history.step(id, it) }) { question -> hostFor(id).ask(question) }
+                            fastActions.execute(command, canAct = { !destroyed && !isStale(id) && (!requiresUnlock || !locked) }, recordStep = { recordStep(id, it) }) { question -> hostFor(id).ask(question) }
                         }
                     }
                 } catch (e: Throwable) {
@@ -1161,13 +1180,13 @@ class JarvisService : Service() {
                 trace.mark("acted")
                 if (outcome.irreversible) board.markIrreversible(id)
                 if (!outcome.handled) {
-                    history.step(id, "The direct command could not handle this request. Trying phone control.")
+                    recordStep(id, "The direct command could not handle this request. Trying phone control.")
                     // Not something Jarvis can do directly (an app it cannot find, say): the model gets it, as it always did.
                     if (fast is FastCommand.OpenApp) failedApp = fast.query to SystemClock.elapsedRealtime()
                     main.post { if (!isStale(id) && !destroyed) runModelTask(task, id, TaskType.PHONE) }
                     return@execute
                 }
-                history.step(id, outcome.message)
+                recordStep(id, outcome.message)
                 val message = learnFromRetry(outcome)
                 main.post { deliver(task, id, AgentResult(outcome.success, message), keepInHistory = keep, via = "instant") }
             }
@@ -1271,13 +1290,66 @@ class JarvisService : Service() {
         pendingAck = null
     }
 
+    // ---- Live UI mirror for the Home orb, spoken words and ✓ step checklist ----
+
+    @Volatile private var speaking = false
+
+    /** Records a completed step and mirrors it to the Home checklist when it belongs to the foreground task. */
+    private fun recordStep(id: Int, label: String) {
+        history.step(id, label)
+        if (board.foreground()?.id == id && !isStale(id)) {
+            publishLive(steps = (live.steps + "✓ $label").takeLast(6))
+        }
+    }
+
+    /** Publishes the current orb phase, live transcript, completed steps and battery state on the main thread. */
+    private fun publishLive(words: String? = null, steps: List<String>? = null) {
+        val run = Runnable {
+            val bm = getSystemService(BatteryManager::class.java)
+            val low = settings.lowBatteryLightAnimation && bm != null && runCatching {
+                val capacity = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                capacity in 1..15 && !bm.isCharging &&
+                    bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) != BatteryManager.BATTERY_STATUS_FULL
+            }.getOrDefault(false)
+            JarvisService.live = LiveUi(
+                words = words ?: JarvisService.live.words,
+                steps = steps ?: JarvisService.live.steps,
+                phase = if (speaking) Phase.SPEAKING else phase,
+                level = when {
+                    speaking -> ({ speaker.level() })
+                    state == State.LISTENING_COMMAND -> ({ voice.level })
+                    else -> ({ null })
+                },
+                lowBattery = low,
+            )
+            liveListener?.invoke()
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) run.run() else main.post(run)
+    }
+
+    /** Removes the current task from the board, the island and task history (Dynamic Island "Remove Task"). */
+    private fun removeTask() {
+        val fg = board.foreground()
+        val id = fg?.id ?: taskId
+        cancelForeground()
+        history.delete(id)
+        lastTask = null
+        lastResult = null
+        state = State.IDLE
+        speaking = false
+        island { it.hide() }
+        publishLive(words = "", steps = emptyList())
+        update("Task removed")
+        resumeListening()
+    }
+
     /** Shows and speaks the result of task [id], unless the user interrupted it meanwhile. */
     private fun deliver(task: String, id: Int, result0: AgentResult, keepInHistory: Boolean, via: String) {
         if (destroyed || isStale(id)) return
         cancelAck()
         val tracked = board.get(id)
         board.finish(id, result0.success, result0.summary)
-        if (!result0.success && via == "model") history.step(id, result0.summary)
+        if (!result0.success && via == "model") recordStep(id, result0.summary)
         history.finish(id, if (result0.success) "Completed" else "Failed")
         when {
             // Finished while the user moved on: say so when Jarvis is free, without taking over the conversation.
@@ -1423,7 +1495,7 @@ class JarvisService : Service() {
     /** Bridges the agent (worker thread) to the voice UI (main thread) for task [id]. */
     private fun hostFor(id: Int) = object : AgentHost {
         override val isCancelled get() = destroyed || locked || isStale(id)
-        override fun recordStep(label: String) = history.step(id, label)
+        override fun recordStep(label: String) = recordStep(id, label)
         override fun onIrreversible() {
             board.markIrreversible(id)
         }
@@ -1475,7 +1547,12 @@ class JarvisService : Service() {
     private fun island(block: (com.jarvis.assistant.ui.TaskIsland) -> Unit) {
         if (locked || !settings.showIsland) return
         JarvisAccessibilityService.instance?.island?.let {
+            it.onOpen = {
+                val app = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { startActivity(app) }
+            }
             it.onStop = { start(this, ACTION_STOP_TASK) }
+            it.onRemoveTask = { start(this, ACTION_REMOVE_TASK) }
             runCatching { block(it) }
         }
     }
@@ -1484,11 +1561,12 @@ class JarvisService : Service() {
         val text = if (locked) "Unlock to view Jarvis" else message
         status = text
         if (state == State.WORKING && !text.startsWith("Working on:")) island { it.status(text) }
-        phase = when (state) {
+        phase = if (speaking) Phase.SPEAKING else when (state) {
             State.IDLE -> Phase.IDLE
             State.LISTENING_COMMAND -> Phase.LISTENING
             State.WORKING -> Phase.WORKING
         }
+        publishLive()
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
         statusListener?.invoke(text)
         JarvisAccessibilityService.instance?.bubble?.refresh()
@@ -1531,6 +1609,7 @@ class JarvisService : Service() {
         const val ACTION_WAKE_SETTINGS = "com.jarvis.assistant.WAKE_SETTINGS"
         const val ACTION_LISTEN = "com.jarvis.assistant.LISTEN"
         const val ACTION_STOP_TASK = "com.jarvis.assistant.STOP_TASK"
+        const val ACTION_REMOVE_TASK = "com.jarvis.assistant.REMOVE_TASK"
         const val ACTION_SHUTDOWN = "com.jarvis.assistant.SHUTDOWN"
         const val ACTION_TOGGLE_ISLAND = "com.jarvis.assistant.TOGGLE_ISLAND"
         const val EXTRA_TASK = "task"
@@ -1552,13 +1631,29 @@ class JarvisService : Service() {
         private const val RETRY_LEARN_MS = 20_000L
         private const val TRIM_RUNNING_CRITICAL = 15 // ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
 
-        /** The chat model's system prompt. It changes only with the language setting, so it stays cacheable. */
-        fun chatPrompt(speechLanguage: String) = "You are Jarvis, a helpful Android phone assistant. " +
-            "Reply naturally and concisely. ${ReplyLanguage.instruction(speechLanguage)} " +
-            "You are in conversation mode and cannot operate the phone in this mode. " +
-            "Never claim you performed a phone action."
+        /** The chat model's system prompt. It changes only with the language and active profile, so it stays cacheable. */
+        fun chatPrompt(speechLanguage: String, profile: AssistantProfile? = null): String {
+            val tone = ProfileStore.TONES.firstOrNull { it.first == profile?.tone }?.second
+            val name = profile?.name?.takeIf { it.isNotBlank() && it != "Jarvis" }
+            return "You are ${name ?: "Jarvis"}, a helpful Android phone assistant. " +
+                "Reply naturally and concisely. " +
+                (if (tone != null) "Use a $tone speaking style. " else "") +
+                (if (name != null) "Do not claim to be Jarvis. " else "") +
+                "${ReplyLanguage.instruction(speechLanguage)} " +
+                "You are in conversation mode and cannot operate the phone in this mode. " +
+                "Never claim you performed a phone action."
+        }
 
-        enum class Phase { OFF, IDLE, LISTENING, WORKING }
+        enum class Phase { OFF, IDLE, LISTENING, WORKING, SPEAKING }
+
+        /** Live state mirrored to the visible Home screen (orb phase, words under the orb, ✓ steps, battery). */
+        data class LiveUi(
+            val words: String = "",
+            val steps: List<String> = emptyList(),
+            val phase: Phase = Phase.OFF,
+            val level: (() -> Float?) = { null },
+            val lowBattery: Boolean = false,
+        )
 
         @Volatile var running = false
             private set
@@ -1570,11 +1665,18 @@ class JarvisService : Service() {
             private set
         @Volatile var lastResult: String? = null
             private set
+        @Volatile var live = LiveUi()
+            private set
         @androidx.annotation.VisibleForTesting
-        fun resetForTest() { lastTask = null; lastResult = null; status = "Off"; phase = Phase.OFF }
+        fun resetForTest() {
+            lastTask = null; lastResult = null; status = "Off"; phase = Phase.OFF
+            live = LiveUi()
+        }
 
         /** Set by the visible activity to mirror status changes. Called on the main thread. */
         var statusListener: ((String) -> Unit)? = null
+        /** Set by HomeFragment to refresh the orb, live transcript and step checklist. */
+        var liveListener: (() -> Unit)? = null
 
         /** Returns false if Jarvis can't start yet because microphone permission is missing. */
         fun start(context: Context, action: String? = null, task: String? = null): Boolean {

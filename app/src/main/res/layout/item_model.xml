@@ -76,6 +76,16 @@
                 android:textColor="@color/text_dim"
                 android:textSize="12sp"
                 tools:text="Claude (Anthropic) · claude-opus-5-5" />
+
+            <TextView
+                android:id="@+id/probeInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/ok"
+                android:textSize="11sp"
+                android:visibility="gone"
+                tools:text="412 ms · Tool calling: yes" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

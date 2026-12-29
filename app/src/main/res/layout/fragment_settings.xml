@@ -24,7 +24,108 @@
             android:text="@string/settings_title"
             tools:ignore="HardcodedText" />
 
-        <!-- Voice -->
+        <!-- Six clean categories instead of one long settings screen. -->
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/sectionTabs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:selectionRequired="true"
+            app:singleSelection="true" />
+
+        <!-- 1. Profile -->
+        <LinearLayout
+            android:id="@+id/sectionProfile"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Jarvis.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_profile" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Jarvis.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/activeProfileName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/text"
+                        android:textSize="18sp"
+                        tools:text="Jarvis" />
+
+                    <TextView
+                        android:id="@+id/activeProfileInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/text_dim"
+                        android:textSize="13sp"
+                        tools:text="Hey Jarvis · Calm" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/openProfilesButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/profiles_title" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                style="@style/Jarvis.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_display" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Jarvis.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/uiLanguageChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/largeFontSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/large_font"
+                        android:textColor="@color/text" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- 2. Voice -->
+        <LinearLayout
+            android:id="@+id/sectionVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
         <TextView
             style="@style/Jarvis.Section"
             android:layout_width="wrap_content"
@@ -360,9 +461,259 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Permissions -->
-        <TextView
-            style="@style/Jarvis.Section"
+        </LinearLayout>
+
+        <!-- 3. Orb -->
+        <LinearLayout
+            android:id="@+id/sectionOrb"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Jarvis.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_orb" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Jarvis.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center_horizontal">
+
+                    <com.jarvis.assistant.ui.ArcReactorView
+                        android:id="@+id/orbPreview"
+                        android:layout_width="180dp"
+                        android:layout_height="180dp"
+                        android:layout_marginTop="8dp" />
+
+                    <TextView
+                        android:id="@+id/orbPreviewLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/text_dim"
+                        android:textSize="13sp"
+                        tools:text="Glow orb · Cyan" />
+
+                    <TextView
+                        style="@style/Jarvis.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/orb_style_label" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/orbStyleChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true" />
+
+                    <TextView
+                        style="@style/Jarvis.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/orb_color" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/orbColorChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true" />
+
+                    <TextView
+                        android:id="@+id/orbSizeLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/orbSize"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="4"
+                        android:valueFrom="96"
+                        android:valueTo="280"
+                        app:labelBehavior="gone"
+                        app:thumbColor="@color/accent"
+                        app:trackColorActive="@color/accent"
+                        app:trackColorInactive="@color/stroke" />
+
+                    <TextView
+                        android:id="@+id/orbGlowLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/orbGlow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="0.05"
+                        android:valueFrom="0"
+                        android:valueTo="1"
+                        app:labelBehavior="gone"
+                        app:thumbColor="@color/accent"
+                        app:trackColorActive="@color/accent"
+                        app:trackColorInactive="@color/stroke" />
+
+                    <TextView
+                        android:id="@+id/orbSpeedLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/orbSpeed"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="0.1"
+                        android:valueFrom="0.4"
+                        android:valueTo="2.0"
+                        app:labelBehavior="gone"
+                        app:thumbColor="@color/accent"
+                        app:trackColorActive="@color/accent"
+                        app:trackColorInactive="@color/stroke" />
+
+                    <TextView
+                        style="@style/Jarvis.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/orb_state_animation" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/orbStateChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/orbStateStyleChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/lowBatterySwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/low_battery_light_animation"
+                        android:textColor="@color/text" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/orbResetButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/reset_orb" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- 4. Island -->
+        <LinearLayout
+            android:id="@+id/sectionIsland"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Jarvis.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_island" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Jarvis.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/islandSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/show_island"
+                        android:textColor="@color/text"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        style="@style/Jarvis.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/island_size" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/islandSizeChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/bubbleSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/show_bubble"
+                        android:textColor="@color/text" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- 5. Models -->
+        <LinearLayout
+            android:id="@+id/sectionModels"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Jarvis.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_models" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/openModelsButton"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/models_title" />
+        </LinearLayout>
+
+        <!-- 6. Permissions & privacy -->
+        <LinearLayout
+            android:id="@+id/sectionPermissions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Jarvis.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/section_permissions"
@@ -378,6 +729,56 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            style="@style/Jarvis.Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/security_center" />
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Jarvis.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/securityStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text"
+                    android:textSize="14sp"
+                    tools:text="API keys protected by Android Keystore" />
+
+                <TextView
+                    android:id="@+id/securityDetails"
+                    style="@style/Jarvis.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    tools:text="Microphone: granted · Accessibility: on" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/confirmSensitiveSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/confirm_sensitive"
+                    android:textColor="@color/text" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/clearCredentialsButton"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/clear_credentials" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <!-- About you -->
@@ -435,23 +836,6 @@
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/islandSwitch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/show_island"
-                    android:textColor="@color/text"
-                    tools:ignore="HardcodedText" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/bubbleSwitch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/show_bubble"
-                    android:textColor="@color/text" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/screenshotSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -484,5 +868,6 @@
             android:text="@string/rerun_setup"
             android:textColor="@color/accent"
             tools:ignore="HardcodedText" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

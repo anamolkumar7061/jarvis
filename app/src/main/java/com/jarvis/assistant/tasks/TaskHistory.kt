@@ -38,6 +38,12 @@ class TaskHistory(context: Context) {
         rows.clear()
     }
 
+    /** Removes a task and its steps from history (used by the island's Remove Task button). */
+    fun delete(id: Int) = write {
+        val row = rows.remove(id) ?: return@write
+        store.delete(MemoryStore.Kind.TASK, row)
+    }
+
     private fun closeRow(row: Long, state: String) {
         if (settings.rememberTasks) store.finishTask(row, state)
         else store.delete(MemoryStore.Kind.TASK, row)

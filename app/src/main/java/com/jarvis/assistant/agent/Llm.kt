@@ -3,6 +3,7 @@ package com.jarvis.assistant.agent
 import com.jarvis.assistant.ApiKind
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.ProviderConfig
+import android.os.SystemClock
 import org.json.JSONObject
 
 /** A tool the model can call, described with a JSON schema. Provider-neutral. */
@@ -56,11 +57,20 @@ interface ChatSession {
 
 object Llm {
     /** Sends a tiny request to check the address, key and model. Returns the reply text; throws on failure. */
-    fun test(config: ProviderConfig): String {
+    data class Probe(val reply: String, val latencyMs: Long, val toolCall: Boolean)
+
+    /** Connection test that also measures latency and checks whether the model can emit a tool call. */
+    fun probe(config: ProviderConfig): Probe {
         val ping = ToolSpec("ping", "Reply received.", obj("ok" to bool("Always true."), required = listOf("ok")))
+        val start = SystemClock.elapsedRealtime()
         val turn = newSession(config, "You are being tested. Reply with the single word OK.", listOf(ping)).send("Say OK.", emptyList())
-        return turn.text.ifBlank { if (turn.toolCalls.isNotEmpty()) "OK (tool call)" else turn.stopNote ?: "OK" }
+        val ms = (SystemClock.elapsedRealtime() - start).coerceAtLeast(1)
+        val toolCall = turn.toolCalls.isNotEmpty()
+        val reply = turn.text.ifBlank { if (toolCall) "OK (tool call)" else turn.stopNote ?: "OK" }
+        return Probe(reply, ms, toolCall)
     }
+
+    fun test(config: ProviderConfig): String = probe(config).reply
 
     fun newSession(config: ProviderConfig, system: String, tools: List<ToolSpec>): ChatSession {
         require(config.runtimeClient != null || Endpoints.secure(config.baseUrl)) { "Update this model to use HTTPS before connecting." }

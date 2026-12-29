@@ -81,7 +81,9 @@ class TaskIslandTest {
         idle(800)
         assertTrue(island.expanded)
         assertEquals(View.VISIBLE, root.findViewById<View>(R.id.expanded).visibility)
-        assertEquals("Stop", text(root, R.id.expPrimary))
+        assertEquals("Open", text(root, R.id.expPrimary))
+        assertEquals("Stop", text(root, R.id.expSecondary))
+        assertEquals("Remove Task", text(root, R.id.expTertiary))
         assertEquals("Send my wife a message on WhatsApp and tell her I love her", text(root, R.id.expTask))
         snapshot(root, "island_expanded.png")
 
@@ -92,7 +94,7 @@ class TaskIslandTest {
 
         var stopped = false
         island.onStop = { stopped = true }
-        root.findViewById<View>(R.id.expPrimary).performClick()
+        root.findViewById<View>(R.id.expSecondary).performClick()
         assertTrue(stopped)
 
         root.findViewById<View>(R.id.expHeader).performClick()
@@ -110,11 +112,34 @@ class TaskIslandTest {
         idle(600)
         root.findViewById<View>(R.id.compact).performClick()
         idle(800)
-        assertEquals("Cancel", text(root, R.id.expPrimary))
+        assertEquals("Cancel", text(root, R.id.expSecondary))
         var cancelled = false
         island.onStop = { cancelled = true }
-        root.findViewById<View>(R.id.expPrimary).performClick()
+        root.findViewById<View>(R.id.expSecondary).performClick()
         assertTrue(cancelled)
+    }
+
+    @Test
+    fun openAndRemoveTaskCallTheirCallbacks() {
+        val service = Robolectric.buildService(JarvisAccessibilityService::class.java).create().get()
+        val island = service.island
+        island.working("Send a message")
+        val root = views(service).single()
+        idle(600)
+        root.findViewById<View>(R.id.compact).performClick()
+        idle(800)
+
+        var opened = false
+        var removed = false
+        island.onOpen = { opened = true }
+        island.onRemoveTask = { removed = true }
+        root.findViewById<View>(R.id.expPrimary).performClick()
+        assertTrue(opened)
+        idle(600)
+        root.findViewById<View>(R.id.compact).performClick()
+        idle(800)
+        root.findViewById<View>(R.id.expTertiary).performClick()
+        assertTrue(removed)
     }
 
     @Test

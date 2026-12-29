@@ -1,6 +1,7 @@
 package com.jarvis.assistant.ui
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +27,10 @@ import com.jarvis.assistant.voice.ModelDownloader
 import com.jarvis.assistant.voice.PIPER_HINDI_VOICES
 import com.jarvis.assistant.voice.PiperTts
 import com.jarvis.assistant.voice.Speaker
+import com.jarvis.assistant.profile.OrbConfig
+import com.jarvis.assistant.profile.OrbState
+import com.jarvis.assistant.profile.OrbStyle
+import com.jarvis.assistant.profile.WakePieces
 
 class SettingsFragment : Fragment() {
 
@@ -44,6 +49,28 @@ class SettingsFragment : Fragment() {
         _ui = FragmentSettingsBinding.inflate(inflater, container, false)
         settings = Settings(requireContext())
         val activity = requireActivity()
+
+        setupSections()
+
+        // Profile / display
+        ui.openProfilesButton.setOnClickListener {
+            startActivity(Intent(requireContext(), ProfilesActivity::class.java))
+        }
+        ui.uiLanguageChips.addChoice(getString(R.string.ui_lang_system), "system")
+        ui.uiLanguageChips.addChoice(getString(R.string.ui_lang_hi), "hi")
+        ui.uiLanguageChips.addChoice(getString(R.string.ui_lang_en), "en")
+        ui.uiLanguageChips.select(settings.uiLanguage)
+        ui.uiLanguageChips.setOnCheckedStateChangeListener { _, _ ->
+            val chosen = ui.uiLanguageChips.selectedTag ?: "system"
+            settings.uiLanguage = chosen
+            (activity as? MainActivity)?.applyDisplaySettings()
+        }
+        ui.largeFontSwitch.isChecked = settings.largeFont
+        ui.largeFontSwitch.setOnCheckedChangeListener { _, v ->
+            settings.largeFont = v
+            (activity as? MainActivity)?.applyDisplaySettings()
+        }
+        ui.openModelsButton.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_models) }
 
         // Voice
         ui.engineChips.addChoice(getString(R.string.engine_piper), PiperTts.ENGINE)
@@ -119,6 +146,12 @@ class SettingsFragment : Fragment() {
         ui.maxSteps.setText(settings.maxSteps.toString())
         ui.islandSwitch.isChecked = settings.showIsland
         ui.islandSwitch.setOnCheckedChangeListener { _, v -> settings.showIsland = v }
+        ui.islandSizeChips.addChoice(getString(R.string.island_size_small), "small")
+        ui.islandSizeChips.addChoice(getString(R.string.island_size_large), "large")
+        ui.islandSizeChips.select(settings.islandSize)
+        ui.islandSizeChips.setOnCheckedStateChangeListener { _, _ ->
+            settings.islandSize = ui.islandSizeChips.selectedTag ?: "small"
+        }
         ui.bubbleSwitch.isChecked = settings.showBubble
         ui.bubbleSwitch.setOnCheckedChangeListener { _, v -> settings.showBubble = v }
         ui.screenshotSwitch.isChecked = settings.allowScreenshots
@@ -127,11 +160,154 @@ class SettingsFragment : Fragment() {
         ui.rerunSetup.setOnClickListener {
             startActivity(Intent(requireContext(), OnboardingActivity::class.java))
         }
+        ui.confirmSensitiveSwitch.isChecked = settings.confirmSensitive
+        ui.confirmSensitiveSwitch.setOnCheckedChangeListener { _, v -> settings.confirmSensitive = v }
+        ui.clearCredentialsButton.setOnClickListener {
+            AlertDialog.Builder(requireContext())
+                .setMessage(R.string.confirm_clear_credentials)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    settings.clearAllCredentials()
+                    refreshSecurity()
+                    Toast.makeText(requireContext(), R.string.done, Toast.LENGTH_SHORT).show()
+                }.setNegativeButton(R.string.cancel, null).show()
+        }
+        setupOrbCustomizer()
+
         // Assistant behaviour: AI mode, voice language, safety and memory switches, on-phone model status.
         runCatching {
-            refreshers += AssistantSection.attach(requireContext(), settings, ui.scroll.getChildAt(0) as ViewGroup)
+            refreshers += AssistantSection.attach(requireContext(), settings, ui.sectionModels)
         }.onFailure { android.util.Log.e("Settings", "could not add the Assistant section", it) }
         return ui.root
+    }
+
+    /** Six clean sections, one visible at a time. */
+    private fun setupSections() {
+        val tabs = listOf(
+            R.string.settings_profile to ui.sectionProfile,
+            R.string.settings_voice to ui.sectionVoice,
+            R.string.settings_orb to ui.sectionOrb,
+            R.string.settings_island to ui.sectionIsland,
+            R.string.settings_models to ui.sectionModels,
+            R.string.settings_permissions to ui.sectionPermissions,
+        )
+        tabs.forEachIndexed { i, (label, _) -> ui.sectionTabs.addChoice(getString(label), i.toString()) }
+        fun show(index: Int) {
+            tabs.forEachIndexed { i, (_, container) -> container.visibility = if (i == index) View.VISIBLE else View.GONE }
+            if (index == 2) refreshOrbPreview()
+        }
+        show(0)
+        ui.sectionTabs.setOnCheckedStateChangeListener { _, _ ->
+            show(ui.sectionTabs.selectedTag?.toIntOrNull() ?: 0)
+        }
+    }
+
+    private val orbStateLabels = listOf(
+        OrbState.IDLE to R.string.orb_state_idle,
+        OrbState.LISTENING to R.string.orb_state_listening,
+        OrbState.THINKING to R.string.orb_state_thinking,
+        OrbState.WORKING to R.string.orb_state_working,
+        OrbState.SPEAKING to R.string.orb_state_speaking,
+    )
+    private val orbStyleNames = listOf(
+        OrbStyle.GLOW to R.string.orb_style_glow,
+        OrbStyle.RINGS to R.string.orb_style_rings,
+        OrbStyle.WAVEFORM to R.string.orb_style_waveform,
+        OrbStyle.PARTICLES to R.string.orb_style_particles,
+        OrbStyle.ARC to R.string.orb_style_arc,
+    )
+    private val orbColorNames = listOf(
+        R.string.orb_color_cyan, R.string.orb_color_amber, R.string.orb_color_mint,
+        R.string.orb_color_violet, R.string.orb_color_coral,
+    )
+    private var chosenOrbState = OrbState.LISTENING
+
+    private fun setupOrbCustomizer() {
+        ui.orbPreview.animate = true
+        orbStyleNames.forEach { (style, label) -> ui.orbStyleChips.addChoice(getString(label), style.name) }
+        OrbConfig.COLORS.forEachIndexed { i, c ->
+            ui.orbColorChips.addView(com.google.android.material.chip.Chip(requireContext()).apply {
+                text = "●"
+                textSize = 20f
+                setTextColor(Color.argb(255, Color.red(c), Color.green(c), Color.blue(c)))
+                tag = i.toString()
+                id = View.generateViewId()
+                isCheckable = true
+                isCheckedIconVisible = false
+            })
+        }
+        orbStateLabels.forEach { (state, label) -> ui.orbStateChips.addChoice(getString(label), state.name) }
+        orbStyleNames.forEach { (style, label) -> ui.orbStateStyleChips.addChoice(getString(label), style.name) }
+
+        val initial = settings.activeOrb
+        ui.orbStyleChips.select(initial.style.name)
+        val colorIdx = OrbConfig.COLORS.indexOf(initial.colorArgb).takeIf { it >= 0 } ?: 0
+        ui.orbColorChips.select(colorIdx.toString())
+        ui.orbSize.value = initial.sizeDp.toFloat()
+        ui.orbGlow.value = initial.glow
+        ui.orbSpeed.value = initial.speed
+        ui.orbStateChips.select(chosenOrbState.name)
+        ui.orbStateStyleChips.select(initial.styleFor(chosenOrbState).name)
+        ui.lowBatterySwitch.isChecked = settings.lowBatteryLightAnimation
+
+        fun saveOrb(update: (OrbConfig) -> OrbConfig) {
+            val next = update(settings.activeOrb).sanitized().copy(colorArgb = settings.activeProfile.colorArgb)
+            settings.activeOrb = next
+            refreshOrbPreview()
+        }
+        ui.orbStyleChips.setOnCheckedStateChangeListener { _, _ ->
+            ui.orbStyleChips.selectedTag?.let { tag ->
+                runCatching { OrbStyle.valueOf(tag) }.getOrNull()?.let { style -> saveOrb { it.copy(style = style) } }
+            }
+        }
+        ui.orbColorChips.setOnCheckedStateChangeListener { _, _ ->
+            val idx = ui.orbColorChips.selectedTag?.toIntOrNull() ?: return@setOnCheckedStateChangeListener
+            val color = OrbConfig.COLORS.getOrElse(idx) { OrbConfig.DEFAULT_COLOR }
+            settings.updateActiveProfile { it.copy(colorArgb = color, orb = it.orb.copy(colorArgb = color)) }
+            refreshOrbPreview()
+        }
+        ui.orbSize.addOnChangeListener { _, v, _ -> saveOrb { it.copy(sizeDp = v.toInt()) } }
+        ui.orbGlow.addOnChangeListener { _, v, _ -> saveOrb { it.copy(glow = v) } }
+        ui.orbSpeed.addOnChangeListener { _, v, _ -> saveOrb { it.copy(speed = v) } }
+        ui.orbStateChips.setOnCheckedStateChangeListener { _, _ ->
+            chosenOrbState = runCatching { OrbState.valueOf(ui.orbStateChips.selectedTag ?: "") }.getOrDefault(OrbState.LISTENING)
+            ui.orbStateStyleChips.select(settings.activeOrb.styleFor(chosenOrbState).name)
+            refreshOrbPreview()
+        }
+        ui.orbStateStyleChips.setOnCheckedStateChangeListener { _, _ ->
+            val style = runCatching { OrbStyle.valueOf(ui.orbStateStyleChips.selectedTag ?: "") }.getOrNull() ?: return@setOnCheckedStateChangeListener
+            saveOrb { it.copy(stateStyles = it.stateStyles + (chosenOrbState to style)) }
+        }
+        ui.lowBatterySwitch.setOnCheckedChangeListener { _, v -> settings.lowBatteryLightAnimation = v }
+        ui.orbResetButton.setOnClickListener {
+            settings.activeOrb = OrbConfig.DEFAULT
+            settings.updateActiveProfile { it.copy(colorArgb = OrbConfig.DEFAULT_COLOR) }
+            ui.orbStyleChips.select(OrbStyle.GLOW.name)
+            ui.orbColorChips.select("0")
+            ui.orbSize.value = OrbConfig.DEFAULT.sizeDp.toFloat()
+            ui.orbGlow.value = OrbConfig.DEFAULT.glow
+            ui.orbSpeed.value = OrbConfig.DEFAULT.speed
+            ui.orbStateStyleChips.select(OrbConfig.DEFAULT.styleFor(chosenOrbState).name)
+            refreshOrbPreview()
+        }
+    }
+
+    private fun refreshOrbPreview() {
+        if (_ui == null) return
+        val profile = settings.activeProfile
+        val orb = settings.activeOrb.copy(colorArgb = profile.colorArgb)
+        ui.activeProfileName.text = profile.name
+        ui.activeProfileInfo.text = "${settings.wakePromptPhrase} · " +
+            (com.jarvis.assistant.profile.ProfileStore.TONES.firstOrNull { it.first == profile.tone }?.second ?: profile.tone)
+        ui.orbPreview.config = orb
+        ui.orbPreview.orbState = chosenOrbState
+        ui.orbPreview.level = null
+        ui.orbPreviewLabel.text = "${getString(orbStyleNames.first { it.first == orb.style }.second)} · " +
+            getString(orbColorNames.getOrElse(OrbConfig.COLORS.indexOf(orb.colorArgb).takeIf { it >= 0 } ?: 0) { R.string.orb_color_cyan })
+        ui.orbSizeLabel.text = getString(R.string.orb_size, orb.sizeDp)
+        ui.orbGlowLabel.text = getString(R.string.orb_glow, (orb.glow * 100).toInt())
+        ui.orbSpeedLabel.text = getString(R.string.orb_speed, orb.speed)
+        val size = (orb.sizeDp * resources.displayMetrics.density).toInt().coerceAtMost((220 * resources.displayMetrics.density).toInt())
+        ui.orbPreview.layoutParams = ui.orbPreview.layoutParams.apply { width = size; height = size }
     }
 
     private fun editWakePhrase() {
@@ -146,8 +322,8 @@ class SettingsFragment : Fragment() {
             .setView(field).setPositiveButton(R.string.save, null).setNegativeButton(R.string.cancel, null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val phrase = WakePhrase.normalize(field.text.toString())
-            if (phrase.isNotEmpty() && !WakePhrase.isValid(phrase)) {
-                field.error = getString(R.string.wake_phrase_invalid)
+            if (phrase.isNotEmpty() && !WakePieces.check(requireContext(), phrase).ok) {
+                field.error = getString(R.string.wake_unsupported)
                 return@setOnClickListener
             }
             settings.customWakePhrase = phrase.takeUnless { it.equals(WakePhrase.DEFAULT, true) || it.equals("Jarvis", true) }.orEmpty()
@@ -167,6 +343,31 @@ class SettingsFragment : Fragment() {
         Downloads.listen(onDownload)
         refreshers.forEach { it() }
         refreshPiperSection()
+        refreshSecurity()
+    }
+
+    /** Honest Security Center status: Keystore protection, permissions and screen-capture disclosure. */
+    private fun refreshSecurity() {
+        if (_ui == null) return
+        val ctx = requireContext()
+        val secrets = com.jarvis.assistant.security.SecretStore
+        val count = secrets.encryptedCount(ctx)
+        val legacy = secrets.legacyPlaintextCount(ctx)
+        ui.securityStatus.text = when {
+            !secrets.available(ctx) -> getString(R.string.credentials_unavailable)
+            count == 0 && legacy == 0 -> getString(R.string.credentials_protected, 0)
+            else -> getString(R.string.credentials_protected, count) +
+                if (legacy > 0) "\n" + getString(R.string.credentials_plaintext, legacy) else ""
+        }
+        ui.securityStatus.setTextColor(ctx.color(if (secrets.available(ctx) && legacy == 0) R.color.ok else R.color.warn))
+        ui.securityDetails.text = getString(
+            R.string.security_perms,
+            getString(if (Setup.isDone(ctx, Setup.Item.MICROPHONE)) R.string.security_granted else R.string.security_denied),
+            getString(if (Setup.isDone(ctx, Setup.Item.PHONE_CONTROL)) R.string.security_on else R.string.security_off),
+            getString(if (Setup.isDone(ctx, Setup.Item.NOTIFICATIONS)) R.string.security_on else R.string.security_off),
+            getString(if (settings.allowScreenshots) R.string.security_on else R.string.security_off),
+        )
+        ui.confirmSensitiveSwitch.isChecked = settings.confirmSensitive
     }
 
     override fun onPause() {

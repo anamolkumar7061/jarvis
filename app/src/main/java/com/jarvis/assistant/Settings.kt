@@ -48,6 +48,10 @@ data class ModelProfile(
     val model: String,
     val effort: String = "medium",
     internal val runtimeClient: OkHttpClient? = null,
+    /** Last successful connection-test latency in milliseconds, 0 when not measured. */
+    val latencyMs: Long = 0L,
+    /** Whether the last connection test observed a tool call; null until tested. */
+    val toolCapable: Boolean? = null,
 ) {
     val preset get() = PROVIDERS.firstOrNull { it.id == providerId } ?: PROVIDERS.last()
     fun toConfig(): ProviderConfig {
@@ -65,17 +69,27 @@ data class ModelProfile(
         .put("id", id).put("name", name).put("provider", providerId).put("base", baseUrl)
         .put("key", apiKey).put("keyProvider", providerId).put("keyOrigin", Endpoints.credentialOrigin(baseUrl))
         .put("model", model).put("effort", effort)
+        .put("latencyMs", latencyMs)
+        .put("toolCapable", if (toolCapable == null) JSONObject.NULL else toolCapable)
+
+    /** Stored form: the raw key is never written into the main preferences file. */
+    fun toStoredJson(): JSONObject {
+        val o = toJson().put("key", "").put("keyRef", com.jarvis.assistant.security.SecretStore.ref(providerId, Endpoints.credentialOrigin(baseUrl)))
+        return o
+    }
 
     companion object {
-        fun fromJson(o: JSONObject) = ModelProfile(
+        fun fromJson(o: JSONObject, resolveKey: (JSONObject) -> String = { it.optString("key") }) = ModelProfile(
             o.getString("id"), o.optString("name"), o.optString("provider", "custom"), o.optString("base"),
-            o.optString("key").takeIf {
+            resolveKey(o).takeIf {
                 // Models saved before keys were tied to their provider and address have neither field; their key was
                 // saved with this provider and address, so it is kept (it was silently dropped, which made a working
                 // Gemini model report "no API key" after updating).
                 !o.has("keyProvider") || (o.optString("keyProvider") == o.optString("provider") &&
                     o.optString("keyOrigin") == Endpoints.credentialOrigin(o.optString("base")))
             }.orEmpty(), o.optString("model"), o.optString("effort", "medium"),
+            latencyMs = o.optLong("latencyMs", 0L),
+            toolCapable = if (o.isNull("toolCapable") || !o.has("toolCapable")) null else o.optBoolean("toolCapable"),
         )
     }
 }
@@ -94,6 +108,10 @@ data class ProviderConfig(
 class Settings(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+
+    init {
+        com.jarvis.assistant.security.SecretStore.migrate(appContext)
+    }
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -216,7 +234,9 @@ class Settings(context: Context) {
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
         val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        return (0 until arr.length()).map { i ->
+            ModelProfile.fromJson(arr.getJSONObject(i)) { o -> com.jarvis.assistant.security.SecretStore.resolve(appContext, o) }
+        }
     }
 
     var primaryId: String?
@@ -245,8 +265,15 @@ class Settings(context: Context) {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>) =
-        prefs.edit().putString("profiles", JSONArray(list.map { it.toJson() }).toString()).apply()
+    private fun writeProfiles(list: List<ModelProfile>) {
+        val secrets = com.jarvis.assistant.security.SecretStore
+        list.forEach { p ->
+            val ref = secrets.ref(p.providerId, Endpoints.credentialOrigin(p.baseUrl))
+            if (p.apiKey.isBlank()) secrets.remove(appContext, ref)
+            else secrets.put(appContext, ref, p.apiKey)
+        }
+        prefs.edit().putString("profiles", JSONArray(list.map { it.toStoredJson() }).toString()).apply()
+    }
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
     private fun migrateLegacyProvider() {
@@ -262,10 +289,29 @@ class Settings(context: Context) {
             )
         }
         val legacyPrimary = prefs.getString("provider", null)
+        writeProfiles(migrated)
         prefs.edit()
-            .putString("profiles", JSONArray(migrated.map { it.toJson() }).toString())
             .putString("primary", migrated.firstOrNull { it.providerId == legacyPrimary }?.id ?: migrated.firstOrNull()?.id)
             .apply()
+    }
+
+    /** Removes every stored API key (both Keystore-encrypted and any legacy plaintext copies). */
+    fun clearAllCredentials() {
+        com.jarvis.assistant.security.SecretStore.clear(appContext)
+        val arr = runCatching { JSONArray(prefs.getString("profiles", "[]")) }.getOrNull()
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.put("key", "")?.remove("keyRef")
+            }
+            prefs.edit().putString("profiles", arr.toString()).apply()
+        }
+        val editor = prefs.edit()
+        prefs.all.keys.forEach { k ->
+            if ((k.startsWith("p.") && k.endsWith(".key")) ||
+                (k.startsWith("tts_") && k.endsWith("_key")) || k == "runtime_key"
+            ) editor.remove(k)
+        }
+        editor.apply()
     }
 
     // ---- Voice ----
@@ -297,7 +343,7 @@ class Settings(context: Context) {
         val preset = CLOUD_VOICES.first { it.id == id }
         return CloudVoiceConfig(
             id = id,
-            apiKey = prefs.getString("tts_${id}_key", "")!!.ifEmpty {
+            apiKey = com.jarvis.assistant.security.SecretStore.get(appContext, "tts_${id}").ifEmpty {
                 when (id) {
                     "openai" -> keyFromModels("openai")
                     "gemini" -> keyFromModels("gemini")
@@ -311,8 +357,8 @@ class Settings(context: Context) {
     }
 
     fun saveCloudVoice(c: CloudVoiceConfig) {
+        com.jarvis.assistant.security.SecretStore.put(appContext, "tts_${c.id}", c.apiKey.trim())
         prefs.edit()
-            .putString("tts_${c.id}_key", c.apiKey.trim())
             .putString("tts_${c.id}_model", c.model.trim())
             .putString("tts_${c.id}_voice", c.voice.trim())
             .putString("tts_${c.id}_url", c.baseUrl.trim().trimEnd('/'))
@@ -397,8 +443,9 @@ class Settings(context: Context) {
 
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
-        get() = prefs.getString("runtime_key", "") ?: ""
-        set(v) = prefs.edit().putString("runtime_key", v).apply()
+        get() = com.jarvis.assistant.security.SecretStore.get(appContext, "runtime_key")
+            .ifEmpty { prefs.getString("runtime_key", "") ?: "" }
+        set(v) = run { com.jarvis.assistant.security.SecretStore.put(appContext, "runtime_key", v); Unit }
 
     /** Minutes without a request before the model is unloaded to free about 1 GB of memory. 0 = keep it loaded. */
     var runtimeKeepWarmMinutes: Int

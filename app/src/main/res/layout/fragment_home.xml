@@ -30,6 +30,7 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/appTitle"
                     style="@style/Jarvis.PageTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -182,6 +183,52 @@
             android:textColor="@color/text_dim"
             android:textSize="15sp"
             tools:text="Say &quot;Hey Jarvis&quot;" />
+
+        <!-- Live spoken words: partial speech while listening, the command while working, the reply while speaking. -->
+        <TextView
+            android:id="@+id/liveWords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:paddingHorizontal="20dp"
+            android:textColor="@color/text"
+            android:textSize="17sp"
+            android:visibility="gone"
+            tools:text="Hey Jarvis, open YouTube" />
+
+        <!-- Completed steps of the current task, each marked with a check. -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/stepsCard"
+            style="@style/Jarvis.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:visibility="gone"
+            app:contentPadding="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/steps_title"
+                    android:textColor="@color/text_dim"
+                    android:textSize="12sp"
+                    tools:ignore="HardcodedText" />
+
+                <LinearLayout
+                    android:id="@+id/stepsList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/lastResult"

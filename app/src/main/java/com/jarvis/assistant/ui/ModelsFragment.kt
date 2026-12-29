@@ -48,6 +48,11 @@ class ModelsFragment : Fragment() {
             row.name.text = profile.name
             row.badge.text = profile.name.firstOrNull()?.uppercase() ?: "?"
             row.detail.text = "${profile.preset.label} · ${profile.model}"
+            val parts = mutableListOf<String>()
+            if (profile.latencyMs > 0) parts += getString(R.string.probe_latency, profile.latencyMs)
+            profile.toolCapable?.let { parts += getString(if (it) R.string.probe_tools_yes else R.string.probe_tools_no) }
+            row.probeInfo.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+            row.probeInfo.text = parts.joinToString(" · ")
             row.primaryTag.visibility = if (isPrimary) View.VISIBLE else View.GONE
             row.star.setIconResource(if (isPrimary) R.drawable.ic_star else R.drawable.ic_star_outline)
             row.star.contentDescription = getString(if (isPrimary) R.string.primary_model else R.string.make_primary)

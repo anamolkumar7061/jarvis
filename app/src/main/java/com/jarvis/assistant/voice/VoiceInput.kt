@@ -492,9 +492,12 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                         wakeStream = null
                         streamPhrase = phrase
                     }
-                    val stream = wakeStream ?: kws.createStream(
-                        if (phrase.isEmpty()) "" else WakePhrase.keyword(context, phrase)
-                    ).also { wakeStream = it }
+                    // Only hand known SentencePiece phrases to the native spotter; an unknown word must
+                    // never throw inside the microphone loop and kill wake-word detection.
+                    val customKeyword = if (phrase.isEmpty() || !com.jarvis.assistant.profile.WakePieces.check(context, phrase).ok) {
+                        ""
+                    } else WakePhrase.keyword(context, phrase)
+                    val stream = wakeStream ?: kws.createStream(customKeyword).also { wakeStream = it }
                     stream.acceptWaveform(samples, SAMPLE_RATE)
                     while (kws.isReady(stream)) {
                         kws.decode(stream)

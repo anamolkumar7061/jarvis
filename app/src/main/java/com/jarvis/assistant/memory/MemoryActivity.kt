@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.EditText
+import androidx.core.widget.doAfterTextChanged
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -26,14 +27,16 @@ class MemoryActivity : AppCompatActivity() {
     private lateinit var list: ListView
     private lateinit var empty: TextView
     private var items: List<MemoryStore.Item> = emptyList()
+    private var shown: List<MemoryStore.Item> = emptyList()
+    private var query = ""
     private val io = Executors.newSingleThreadExecutor()
 
     private val adapter = object : BaseAdapter() {
-        override fun getCount() = items.size
-        override fun getItem(position: Int) = items[position]
-        override fun getItemId(position: Int) = items[position].id
+        override fun getCount() = shown.size
+        override fun getItem(position: Int) = shown[position]
+        override fun getItemId(position: Int) = shown[position].id
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val item = items[position]
+            val item = shown[position]
             val row = (convertView as? LinearLayout) ?: LinearLayout(this@MemoryActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(4), dp(12), dp(4), dp(12))
@@ -66,6 +69,17 @@ class MemoryActivity : AppCompatActivity() {
             setTextColor(color(R.color.text_dim))
             setPadding(0, dp(6), 0, dp(12))
         })
+        val search = EditText(this).apply {
+            hint = getString(R.string.search_memories)
+            setSingleLine()
+            setTextColor(color(R.color.text))
+            setHintTextColor(color(R.color.text_dim))
+            doAfterTextChanged { q ->
+                query = q?.toString()?.trim().orEmpty()
+                applyFilter()
+            }
+        }
+        root.addView(search)
         empty = TextView(this).apply {
             text = getString(if (historyOnly) R.string.history_empty else R.string.memories_empty)
             setTextColor(color(R.color.text_dim))
@@ -112,10 +126,19 @@ class MemoryActivity : AppCompatActivity() {
                     return@runOnUiThread
                 }
                 items = loaded
-                adapter.notifyDataSetChanged()
-                empty.visibility = if (loaded.isEmpty()) View.VISIBLE else View.GONE
+                applyFilter()
             }
         }
+    }
+
+    private fun applyFilter() {
+        shown = if (query.isEmpty()) items else items.filter { item ->
+            val title = MemoryLabels.title(this, item)
+            val detail = MemoryLabels.detail(this, item)
+            title.contains(query, true) || detail.contains(query, true)
+        }
+        adapter.notifyDataSetChanged()
+        empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun edit(item: MemoryStore.Item) {

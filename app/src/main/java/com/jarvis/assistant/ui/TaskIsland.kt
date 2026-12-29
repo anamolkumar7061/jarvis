@@ -3,7 +3,6 @@ package com.jarvis.assistant.ui
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.PixelFormat
 import android.os.Build
@@ -17,6 +16,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import com.jarvis.assistant.R
+import com.jarvis.assistant.Settings
 import com.jarvis.assistant.databinding.ViewIslandBinding
 
 /**
@@ -48,8 +48,12 @@ class TaskIsland(private val service: AccessibilityService) {
     var expanded = false
         private set
 
-    /** Stop the current task (or cancel listening, or stop talking). */
+    /** Open the Jarvis app of the selected assistant. */
+    var onOpen: () -> Unit = {}
+    /** Stop speaking and listening immediately. */
     var onStop: () -> Unit = {}
+    /** Cancel the running task and remove it from history. */
+    var onRemoveTask: () -> Unit = {}
 
     private val dismiss = Runnable { hide() }
     private val autoCollapse = Runnable { collapse() }
@@ -134,7 +138,21 @@ class TaskIsland(private val service: AccessibilityService) {
 
     private fun render() {
         val b = ui ?: create() ?: return
+        val settings = Settings(service)
+        val profile = settings.activeProfile
+        val large = settings.islandSize == "large"
+        val orbConfig = profile.orb.copy(colorArgb = profile.colorArgb)
         val done = mode == Mode.DONE || mode == Mode.FAILED
+
+        // Small / large island size without ever covering the status bar or camera.
+        b.compact.layoutParams.height = ((if (large) 46 else 36) * density).toInt()
+        b.islandText.textSize = if (large) 15f else 13f
+        b.islandOrb.layoutParams.let {
+            it.width = ((if (large) 26 else 20) * density).toInt()
+            it.height = it.width
+        }
+        b.expName.text = profile.name
+        listOf(b.islandOrb, b.expOrb).forEach { it.config = orbConfig }
 
         b.islandOrb.visibility = if (done) View.GONE else View.VISIBLE
         b.islandResult.visibility = if (done) View.VISIBLE else View.GONE
@@ -177,7 +195,11 @@ class TaskIsland(private val service: AccessibilityService) {
         b.expStatus.text = if (mode == Mode.LISTENING) "" else status.takeIf { it != b.expTask.text }.orEmpty()
         b.expStatus.visibility = if (b.expStatus.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 
-        // Buttons
+        // Exactly three controls: Open, Stop, Remove Task.
+        b.expPrimary.setText(R.string.island_open)
+        b.expPrimary.setTextColor(0xFFFFFFFF.toInt())
+        b.expPrimary.setOnClickListener { openApp() }
+
         val stopLabel = when {
             mode == Mode.LISTENING -> service.getString(R.string.cancel)
             mode == Mode.WORKING -> service.getString(R.string.stop)
@@ -185,23 +207,22 @@ class TaskIsland(private val service: AccessibilityService) {
             else -> null
         }
         if (stopLabel != null) {
-            b.expPrimary.text = stopLabel
-            b.expPrimary.setTextColor(if (mode == Mode.WORKING) service.color(R.color.danger) else 0xFFFFFFFF.toInt())
-            b.expPrimary.setOnClickListener { onStop(); if (mode != Mode.WORKING) collapse() }
+            b.expSecondary.text = stopLabel
+            b.expSecondary.setTextColor(if (mode == Mode.WORKING) service.color(R.color.danger) else 0xFFFFFFFF.toInt())
+            b.expSecondary.setOnClickListener { onStop(); if (mode != Mode.WORKING) collapse() }
         } else {
-            b.expPrimary.setText(R.string.dismiss)
-            b.expPrimary.setTextColor(0xFFFFFFFF.toInt())
-            b.expPrimary.setOnClickListener { hide() }
+            b.expSecondary.setText(R.string.dismiss)
+            b.expSecondary.setTextColor(0xFFFFFFFF.toInt())
+            b.expSecondary.setOnClickListener { hide() }
         }
-        b.expSecondary.setText(R.string.open_jarvis)
-        b.expSecondary.setOnClickListener { openApp() }
+        b.expTertiary.setText(R.string.island_remove_task)
+        b.expTertiary.setTextColor(service.color(R.color.text_dim))
+        b.expTertiary.setOnClickListener { onRemoveTask(); hide() }
     }
 
     private fun openApp() {
         collapse()
-        runCatching {
-            service.startActivity(Intent(service, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
+        onOpen()
     }
 
     // ---- Expanding and collapsing ----
@@ -262,7 +283,8 @@ class TaskIsland(private val service: AccessibilityService) {
 
     private fun expandedWidth(): Int {
         val screen = service.resources.displayMetrics.widthPixels
-        return minOf(screen - (12 * density).toInt(), (420 * density).toInt())
+        val maxDp = if (Settings(service).islandSize == "large") 460 else 420
+        return minOf(screen - (12 * density).toInt(), (maxDp * density).toInt())
     }
 
     // ---- Window ----

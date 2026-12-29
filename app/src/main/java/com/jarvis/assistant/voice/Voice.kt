@@ -35,6 +35,12 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
     /** Whether the current speech can report its loudness (everything except Android's voice). */
     @Volatile private var measurable = false
 
+    /** Called after switching assistant profiles so the newly selected voice is ready on the next reply. */
+    fun profileChanged() {
+        if (settings.voiceEngine == PiperTts.ENGINE) PiperTts.warmUp(app, settings.piperVoiceId)
+        else if (settings.voiceEngine == "kokoro") Kokoro.warmUp(app)
+    }
+
     val usingKokoro get() = settings.voiceEngine == "kokoro" && kokoroReady
     val usingPiper get() = piperWanted && piperReady
 

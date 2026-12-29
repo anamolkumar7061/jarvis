@@ -25,6 +25,8 @@ class ModelEditActivity : AppCompatActivity() {
     private var existing: ModelProfile? = null
     private var preset: ProviderPreset = PROVIDERS.first()
     private val efforts = listOf("low", "medium", "high", "xhigh", "max")
+    private var testedLatencyMs = 0L
+    private var testedToolCapable: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,15 +135,22 @@ class ModelEditActivity : AppCompatActivity() {
         ui.testButton.setText(R.string.testing)
         ui.testResult.visibility = View.GONE
         Thread {
-            val result = runCatching { Llm.test(profile.toConfig()) }
+            val result = runCatching { Llm.probe(profile.toConfig()) }
             runOnUiThread {
                 ui.testButton.isEnabled = true
                 ui.testButton.setText(R.string.test_connection)
                 ui.testResult.visibility = View.VISIBLE
-                result.onSuccess {
+                result.onSuccess { p ->
+                    testedLatencyMs = p.latencyMs
+                    testedToolCapable = p.toolCall
+                    val tools = getString(if (p.toolCall) R.string.probe_tools_yes else R.string.probe_tools_no)
                     ui.testResult.setTextColor(color(R.color.ok))
-                    ui.testResult.text = getString(R.string.test_ok, profile.name, it.take(60))
+                    ui.testResult.text = getString(R.string.test_ok, profile.name, p.reply.take(50)) +
+                        "\n${getString(R.string.probe_latency, p.latencyMs)} · $tools"
+                    existing?.let { settings.saveProfile(it.copy(latencyMs = p.latencyMs, toolCapable = p.toolCall)) }
                 }.onFailure {
+                    testedLatencyMs = 0L
+                    testedToolCapable = null
                     ui.testResult.setTextColor(color(R.color.danger))
                     ui.testResult.text = "✗ ${it.message?.take(300) ?: it.javaClass.simpleName}"
                 }
@@ -151,7 +160,7 @@ class ModelEditActivity : AppCompatActivity() {
 
     private fun save() {
         val profile = current() ?: return
-        settings.saveProfile(profile)
+        settings.saveProfile(profile.copy(latencyMs = testedLatencyMs, toolCapable = testedToolCapable))
         if (ui.primarySwitch.isChecked) settings.primaryId = profile.id
         finish()
     }

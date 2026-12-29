@@ -74,6 +74,7 @@
                 android:layout_height="26dp" />
 
             <TextView
+                android:id="@+id/expName"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
@@ -129,6 +130,7 @@
             android:layout_marginTop="16dp"
             android:orientation="horizontal">
 
+            <!-- Exactly three buttons: Open, Stop, Remove Task. -->
             <TextView
                 android:id="@+id/expPrimary"
                 android:layout_width="0dp"
@@ -138,21 +140,34 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                tools:text="Stop" />
+                android:textSize="13sp"
+                tools:text="Open" />
 
             <TextView
                 android:id="@+id/expSecondary"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_island_button"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                tools:text="Open Jarvis" />
+                android:textSize="13sp"
+                tools:text="Stop" />
+
+            <TextView
+                android:id="@+id/expTertiary"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_island_button"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                tools:text="Remove Task" />
         </LinearLayout>
     </LinearLayout>
 </com.jarvis.assistant.ui.IslandFrame>

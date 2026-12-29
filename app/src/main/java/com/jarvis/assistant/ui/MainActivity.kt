@@ -1,8 +1,12 @@
 package com.jarvis.assistant.ui
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import com.jarvis.assistant.R
@@ -13,6 +17,33 @@ import com.jarvis.assistant.databinding.ActivityMainBinding
 class MainActivity : AppCompatActivity() {
 
     private lateinit var ui: ActivityMainBinding
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(withLargeFont(newBase))
+    }
+
+    /** Applies the in-app large-font option without changing the system font setting. */
+    private fun withLargeFont(ctx: Context): Context {
+        if (!Settings(ctx).largeFont) return ctx
+        val conf = Configuration(ctx.resources.configuration).apply {
+            fontScale = (fontScale * 1.25f).coerceAtMost(2.0f)
+        }
+        return ctx.createConfigurationContext(conf)
+    }
+
+    /** Applies the selected UI language and font scale; recreates only when needed. */
+    fun applyDisplaySettings() {
+        val wanted = when (Settings(this).uiLanguage) {
+            "hi" -> "hi"
+            "en" -> "en"
+            else -> ""
+        }
+        val current = runCatching { AppCompatDelegate.getApplicationLocales().toLanguageTags() }.getOrDefault("")
+        if (current != wanted && runCatching {
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(wanted))
+            }.isSuccess) return // setApplicationLocales recreates the Activity itself
+        recreate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
