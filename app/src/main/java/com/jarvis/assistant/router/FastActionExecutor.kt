@@ -32,6 +32,9 @@ import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.contacts.PhoneNumber
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.memory.SensitiveFilter
+import com.jarvis.assistant.notifications.JarvisNotificationListener
+import com.jarvis.assistant.notifications.NotificationReader
+import com.jarvis.assistant.notifications.NotificationStore
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
@@ -162,10 +165,28 @@ class FastActionExecutor(
             val msg = svc.pressKey("lock")
             Result(true, msg.startsWith("Pressed"), if (msg.startsWith("Pressed")) "Locking the screen." else "I couldn't lock the screen.")
         }
+        FastCommand.ReadNotifications -> readNotifications()
         is FastCommand.Ask -> ask(cmd.kind)
         is FastCommand.SetMode -> setMode(cmd.mode)
         is FastCommand.SetLanguage -> setLanguage(cmd.lang)
         is FastCommand.RuntimeControl -> runtimeControl(cmd.action)
+    }
+
+    // ---- Notifications ----
+
+    /** Reads the current notifications aloud; only works after the user grants notification access. */
+    private fun readNotifications(): Result {
+        if (!JarvisNotificationListener.isEnabled(app)) {
+            return Result(
+                true, false,
+                "Notification access isn't turned on. Open Jarvis settings, tap Notification access and allow it.",
+            )
+        }
+        if (!NotificationStore.connected) {
+            return Result(true, false, "Notifications aren't connected yet. Check notification access in Android settings.")
+        }
+        val items = NotificationStore.snapshot()
+        return Result(true, true, NotificationReader.format(items))
     }
 
     // ---- Apps ----

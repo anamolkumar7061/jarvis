@@ -188,6 +188,21 @@ class FastCommandRouterTest {
         assertNull(p("download a movie"))
     }
 
+    @Test fun readingNotificationsAloud() {
+        for (s in listOf(
+            "read my notifications", "read notifications aloud", "read out my notifications", "what are my notifications",
+            "do i have any notifications", "any new notifications", "list notifications", "my notifications padho",
+            "notifications batao", "meri notifications sunao", "koi nayi notification hai kya",
+            "मेरे नोटिफिकेशन पढ़ो", "नोटिफिकेशन बताओ",
+        )) assertEquals(s, FastCommand.ReadNotifications, p(s))
+        // Opening the notification shade is still a press, and chat about notifications is left to the model.
+        assertEquals(FastCommand.Press("notifications"), p("open notifications"))
+        assertEquals(FastCommand.Press("notifications"), p("show notifications"))
+        assertEquals(FastCommand.Press("notifications"), p("check notifications"))
+        assertNull(p("why did I get a notification from my bank"))
+        assertNull(p("turn off notifications for instagram"))
+    }
+
     @Test fun conversationIsNotACommand() {
         assertNull(p("what is the capital of france"))
         assertNull(p("tell me a joke"))

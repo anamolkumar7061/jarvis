@@ -39,6 +39,9 @@ sealed interface FastCommand {
     data class TypeText(val text: String) : FastCommand
     data object Screenshot : FastCommand
     data object LockScreen : FastCommand
+
+    /** "read my notifications": reads the current notifications aloud (needs notification access). */
+    data object ReadNotifications : FastCommand
     data class Ask(val kind: QueryKind) : FastCommand
     data class SetMode(val mode: AiMode) : FastCommand
     data class SetLanguage(val lang: String) : FastCommand

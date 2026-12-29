@@ -44,6 +44,7 @@ object Setup {
         MICROPHONE(R.drawable.ic_mic, R.string.item_mic_title, R.string.item_mic_sub, R.string.allow, true),
         PHONE_CONTROL(R.drawable.ic_touch, R.string.item_control_title, R.string.item_control_sub, R.string.enable, true),
         BACKGROUND(R.drawable.ic_battery, R.string.item_bg_title, R.string.item_bg_sub, R.string.allow, false),
+        NOTIFICATIONS(R.drawable.ic_bell, R.string.item_notif_title, R.string.item_notif_sub, R.string.enable, false),
         WAKE_WORD(R.drawable.ic_wave, R.string.item_wake_title, R.string.item_wake_sub, R.string.download, false),
         SPEECH(R.drawable.ic_mic, R.string.item_speech_title, R.string.item_speech_sub, R.string.download, false),
         VOICE(R.drawable.ic_voice, R.string.item_voice_title, R.string.item_voice_sub, R.string.download, false),
@@ -58,6 +59,7 @@ object Setup {
         Item.MICROPHONE -> ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         Item.PHONE_CONTROL -> isAccessibilityEnabled(context)
         Item.BACKGROUND -> context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+        Item.NOTIFICATIONS -> com.jarvis.assistant.notifications.JarvisNotificationListener.isEnabled(context)
         Item.WAKE_WORD -> WakeModel.isInstalled(context)
         Item.SPEECH -> SpeechModel.isInstalled(context)
         Item.VOICE -> Kokoro.isInstalled(context)
@@ -88,6 +90,7 @@ object Setup {
                     Toast.makeText(activity, R.string.toast_battery, Toast.LENGTH_LONG).show()
                 }
             }
+            Item.NOTIFICATIONS -> com.jarvis.assistant.notifications.JarvisNotificationListener.openSettings(activity)
             Item.WAKE_WORD, Item.SPEECH, Item.VOICE -> Downloads.start(activity.applicationContext, item)
         }
     }

@@ -108,7 +108,10 @@ class SettingsFragment : Fragment() {
 
 
         // Permissions
-        refreshers += Setup.bindRows(activity, ui.permissionRows, listOf(Setup.Item.MICROPHONE, Setup.Item.PHONE_CONTROL, Setup.Item.BACKGROUND))
+        refreshers += Setup.bindRows(
+            activity, ui.permissionRows,
+            listOf(Setup.Item.MICROPHONE, Setup.Item.PHONE_CONTROL, Setup.Item.BACKGROUND, Setup.Item.NOTIFICATIONS),
+        )
 
         // About you
         ui.notes.setText(settings.personalNotes)

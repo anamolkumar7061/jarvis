@@ -1,6 +1,7 @@
 package com.jarvis.assistant.service
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,6 +15,7 @@ import android.content.SharedPreferences
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -45,6 +47,7 @@ import com.jarvis.assistant.persona.DailyGreeting
 import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
 import com.jarvis.assistant.persona.ReplyLanguage
+import com.jarvis.assistant.runtime.DeviceHealth
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.tasks.Interrupt
 import com.jarvis.assistant.tasks.TaskHistory
@@ -491,8 +494,53 @@ class JarvisService : Service() {
         }
     }
 
-    /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
-    private fun wakePrompt(): String = greeting.takeGreeting() ?: ReplyLanguage.yes(settings.speechLanguage)
+    // ---- Low battery / low memory awareness ----
+    private var lastBatteryWarnLevel = -1
+    private var lastBatteryWarnAt = 0L
+    private var lastRamNoticeAt = 0L
+
+    /**
+     * What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?".
+     * When the battery is low (and not charging) or the chosen on-device model is too heavy for this phone, a short
+     * heads-up is added — throttled so it is helpful rather than nagging.
+     */
+    private fun wakePrompt(): String {
+        val base = greeting.takeGreeting() ?: ReplyLanguage.yes(settings.speechLanguage)
+        val notice = healthNotice() ?: return base
+        return "$base $notice"
+    }
+
+    /** A low-battery or low-RAM heads-up for this wake, or null when all is well or it would repeat too soon. */
+    private fun healthNotice(): String? {
+        val now = SystemClock.elapsedRealtime()
+        val language = settings.speechLanguage
+        runCatching {
+            val bm = getSystemService(BatteryManager::class.java)
+            if (bm != null) {
+                val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                val charging = bm.isCharging ||
+                    bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_FULL
+                val warning = DeviceHealth.batteryWarning(level, charging, lastBatteryWarnLevel, lastBatteryWarnAt, now, language = language)
+                if (warning != null) {
+                    lastBatteryWarnLevel = level
+                    lastBatteryWarnAt = now
+                    return warning
+                }
+            }
+        }.onFailure { Log.w(TAG, "battery check skipped", it) }
+
+        if (!settings.embeddedRuntimeEnabled || settings.aiMode == AiMode.ONLINE) return null
+        val (total, low) = deviceRam()
+        val notice = DeviceHealth.ramNotice(runtime.selectedModel(), total, low, lastRamNoticeAt, now, language = language) ?: return null
+        lastRamNoticeAt = now
+        return notice
+    }
+
+    private fun deviceRam(): Pair<Long, Boolean> {
+        val am = getSystemService(ActivityManager::class.java) ?: return 0L to false
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return info.totalMem to am.isLowRamDevice
+    }
 
     /**
      * Offline streaming recognition for the selected language: Vosk Hindi (primary) or Vosk English when installed,
@@ -676,7 +724,10 @@ class JarvisService : Service() {
             main.post {
                 if (destroyed || gen != streamGeneration) return@post
                 synchronized(streamResults) { streamResults.clear() }
-                if (plan.remainder == null) {
+                // A direct action that was not handled (an app Jarvis cannot find, say) is not "done": the model
+                // gets it, exactly as the normal pipeline does.
+                val unhandled = results.filter { !it.second.handled }
+                if (plan.remainder == null && unhandled.isEmpty()) {
                     if (results.isEmpty()) {
                         state = State.IDLE
                         island { it.hide() }
@@ -688,7 +739,11 @@ class JarvisService : Service() {
                         r.message.trim().takeIf { r.handled && it.isNotEmpty() }
                     }.distinct().joinToString(" ")
                     if (note.isNotEmpty()) pendingNote = note
-                    runTask(plan.remainder!!)
+                    val fallback = listOfNotNull(
+                        unhandled.joinToString(" and ") { it.first.step }.takeIf { it.isNotEmpty() },
+                        plan.remainder,
+                    ).joinToString(" and ")
+                    runTask(fallback)
                 }
             }
         }
