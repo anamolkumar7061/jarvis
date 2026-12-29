@@ -1,6 +1,7 @@
 package com.jarvis.assistant.service
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,6 +15,7 @@ import android.content.SharedPreferences
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -45,6 +47,7 @@ import com.jarvis.assistant.persona.DailyGreeting
 import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
 import com.jarvis.assistant.persona.ReplyLanguage
+import com.jarvis.assistant.runtime.DeviceHealth
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.tasks.Interrupt
 import com.jarvis.assistant.tasks.TaskHistory
@@ -59,6 +62,8 @@ import com.jarvis.assistant.router.AppMatcher
 import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.router.FastCommand
 import com.jarvis.assistant.router.FastCommandRouter
+import com.jarvis.assistant.router.IncrementalCommandPlanner
+import com.jarvis.assistant.router.IncrementalCommands
 import com.jarvis.assistant.router.MemoryIntent
 import com.jarvis.assistant.router.MemoryIntentParser
 import com.jarvis.assistant.router.PhraseCorrector
@@ -68,8 +73,10 @@ import com.jarvis.assistant.voice.ReplyStreamer
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.voice.CommandListener
+import com.jarvis.assistant.voice.PiperTts
 import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.VoiceInput
+import com.jarvis.assistant.voice.VoskSpeech
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -123,6 +130,15 @@ class JarvisService : Service() {
     /** The streamed spoken reply of the chat task [first], if one is in progress. Touched only on the main thread, except when set. */
     @Volatile private var streamerFor: Pair<Int, ReplyStreamer>? = null
 
+    // ---- Incremental commands while the user is still speaking (offline streaming recognition) ----
+    // Safe commands (open app, torch, volume, media, camera, time/battery) run on their own single thread, so they
+    // start at once in spoken order and never wait behind a model task. Anything sensitive waits for the final text.
+    private val streamExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "jarvis-stream").apply { isDaemon = true } }
+    @Volatile private var streamGeneration = 0
+    private val streamResults = mutableListOf<Pair<IncrementalCommandPlanner.PlannedCommand, FastActionExecutor.Result>>()
+    @Volatile private var streamPlanner: IncrementalCommandPlanner? = null
+    private var streamSettle: Runnable? = null
+
     /** What the user taught about how they sound ("you too" means "youtube"). Loaded once, off the main thread. */
     @Volatile private var phraseMap: Map<String, String> = emptyMap()
     @Volatile private var phrasesLoaded = false
@@ -135,9 +151,9 @@ class JarvisService : Service() {
             override var lastDate: String?
                 get() = settings.lastGreetingDate
                 set(v) { settings.lastGreetingDate = v }
-        })
+        }, speechLanguage = { settings.speechLanguage })
     }
-    private val acks = Persona.AckPicker()
+    private val acks = Persona.AckPicker(speechLanguage = { settings.speechLanguage })
     private var pendingAck: Runnable? = null
     private val fastActions by lazy { FastActionExecutor(this, settings) { runCatching { memoryStore }.getOrNull() } }
     private val trace = LatencyTrace({ SystemClock.elapsedRealtime() }) { Log.i("JarvisLatency", it) }
@@ -153,6 +169,8 @@ class JarvisService : Service() {
         if (key == "ai_mode" && !destroyed) endPrivateWork()
         // The island switch (Settings or the notification) takes effect at once, also in the middle of a task.
         if (key == "island" && !destroyed) applyIslandSetting()
+        // A new listening/reply language: warm up the right offline recognizer when idle.
+        if (key == "speech_lang" && !destroyed && state == State.IDLE) { voice.stop(); resumeListening() }
     }
 
     /** Shows or hides the island to match the setting. Hiding it never stops the task; it only stops being shown. */
@@ -170,6 +188,8 @@ class JarvisService : Service() {
     private fun endPrivateWork(keepConversation: Boolean = false) {
         board.running().forEach { board.cancel(it.id); history.finish(it.id, "Cancelled") }
         cancelForeground()
+        cancelStreamQueue()
+        streamPlanner = null
         dropStreamer()
         google.cancel()
         voice.cancelCommand()
@@ -197,6 +217,7 @@ class JarvisService : Service() {
         settings = Settings(this)
         speaker = Speaker(this)
         voice = VoiceInput(this) { onWakeWord() }
+        voice.languageProvider = { settings.speechLanguage }
         voice.customWakePhrase = settings.customWakePhrase
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
         runCatching { setupRuntime() }.onFailure { Log.w(TAG, "runtime setup skipped", it) }
@@ -255,9 +276,11 @@ class JarvisService : Service() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        // Android is short of memory: give back the voice model (about 200 MB). It reloads on the next reply.
+        // Android is short of memory: give back the voice and speech models. They reload when next needed.
         if (level >= TRIM_RUNNING_CRITICAL) {
             Kokoro.unload()
+            PiperTts.unload()
+            VoskSpeech.unload()
             // The on-device model needs about 1 GB; it starts again by itself when it is next needed.
             runCatching { runtime.stop("low memory") }
         }
@@ -303,6 +326,9 @@ class JarvisService : Service() {
         status = "Offline"
         statusListener?.invoke(status)
         JarvisAccessibilityService.instance?.bubble?.refresh()
+        cancelStreamQueue()
+        streamPlanner = null
+        streamExecutor.shutdownNow()
         cancelled = true
         taskId++
         activeSession?.cancel()
@@ -312,6 +338,7 @@ class JarvisService : Service() {
             voice.release()
             google.cancel()
             speaker.shutdown()
+            PiperTts.unload()
         }
         runtime.onStatus = null
         runtime.detach(this)
@@ -433,9 +460,18 @@ class JarvisService : Service() {
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
         if (useOfflineAsr) {
+            beginStreamSession()
+            val planner = IncrementalCommandPlanner()
+            streamPlanner = planner
             voice.start()
-            // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
-            voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
+            // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath. Partial text
+            // drives incremental safe commands; the final text runs whatever is left (with normal confirmations).
+            val onPartial: (String) -> Unit = { partial ->
+                if (state == State.LISTENING_COMMAND && streamPlanner === planner) onStreamPartial(planner, partial)
+            }
+            voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000, onPartial) { text ->
+                if (streamPlanner === planner) onHeard(text, followUp, interrupted, planner)
+            }
             if (promptIfQuiet) main.postDelayed({
                 // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
                 if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
@@ -447,7 +483,7 @@ class JarvisService : Service() {
         } else if (settings.aiMode == AiMode.OFFLINE || locked) {
             state = State.IDLE
             resumeListening()
-            update("Unlock Jarvis and type your command, or install offline English recognition.")
+            update("Unlock Jarvis and type your command, or download offline speech recognition in Settings.")
         } else {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
@@ -458,16 +494,118 @@ class JarvisService : Service() {
         }
     }
 
-    /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
-    private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
+    // ---- Low battery / low memory awareness ----
+    private var lastBatteryWarnLevel = -1
+    private var lastBatteryWarnAt = 0L
+    private var lastRamNoticeAt = 0L
 
-    /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
-    private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
+    /**
+     * What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?".
+     * When the battery is low (and not charging) or the chosen on-device model is too heavy for this phone, a short
+     * heads-up is added — throttled so it is helpful rather than nagging.
+     */
+    private fun wakePrompt(): String {
+        val base = greeting.takeGreeting() ?: ReplyLanguage.yes(settings.speechLanguage)
+        val notice = healthNotice() ?: return base
+        return "$base $notice"
+    }
+
+    /** A low-battery or low-RAM heads-up for this wake, or null when all is well or it would repeat too soon. */
+    private fun healthNotice(): String? {
+        val now = SystemClock.elapsedRealtime()
+        val language = settings.speechLanguage
+        runCatching {
+            val bm = getSystemService(BatteryManager::class.java)
+            if (bm != null) {
+                val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                val charging = bm.isCharging ||
+                    bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_FULL
+                val warning = DeviceHealth.batteryWarning(level, charging, lastBatteryWarnLevel, lastBatteryWarnAt, now, language = language)
+                if (warning != null) {
+                    lastBatteryWarnLevel = level
+                    lastBatteryWarnAt = now
+                    return warning
+                }
+            }
+        }.onFailure { Log.w(TAG, "battery check skipped", it) }
+
+        if (!settings.embeddedRuntimeEnabled || settings.aiMode == AiMode.ONLINE) return null
+        val (total, low) = deviceRam()
+        val notice = DeviceHealth.ramNotice(runtime.selectedModel(), total, low, lastRamNoticeAt, now, language = language) ?: return null
+        lastRamNoticeAt = now
+        return notice
+    }
+
+    private fun deviceRam(): Pair<Long, Boolean> {
+        val am = getSystemService(ActivityManager::class.java) ?: return 0L to false
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return info.totalMem to am.isLowRamDevice
+    }
+
+    /**
+     * Offline streaming recognition for the selected language: Vosk Hindi (primary) or Vosk English when installed,
+     * with the Sherpa English recognizer as fallback. Google's recognizer is only used online when no offline model
+     * is installed.
+     */
+    private val useOfflineAsr get() = voice.canTranscribe
 
     private fun googleLanguage(): String = ReplyLanguage.recognizerTag(settings.speechLanguage)
 
-    private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
+    private fun onHeard(
+        text: String?,
+        followUp: Boolean = false,
+        interrupted: Boolean = false,
+        planner: IncrementalCommandPlanner? = null,
+    ) {
         if (state != State.LISTENING_COMMAND) return
+        if (planner != null && streamPlanner !== planner) return
+        cancelStreamSettle()
+        if (planner != null) {
+            val plan = if (text.isNullOrBlank()) null else planner.onFinal(text, SystemClock.elapsedRealtime())
+            if (plan == null) {
+                // Nothing recognised: drop whatever was waiting and let the usual "didn't catch that" path run.
+                streamPlanner = null
+                cancelStreamQueue()
+            } else {
+                streamPlanner = null
+                // A one-word interruption is almost always "stop", "wait" or "no", often half drowned out by
+                // Jarvis's voice. Don't act on it; just listen for what comes next.
+                val oneWordNoise = interrupted && VoiceInput.words(text!!).size <= 1 && !VoiceInput.isStopCommand(text) && !plan.stop
+                if (!oneWordNoise) {
+                    if (plan.cancelled) {
+                        // "... nahi" with nothing after it: the request was retracted.
+                        cancelStreamQueue()
+                        if (interruptedWork) resumeWork()
+                        else {
+                            state = State.IDLE
+                            island { it.hide() }
+                            resumeListening()
+                        }
+                        return
+                    }
+                    val hasWork = plan.execute.isNotEmpty() || plan.remainder != null || hasStreamedResults()
+                    if (plan.stop) {
+                        // Stop queued early commands and a running task now. A command spoken after "ruko" still runs.
+                        cancelStreamQueue()
+                        val said = stopForegroundForStream()
+                        if (!hasWork) {
+                            state = State.IDLE
+                            island { it.hide() }
+                            update(said ?: "Okay")
+                            if (said != null && said != "Cancelled.") {
+                                say(said, interruptible = true, public = true) { resumeListening() }
+                            } else resumeListening()
+                            return
+                        }
+                    }
+                    if (hasWork) {
+                        completeStreamed(plan)
+                        return
+                    }
+                    if (plan.stop) return
+                }
+            }
+        }
         when {
             // A one-word interruption is almost always "stop", "wait" or "no", often half drowned out
             // by Jarvis's voice. Don't act on it; just listen for what comes next.
@@ -487,15 +625,168 @@ class JarvisService : Service() {
                 say("Sorry, I didn't catch that.", interruptible = true, public = true) { island { it.hide() }; resumeListening() }
             }
             VoiceInput.isStopCommand(text) -> {
-                val said = cancelForeground()
-                interruptedWork = false
-                heldDelivery = null
+                cancelStreamQueue()
+                val said = stopForegroundForStream()
                 state = State.IDLE
                 island { it.hide() }
                 update(said ?: "Okay")
                 if (said != null && said != "Cancelled.") say(said, interruptible = true, public = true) { resumeListening() } else resumeListening()
             }
             else -> runTask(text)
+        }
+    }
+
+    // ---- Incremental commands: helpers ----
+
+    /** Starts a fresh listening session: anything queued from an earlier sentence is no longer allowed to run. */
+    private fun beginStreamSession() {
+        streamGeneration++
+        cancelStreamSettle()
+        synchronized(streamResults) { streamResults.clear() }
+        streamPlanner = null
+    }
+
+    private fun cancelStreamSettle() {
+        streamSettle?.let { main.removeCallbacks(it) }
+        streamSettle = null
+    }
+
+    /** Drops all queued/collected streamed actions; a task already running in the executor is stopped at its next check. */
+    private fun cancelStreamQueue() {
+        streamGeneration++
+        cancelStreamSettle()
+        synchronized(streamResults) { streamResults.clear() }
+    }
+
+    private fun hasStreamedResults(): Boolean = synchronized(streamResults) { streamResults.isNotEmpty() }
+
+    private fun onStreamPartial(planner: IncrementalCommandPlanner, text: String) {
+        val now = SystemClock.elapsedRealtime()
+        applyStreamPlan(planner, text, planner.onPartial(text, now))
+    }
+
+    private fun applyStreamPlan(planner: IncrementalCommandPlanner, text: String, plan: IncrementalCommandPlanner.PartialPlan) {
+        cancelStreamSettle()
+        if (plan.stop) {
+            // "रुको"/"ruko" in the middle of a sentence: stop everything queued and a running task, instantly.
+            cancelStreamQueue()
+            stopForegroundForStream()
+        }
+        plan.execute.forEach { submitStreamed(it) }
+        val wait = plan.settleInMs
+        if (wait != null) {
+            val tick = Runnable {
+                if (state == State.LISTENING_COMMAND && streamPlanner === planner) {
+                    applyStreamPlan(planner, text, planner.onPartial(text, SystemClock.elapsedRealtime()))
+                }
+            }
+            streamSettle = tick
+            main.postDelayed(tick, wait)
+        }
+    }
+
+    /** Runs one safe early command on the stream thread, in spoken order, and keeps its result for the final reply. */
+    private fun submitStreamed(planned: IncrementalCommandPlanner.PlannedCommand) {
+        val gen = streamGeneration
+        streamExecutor.execute {
+            if (destroyed || gen != streamGeneration) return@execute
+            val outcome = try {
+                fastActions.execute(
+                    planned.command,
+                    recordStep = {},
+                    canAct = { !destroyed && gen == streamGeneration },
+                    asker = null,
+                )
+            } catch (e: Throwable) {
+                Log.e(TAG, "streamed action failed", e)
+                FastActionExecutor.Result(true, false, "Something went wrong.")
+            }
+            if (gen != streamGeneration) return@execute
+            synchronized(streamResults) { streamResults.add(planned to outcome) }
+        }
+    }
+
+    /** Cancels a running foreground task/routine for a spoken stop; returns what to say, or null if nothing ran. */
+    private fun stopForegroundForStream(): String? {
+        interruptedWork = false
+        heldDelivery = null
+        return if (board.foreground() != null || pausedRoutine != null) cancelForeground() else null
+    }
+
+    /** Runs the remaining safe commands of the final sentence, then replies or hands the rest to the normal pipeline. */
+    private fun completeStreamed(plan: IncrementalCommandPlanner.FinalPlan) {
+        cancelStreamSettle()
+        val gen = streamGeneration
+        plan.execute.forEach { submitStreamed(it) }
+        // A barrier on the same single thread: all early and final safe actions have finished, in order, before this.
+        streamExecutor.execute {
+            val results = synchronized(streamResults) { streamResults.toList() }
+            main.post {
+                if (destroyed || gen != streamGeneration) return@post
+                synchronized(streamResults) { streamResults.clear() }
+                // A direct action that was not handled (an app Jarvis cannot find, say) is not "done": the model
+                // gets it, exactly as the normal pipeline does.
+                val unhandled = results.filter { !it.second.handled }
+                if (plan.remainder == null && unhandled.isEmpty()) {
+                    if (results.isEmpty()) {
+                        state = State.IDLE
+                        island { it.hide() }
+                        resumeListening()
+                    } else deliverStreamed(results)
+                } else {
+                    // Tell the rest of the pipeline what already happened, so the reply mentions it once.
+                    val note = results.mapNotNull { (_, r) ->
+                        r.message.trim().takeIf { r.handled && it.isNotEmpty() }
+                    }.distinct().joinToString(" ")
+                    if (note.isNotEmpty()) pendingNote = note
+                    val fallback = listOfNotNull(
+                        unhandled.joinToString(" and ") { it.first.step }.takeIf { it.isNotEmpty() },
+                        plan.remainder,
+                    ).joinToString(" and ")
+                    runTask(fallback)
+                }
+            }
+        }
+    }
+
+    /** Replies for a sentence that was fully handled by streamed safe commands (e.g. "YouTube kholo, torch jalao"). */
+    private fun deliverStreamed(results: List<Pair<IncrementalCommandPlanner.PlannedCommand, FastActionExecutor.Result>>) {
+        if (destroyed) return
+        val outcomes = results.map { it.second }
+        val messages = outcomes.filter { it.handled }.map { it.message.trim() }.filter { it.isNotEmpty() }
+            .fold(mutableListOf<String>()) { acc, m -> if (acc.lastOrNull() != m) acc.add(m); acc }
+        val ok = outcomes.all { it.success }
+        val summary = messages.joinToString(" ").ifEmpty { "Done." }
+        // An app/camera command takes over the screen like a normal phone task; volume/torch/media do not.
+        if (results.any { IncrementalCommands.opensSomething(it.first.command) }) {
+            board.foreground()?.let { fg ->
+                board.cancel(fg.id)
+                history.finish(fg.id, "Cancelled")
+                activeSession?.cancel()
+                activeSession = null
+            }
+        }
+        cancelAck()
+        voice.cancelCommand()
+        interruptedWork = false
+        heldDelivery = null
+        pendingNote = null
+        val title = results.joinToString(" and ") { it.first.step }
+        val id = idCounter.incrementAndGet()
+        if (!locked) {
+            history.start(id, title, forContext = false)
+            outcomes.forEach { if (it.message.isNotBlank()) history.step(id, it.message) }
+            history.finish(id, if (ok) "Completed" else "Failed")
+        }
+        val prefix = greeting.takePrefix()
+        val spoken = listOfNotNull(prefix, summary).joinToString(" ")
+        lastResult = spoken.takeUnless { locked }
+        state = State.WORKING
+        island { it.finish(ok, summary) }
+        update(summary)
+        say(spoken, interruptible = true) {
+            state = State.IDLE
+            afterReply()
         }
     }
 
@@ -619,7 +910,7 @@ class JarvisService : Service() {
             Thread({
                 try {
                     if (runtime.ensureRunning(20_000)) {
-                        LocalWarmup.warmAsync(runtime, RuntimeConfig.MODEL_NAME, chatPrompt(settings.speechLanguage))
+                        LocalWarmup.warmAsync(runtime, runtime.modelName(), chatPrompt(settings.speechLanguage))
                     }
                 } finally {
                     prestarting = false

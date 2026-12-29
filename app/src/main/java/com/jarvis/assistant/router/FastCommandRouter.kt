@@ -17,6 +17,13 @@ object FastCommandRouter {
     private val HOME = Regex("""^(?:go |press |take me |navigate |show )?(?:to )?(?:the )?home(?: screen| button| page)?(?: par| pe)?(?: jao| ja| chalo| karo| kar do| dikhao)?$""")
     private val RECENTS = Regex("""^(?:open |show |go to )?(?:the )?(?:recent apps?|recents?|app switcher)(?: kholo| dikhao| karo)?$""")
     private val NOTIFICATIONS = Regex("""^(?:open |show |pull down |check )?(?:the )?(?:my )?notifications?(?: panel| shade| bar| drawer)?(?: kholo| dikhao| dikha do| karo)?$""")
+    private val READ_NOTIFICATIONS = Regex(
+        """^(?:please )?(?:read|read out|read aloud|read me|tell me|batao|sunao|padho) (?:my |mere |meri |me |the |all |new |unread )*notifications?(?: aloud| out| padho| padho na| batao| bata do| sunao| bolo| kya hain?)?$""" +
+            """|^(?:what(?: are| s|s| is)?|any|list) (?:my |mere |meri |the |all |new |unread )*notifications?(?: kya hain?| hain kya)?$""" +
+            """|^(?:do i have|have i got) (?:any )?(?:my |mere |meri |the |all |new |unread )*notifications?(?: hain? kya| hai kya| hain?)?$""" +
+            """|^(?:my |mere |meri |the |all |new |unread )*notifications? (?:padho|padho na|batao|bata do|sunao|bolo|read karo|read kar do)$""" +
+            """|^(?:koi|kya koi) (?:new |nayi )?(?:notifications?|notification)(?: hain? kya| hai kya| hain?)?$""",
+    )
     private val QUICK_SETTINGS = Regex("""^(?:open |show |pull down )?(?:the )?quick settings?(?: panel)?(?: kholo| dikhao)?$""")
     private val SCREENSHOT = Regex("""^(?:take |capture |grab )?(?:a )?(?:screenshot|screen shot|screen capture)(?: lo| le| karo| kar do| lena)?$""")
     private val LOCK = Regex("""^lock(?: the)?(?: phone| screen| device| mobile)?(?: karo| kar do)?$|^(?:phone|screen) lock(?: karo| kar do)?$""")
@@ -103,6 +110,7 @@ object FastCommandRouter {
             else -> return null
         }
         return mode(t) ?: language(t, words) ?: runtime(t)
+            ?: readNotifications(t)
             ?: press(t) ?: screenshotOrLock(t) ?: scroll(words)
             ?: volume(t, words) ?: flashlight(words) ?: media(words)
             ?: query(t) ?: timerOrAlarm(t, words) ?: dial(t) ?: callContact(t)
@@ -136,6 +144,9 @@ object FastCommandRouter {
         if (!explicit) return null
         return FastCommand.SetLanguage(if (m.groupValues[1] == "english") "en" else "hi")
     }
+
+    private fun readNotifications(t: String): FastCommand? =
+        if (READ_NOTIFICATIONS.matches(t)) FastCommand.ReadNotifications else null
 
     private fun press(t: String): FastCommand? = when {
         BACK.matches(t) -> FastCommand.Press("back")

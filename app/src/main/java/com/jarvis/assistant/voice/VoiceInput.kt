@@ -22,6 +22,7 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import org.vosk.Recognizer
 import java.io.File
 
 /** The "Hey Jarvis" keyword model: a 17 MB download, of which only ~5 MB of int8 files are kept. */
@@ -130,7 +131,19 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     // after it's said, so this is replayed into the transcriber to catch words said straight after it.
     private val recent = ArrayDeque<FloatArray>()
 
-    val canTranscribe get() = recognizer != null
+    /**
+     * Supplies the current command language ("en" or "hi"). Read on every use, so a change in Settings applies at
+     * once without reloading. In "en" mode Vosk English is used when installed, otherwise the Sherpa English
+     * recognizer; in "hi" mode Vosk Hindi is required. The wake word keeps using the Sherpa keyword spotter.
+     */
+    @Volatile var languageProvider: () -> String = { "en" }
+
+    private val speechLanguage: String get() = languageProvider()
+
+    /** True when an offline recognizer is available for [speechLanguage]: Vosk (preferred) or Sherpa English. */
+    val canTranscribe: Boolean
+        get() = VoskModels.isInstalled(context, VoskModels.forLanguage(speechLanguage)) ||
+            (speechLanguage == "en" && recognizer != null)
 
     /** Whether the microphone is open. */
     val isListening get() = running
@@ -216,10 +229,22 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     errors += "Offline speech recognition couldn't start; using Google's instead."
                 }
             }
+            // Warm up the Vosk model for the selected language (once), so the first command starts without a pause.
+            if (!released) {
+                val info = VoskModels.forLanguage(speechLanguage)
+                if (VoskModels.isInstalled(context, info)) {
+                    VoskSpeech.preload(context, speechLanguage)
+                    // English still works through the Sherpa recognizer if Vosk failed, so only report without it.
+                    if (VoskSpeech.lastError != null && !(speechLanguage == "en" && recognizer != null)) {
+                        errors += VoskSpeech.lastError!!
+                    }
+                }
+            }
             if (released) {
                 // Turned off while loading: free what was just loaded and stay quiet.
                 spotter?.release(); spotter = null
                 recognizer?.release(); recognizer = null
+                VoskSpeech.unload()
                 return@Thread
             }
             main.post { if (!released) ready(errors.firstOrNull()) }
@@ -228,7 +253,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Opens the microphone and starts listening (for the wake word, and for commands when asked). */
     fun start() {
-        if (released || running || (spotter == null && recognizer == null)) return
+        if (released || running || (spotter == null && !canTranscribe)) return
         running = true
         val gen = ++generation
         thread = Thread({ loop(gen) }, "jarvis-mic").apply { start() }
@@ -248,17 +273,30 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         cancelCommand()
         spotter?.release(); spotter = null
         recognizer?.release(); recognizer = null
+        VoskSpeech.unload()
     }
 
     /**
-     * Transcribe what the user says next. [onResult] gets the text, or null if nothing was said
-     * within [silenceTimeoutMs]. Requires the speech model ([canTranscribe]).
+     * Transcribe what the user says next. [onPartial] receives the text recognised so far on the main thread each
+     * time it changes (streaming); [onResult] gets the final text, or null if nothing was said within
+     * [silenceTimeoutMs]. Requires an offline recognizer ([canTranscribe]). Vosk is preferred when its model for
+     * [speechLanguage] is installed, otherwise the Sherpa English recognizer is used for English.
      */
-    fun listenForCommand(silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
-        val asr = recognizer ?: run { onResult(null); return }
+    fun listenForCommand(
+        silenceTimeoutMs: Long = 7000,
+        onPartial: ((String) -> Unit)? = null,
+        onResult: (String?) -> Unit,
+    ) {
+        val vosk = if (VoskModels.isInstalled(context, VoskModels.forLanguage(speechLanguage))) {
+            VoskSpeech.recognizer(context, speechLanguage)
+        } else null
+        val asr = if (vosk == null) recognizer?.takeIf { speechLanguage == "en" } else null
+        if (vosk == null && asr == null) { onResult(null); return }
         synchronized(lock) {
-            command?.stream?.release()
-            command = CommandSession(asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
+            command?.close()
+            command = CommandSession(
+                asr?.createStream(""), vosk, silenceTimeoutMs, onResult, onPartial, echoToStrip, capturedPhrase,
+            ).apply {
                 pending.addAll(afterWake) // replay what was said right after the wake word
             }
             afterWake.clear()
@@ -270,14 +308,41 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     fun cancelCommand() {
-        synchronized(lock) { command?.stream?.release(); command = null; capturing = false; afterWake.clear(); echoToStrip = null; capturedPhrase = "" }
+        synchronized(lock) {
+            command?.cancelled = true
+            command?.close()
+            command = null
+            capturing = false
+            afterWake.clear()
+            echoToStrip = null
+            capturedPhrase = ""
+        }
     }
 
-    private class CommandSession(val stream: OnlineStream, val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String) {
+    private class CommandSession(
+        val stream: OnlineStream?,
+        val vosk: Recognizer?,
+        val silenceTimeoutMs: Long,
+        val onResult: (String?) -> Unit,
+        val onPartial: ((String) -> Unit)?,
+        val echo: Set<String>?,
+        val wakePhrase: String,
+    ) {
         val pending = ArrayList<FloatArray>()
         var text = ""
+        /** Vosk segments already finalised by its own endpointer (raw, before cleaning). */
+        var rawFinalized = ""
         var samples = 0L
         var lastChangeAt = 0L
+        @Volatile var cancelled = false
+        @Volatile var closed = false
+
+        @Synchronized fun close() {
+            if (closed) return
+            closed = true
+            runCatching { stream?.release() }
+            runCatching { vosk?.close() }
+        }
     }
 
     private enum class MicExit { STOPPED, NO_PERMISSION, FAILED, BLOCKED, RESTART }
@@ -440,7 +505,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                                 afterWake.clear()
                                 capturedPhrase = if (hit == "CUSTOM") phrase else ""
                                 afterWake.addAll(recent) // includes "Jarvis" itself; clean() strips it from the text
-                                capturing = recognizer != null
+                                capturing = canTranscribe
                             }
                             recent.clear()
                             speechSinceWake = false
@@ -453,7 +518,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         } catch (e: Throwable) {
             Log.e(TAG, "microphone loop failed", e)
             val session = synchronized(lock) { command.also { command = null } }
-            session?.let { s -> main.post { s.onResult(null) } }
+            session?.let { s -> s.close(); main.post { s.onResult(null) } }
             return MicExit.FAILED
         } finally {
             runCatching { record?.stop() }
@@ -530,31 +595,83 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     private fun feedCommand(session: CommandSession, samples: FloatArray) {
-        val asr = recognizer ?: return
-        session.stream.acceptWaveform(samples, SAMPLE_RATE)
-        while (asr.isReady(session.stream)) asr.decode(session.stream)
+        val ms = { s: Long -> s * 1000 / SAMPLE_RATE }
+        var endpoint = false
+        val raw: String
+        val vosk = session.vosk
+        if (vosk != null) {
+            val outcome = synchronized(session) {
+                if (session.closed) return
+                try {
+                    val end = vosk.acceptWaveForm(samples, samples.size)
+                    if (end) {
+                        val segment = parseVoskText(vosk.getResult())
+                        if (segment.isNotBlank()) {
+                            session.rawFinalized = listOf(session.rawFinalized, segment)
+                                .filter { it.isNotBlank() }.joinToString(" ")
+                        }
+                        vosk.reset()
+                    }
+                    val partial = if (end) "" else parseVoskText(vosk.getPartialResult())
+                    listOf(session.rawFinalized, partial).filter { it.isNotBlank() }.joinToString(" ")
+                } catch (e: Throwable) {
+                    Log.e(TAG, "vosk recognition failed", e)
+                    null
+                }
+            }
+            if (outcome == null) { finishCommand(session, null); return }
+            raw = outcome
+        } else {
+            val asr = recognizer ?: return
+            val stream = session.stream ?: return
+            stream.acceptWaveform(samples, SAMPLE_RATE)
+            while (asr.isReady(stream)) asr.decode(stream)
+            raw = asr.getResult(stream).text
+            endpoint = asr.isEndpoint(stream)
+        }
         session.samples += samples.size
-        val text = clean(stripEcho(asr.getResult(session.stream).text, session.echo), session.wakePhrase)
+        val text = clean(stripEcho(raw, session.echo), session.wakePhrase)
         if (text != session.text) {
             synchronized(lock) { session.text = text }
             session.lastChangeAt = session.samples
+            if (session.onPartial != null) main.post { if (!session.cancelled) session.onPartial.invoke(text) }
         }
-        val ms = { s: Long -> s * 1000 / SAMPLE_RATE }
         val quietFor = ms(session.samples - session.lastChangeAt)
         // "Open YouTube and ..." is not finished, however long the pause: the model's own end-of-speech is ignored then.
         val continuing = endsMidSentence(text)
         val done = when {
             text.isEmpty() -> ms(session.samples) >= session.silenceTimeoutMs        // nobody spoke
             ms(session.samples) >= MAX_COMMAND_MS -> true
-            !continuing && asr.isEndpoint(session.stream) -> true                    // model heard the end
+            !continuing && endpoint -> true                                           // model heard the end
             quietFor >= silenceNeededMs(text) -> true                                // words stopped changing
             else -> false
         }
         if (!done) return
+        finishCommand(session, text)
+    }
+
+    /** Ends [session]: asks Vosk for any last words, frees the recognizer and delivers the final text on main. */
+    private fun finishCommand(session: CommandSession, known: String?) {
+        if (session.cancelled) return
         synchronized(lock) { if (command === session) command = null }
-        session.stream.release()
-        val result = text.ifEmpty { null }
-        main.post { session.onResult(result) }
+        var result = known
+        val vosk = session.vosk
+        if (vosk != null) {
+            val tail = synchronized(session) {
+                if (session.closed) "" else runCatching { parseVoskText(vosk.getFinalResult()) }.getOrDefault("")
+            }
+            if (tail.isNotBlank()) {
+                session.rawFinalized = listOf(session.rawFinalized, tail)
+                    .filter { it.isNotBlank() }.joinToString(" ")
+            }
+            if (known == null || tail.isNotBlank()) {
+                val finalRaw = if (tail.isNotBlank()) session.rawFinalized else stripEcho(known.orEmpty(), session.echo)
+                result = clean(stripEcho(session.rawFinalized, session.echo), session.wakePhrase)
+                    .ifEmpty { clean(finalRaw, session.wakePhrase) }.ifEmpty { null }
+            }
+        }
+        session.close()
+        main.post { if (!session.cancelled) session.onResult(result) }
     }
 
     companion object {
@@ -564,9 +681,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         const val END_OF_SPEECH_MS = 2000L
         /** Quiet needed when the words so far end mid-sentence ("... and", "... then", "search for"). */
         const val CONTINUATION_MS = 3500L
-        /** Words after which a sentence is not finished. */
+        /** Words after which a sentence is not finished (English, Hinglish and Devanagari Hindi). */
         private val CONTINUES = setOf("and", "then", "also", "plus", "but", "after", "before", "so", "to", "for", "with",
-            "the", "a", "an", "of", "in", "on", "into", "aur", "phir", "fir", "uske", "baad", "ke")
+            "the", "a", "an", "of", "in", "on", "into", "aur", "phir", "fir", "uske", "baad", "ke",
+            "mein", "se", "ko", "par", "ya", "और", "फिर", "उसके", "बाद", "के", "में", "से", "को", "पर", "या", "तो")
 
         /** True when [text] stops in the middle of a sentence, so more is coming. */
         fun endsMidSentence(text: String): Boolean = words(text).lastOrNull() in CONTINUES
@@ -582,12 +700,20 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         private const val SILENT_READS = 50          // 5 s of exact zeros = the microphone is blocked
         private const val MAX_BLOCKED_RESTARTS = 2   // after that, assume the phone really outputs digital silence
 
-        /** Words that mean "be quiet" when said over Jarvis. */
-        val STOP_WORDS = setOf("stop", "wait", "cancel", "quiet", "enough", "pause", "hold", "shush")
+        /** Words that mean "be quiet" when said over Jarvis (English, Hinglish and Hindi). */
+        val STOP_WORDS = setOf(
+            "stop", "wait", "cancel", "quiet", "enough", "pause", "hold", "shush",
+            "ruko", "roko", "chup", "bas", "ruko", "रुको", "रोको", "चुप", "बस", "कैंसिल", "स्टॉप", "रहने", "दो",
+        )
 
-        /** Lower-case words, letters and apostrophes only. */
+        /** Lower-case words: letters, apostrophes and the vowel signs / marks that Devanagari needs. */
         fun words(text: String): List<String> =
-            text.lowercase().split(Regex("\\s+")).map { w -> w.filter { it.isLetter() || it == '\'' } }.filter { it.isNotEmpty() }
+            text.lowercase().split(Regex("\\s+")).map { w ->
+                w.filter {
+                    it.isLetter() || it == '\'' || it.category == CharCategory.NON_SPACING_MARK ||
+                        it.category == CharCategory.COMBINING_SPACING_MARK
+                }
+            }.filter { it.isNotEmpty() }
 
         /**
          * Whether a sentence Jarvis is about to say contains something the "stop" keyword could mistake
@@ -623,11 +749,17 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             return ws.drop(i).joinToString(" ")
         }
 
-        /** "Stop", "never mind" and the like: the user wants Jarvis to stop, not to do something. */
+        /** "Stop", "never mind", "रुको" and the like: the user wants Jarvis to stop, not to do something. */
         fun isStopCommand(text: String): Boolean {
             val t = words(text).joinToString(" ")
-            return t in setOf("stop", "stop it", "stop that", "stop talking", "cancel", "cancel that", "never mind", "nevermind",
-                "shut up", "be quiet", "quiet", "enough", "that's enough", "thats enough", "okay stop", "ok stop", "wait", "hold on", "no stop")
+            return t in setOf(
+                "stop", "stop it", "stop that", "stop talking", "cancel", "cancel that", "never mind", "nevermind",
+                "shut up", "be quiet", "quiet", "enough", "that's enough", "thats enough", "okay stop", "ok stop", "wait", "hold on", "no stop",
+                "ruko", "roko", "ruko ruko", "chup", "chup raho", "bas", "bas karo", "band karo", "rehne do", "rahne do",
+                "cancel karo", "kaafi hai", "kafi hai", "stop karo", "ruko stop",
+                "रुको", "रोको", "रुको रुको", "चुप", "चुप रहो", "बस", "बस करो", "बंद करो", "रहने दो", "काफी है", "काफ़ी है",
+                "कैंसिल", "कैंसिल करो", "स्टॉप", "स्टॉप करो", "रुक जाओ", "बंद",
+            )
         }
         private const val MIN_SPEECH_LEVEL = 0.02f
 
@@ -635,7 +767,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         /** The longest command: long enough for several steps said in one go. */
         const val MAX_COMMAND_MS = 30_000L
 
-        private val LEADING_YES = Regex("^(?i)yes[,.!?]*\\s+")
+        private val LEADING_YES = Regex("^(?i)(?:yes|हाँ|हां|जी)[,.!?]*\\s+")
+
+        /** Devanagari spellings of the wake word that Vosk's Hindi model may produce. */
+        private val HINDI_WAKE_WORDS = setOf("जार्विस", "जारविस", "जर्विस", "जार्वीस", "जार्विस्")
 
         /**
          * Removes the wake word (and anything before it) from the front of a transcript, plus Jarvis's
@@ -654,10 +789,13 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             } else {
                 for (i in 0 until minOf(3, words.size)) {
                     val one = letters(words[i])
+                    val rawOne = words[i].trim(',', '.', '!', '?', ' ').lowercase()
                     val two = if (i + 1 < words.size) one + letters(words[i + 1]) else ""
                     when {
                         one.length >= 4 && editDistance(one, "jarvis") <= 1 -> { cut = i + 1; break }
                         two.length >= 5 && editDistance(two, "jarvis") <= 1 -> { cut = i + 2; break } // "jar vis"
+                        rawOne in HINDI_WAKE_WORDS -> { cut = i + 1; break } // "जार्विस"
+                        "जार्विस".startsWith(rawOne) && rawOne.length >= 3 && words.getOrNull(i + 1).let { it == "विस" || it == "वीस" } -> { cut = i + 2; break }
                     }
                 }
             }

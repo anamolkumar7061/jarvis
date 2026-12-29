@@ -34,6 +34,11 @@ object Lexicon {
         "स्क्रॉल" to "scroll", "स्क्रीनशॉट" to "screenshot", "सर्च" to "search", "खोजो" to "khojo", "ढूंढो" to "dhundo",
         "को" to "ko", "का" to "ka", "में" to "mein", "पर" to "par", "पे" to "pe", "क्या" to "kya", "है" to "hai", "हैं" to "hain",
         "कितने" to "kitne", "कितनी" to "kitni", "आज" to "aaj", "बजे" to "baje",
+        // connectors and corrections, so Hindi sentences split and correct like Hinglish ones
+        "और" to "and", "तथा" to "and", "फिर" to "phir", "लेकिन" to "lekin", "नहीं" to "nahi", "नही" to "nahi",
+        "हाँ" to "haan", "हां" to "haan", "गलत" to "galat", "बल्कि" to "balki", "मतलब" to "matlab", "सॉरी" to "sorry",
+        "मेरे" to "my", "मेरा" to "my", "मेरी" to "my", "नोटिफिकेशन" to "notifications", "नोटिफिकेशन्स" to "notifications",
+        "पढ़ो" to "padho", "पढो" to "padho", "पढ़" to "padho", "सुनाओ" to "sunao", "सुना" to "sunao", "बताओ" to "batao", "बता" to "batao",
         // device words
         "आवाज़" to "awaaz", "आवाज" to "awaaz", "वॉल्यूम" to "volume", "वोल्यूम" to "volume", "म्यूट" to "mute", "अनम्यूट" to "unmute",
         "टॉर्च" to "torch", "टोर्च" to "torch", "फ्लैशलाइट" to "flashlight",

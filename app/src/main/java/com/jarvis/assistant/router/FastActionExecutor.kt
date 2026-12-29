@@ -32,6 +32,9 @@ import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.contacts.PhoneNumber
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.memory.SensitiveFilter
+import com.jarvis.assistant.notifications.JarvisNotificationListener
+import com.jarvis.assistant.notifications.NotificationReader
+import com.jarvis.assistant.notifications.NotificationStore
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
@@ -162,10 +165,28 @@ class FastActionExecutor(
             val msg = svc.pressKey("lock")
             Result(true, msg.startsWith("Pressed"), if (msg.startsWith("Pressed")) "Locking the screen." else "I couldn't lock the screen.")
         }
+        FastCommand.ReadNotifications -> readNotifications()
         is FastCommand.Ask -> ask(cmd.kind)
         is FastCommand.SetMode -> setMode(cmd.mode)
         is FastCommand.SetLanguage -> setLanguage(cmd.lang)
         is FastCommand.RuntimeControl -> runtimeControl(cmd.action)
+    }
+
+    // ---- Notifications ----
+
+    /** Reads the current notifications aloud; only works after the user grants notification access. */
+    private fun readNotifications(): Result {
+        if (!JarvisNotificationListener.isEnabled(app)) {
+            return Result(
+                true, false,
+                "Notification access isn't turned on. Open Jarvis settings, tap Notification access and allow it.",
+            )
+        }
+        if (!NotificationStore.connected) {
+            return Result(true, false, "Notifications aren't connected yet. Check notification access in Android settings.")
+        }
+        val items = NotificationStore.snapshot()
+        return Result(true, true, NotificationReader.format(items))
     }
 
     // ---- Apps ----
@@ -522,31 +543,35 @@ class FastActionExecutor(
         val rt = EmbeddedRuntime.get(app)
         if (!rt.isSupported()) return Result(true, false, "This build doesn't include the on-device model runtime.")
         val s = rt.status
+        val model = rt.selectedModel()
         return when (action) {
             RuntimeAction.DOWNLOAD -> when {
-                rt.hasModel() -> Result(true, true, "The on-device model is already installed.")
+                rt.hasModel(model) -> Result(true, true, "${model.name} is already installed.")
                 s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> Result(true, true, "It's already downloading${if (s.percent >= 0) ", ${s.percent} percent done" else ""}.")
                 else -> {
                     rt.startDownloadIfNeeded(allowMobileData = true) // the user asked for it explicitly
-                    Result(true, true, "Starting the download of the on-device model, about 1 gigabyte. I'll tell you when it's ready.")
+                    Result(true, true, "Starting the download of ${model.name}, ${model.downloadSizeLabel}. It needs ${model.ramRequirementLabel.lowercase()}. I'll tell you when it's ready.")
                 }
             }
-            RuntimeAction.STATUS -> Result(true, true, when (s.phase) {
-                EmbeddedRuntime.Phase.RUNNING -> "The on-device model is running."
-                EmbeddedRuntime.Phase.STARTING -> "The on-device model is starting."
-                EmbeddedRuntime.Phase.DOWNLOADING -> "The on-device model is downloading${if (s.percent >= 0) ", ${s.percent} percent" else ""}."
-                EmbeddedRuntime.Phase.NO_MODEL -> "The on-device model isn't downloaded yet. Say download the offline model."
-                EmbeddedRuntime.Phase.FAILED -> "The on-device model has a problem. ${s.detail}"
-                EmbeddedRuntime.Phase.STOPPED -> "The on-device model is installed and will start when needed."
-                EmbeddedRuntime.Phase.NO_BINARY -> "This build doesn't include the on-device model runtime."
-            })
+            RuntimeAction.STATUS -> {
+                val what = "${model.name} (${model.downloadSizeLabel})"
+                Result(true, true, when (s.phase) {
+                    EmbeddedRuntime.Phase.RUNNING -> "$what is running."
+                    EmbeddedRuntime.Phase.STARTING -> "$what is starting."
+                    EmbeddedRuntime.Phase.DOWNLOADING -> "$what is downloading${if (s.percent >= 0) ", ${s.percent} percent" else ""}."
+                    EmbeddedRuntime.Phase.NO_MODEL -> "$what isn't downloaded yet. Say download the offline model."
+                    EmbeddedRuntime.Phase.FAILED -> "$what has a problem. ${s.detail}"
+                    EmbeddedRuntime.Phase.STOPPED -> "$what is installed and will start when needed."
+                    EmbeddedRuntime.Phase.NO_BINARY -> "This build doesn't include the on-device model runtime."
+                })
+            }
         }
     }
 
     private fun setLanguage(lang: String): Result {
         settings.speechLanguage = lang
         return if (lang == "hi") {
-            Result(true, true, "Okay. I'll listen for Hindi and Hinglish with Google speech recognition, and answer in English.")
+            Result(true, true, "ठीक है। अब मैं हिंदी और हिंग्लिश सुनूँगा और हिंदी में जवाब दूँगा।")
         } else {
             Result(true, true, "Okay. English with offline recognition.")
         }

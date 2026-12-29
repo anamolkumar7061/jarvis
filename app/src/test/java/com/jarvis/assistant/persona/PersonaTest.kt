@@ -77,4 +77,45 @@ class PersonaTest {
         }
         assertTrue(Persona.ACKNOWLEDGEMENTS.none { it.contains("On it") })
     }
+
+    @Test fun hindiGreetingsAndAcknowledgementsFollowTheHindiModeSetting() {
+        assertEquals("नमस्ते सर, सुप्रभात। आज मैं आपकी क्या सहायता करूँ?", Persona.greeting(8, "hi"))
+        assertEquals("नमस्ते सर, नमस्कार। आज मैं आपकी क्या सहायता करूँ?", Persona.greeting(13, "hi"))
+        assertEquals("नमस्ते सर, शुभ संध्या। आज मैं आपकी क्या सहायता करूँ?", Persona.greeting(21, "hi"))
+        assertEquals("Hello sir, good morning. What's the task for today?", Persona.greeting(8, "en"))
+        assertEquals("सुप्रभात, सर।", Persona.greetingPrefix(9, "hi"))
+        assertEquals(3, Persona.ALL_HINDI_GREETINGS.toSet().size)
+        // English stays the default for existing callers.
+        assertEquals("Hello sir, good morning. What's the task for today?", Persona.greeting(8))
+    }
+
+    @Test fun hindiDailyGreetingRepliesInHindi() {
+        val store = MemoryStore()
+        val g = DailyGreeting(
+            store, { ZoneId.of("Asia/Kolkata") }, { at("2026-11-05T03:30:00Z") },
+            speechLanguage = { "hi" },
+        )
+        assertEquals("नमस्ते सर, सुप्रभात। आज मैं आपकी क्या सहायता करूँ?", g.takeGreeting())
+        assertNull(g.takeGreeting())
+    }
+
+    @Test fun acknowledgementPickerSwitchesLanguageAndNeverRepeats() {
+        var lang = "hi"
+        val p = Persona.AckPicker(java.util.Random(5), speechLanguage = { lang })
+        var prev = ""
+        repeat(100) {
+            val a = p.next()
+            assertTrue(a in Persona.ACKNOWLEDGEMENTS_HINDI)
+            assertNotEquals(prev, a)
+            prev = a
+        }
+        lang = "en"
+        prev = ""
+        repeat(100) {
+            val a = p.next()
+            assertTrue(a in Persona.ACKNOWLEDGEMENTS)
+            assertNotEquals(prev, a)
+            prev = a
+        }
+    }
 }

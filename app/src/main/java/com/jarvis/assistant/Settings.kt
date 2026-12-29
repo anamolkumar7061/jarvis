@@ -7,6 +7,7 @@ import com.jarvis.assistant.profile.AssistantProfile
 import com.jarvis.assistant.profile.OrbConfig
 import com.jarvis.assistant.profile.ProfileData
 import com.jarvis.assistant.profile.ProfileStore
+import com.jarvis.assistant.voice.PIPER_HINDI_VOICES
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -91,7 +92,8 @@ data class ProviderConfig(
 )
 
 class Settings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -269,16 +271,21 @@ class Settings(context: Context) {
     // ---- Voice ----
 
     /**
-     * "kokoro" (natural on-device neural voice), "system" (Android text-to-speech), or the id of a
-     * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
+     * "piper" (Piper Hindi neural voices, the default), "kokoro" (English on-device voice), "system" (Android
+     * text-to-speech), or the id of a cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "kokoro")!!
+        get() = prefs.getString("voice_engine", "piper")!!
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
         get() = prefs.getInt("kokoro_sid", KOKORO_VOICES.first().sid)
         set(v) = prefs.edit().putInt("kokoro_sid", v).apply()
+
+    /** Piper Hindi voice: priyamvada, pratham or rohan. */
+    var piperVoiceId: String
+        get() = prefs.getString("piper_voice", null)?.takeIf { id -> PIPER_HINDI_VOICES.any { it.id == id } } ?: PIPER_HINDI_VOICES.first().id
+        set(v) = prefs.edit().putString("piper_voice", PIPER_HINDI_VOICES.firstOrNull { it.id == v }?.id ?: PIPER_HINDI_VOICES.first().id).apply()
 
     var voiceSpeed: Float
         get() = prefs.getFloat("voice_speed", 1.0f)
@@ -335,9 +342,13 @@ class Settings(context: Context) {
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
-    /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
+    /**
+     * Reply and recognition language. "hi" (the default) is Hindi-first: Jarvis understands Hindi, Hinglish and
+     * English and replies in Hindi (Vosk Hindi when its model is downloaded, Piper Hindi or Android's Hindi voice).
+     * "en" is all-English (Vosk English / Sherpa English and Kokoro or the phone's English voice).
+     */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
+        get() = prefs.getString("speech_lang", "hi") ?: "hi"
         set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
 
     /** Ask before placing calls or sending messages. */
@@ -398,6 +409,19 @@ class Settings(context: Context) {
     var downloadModelOnMobile: Boolean
         get() = prefs.getBoolean("model_download_mobile", false)
         set(v) = prefs.edit().putBoolean("model_download_mobile", v).apply()
+
+    /** Which offline model (see [com.jarvis.assistant.runtime.OfflineModels]) is selected. */
+    var offlineModelId: String
+        get() = prefs.getString("offline_model_id", null)
+            ?: com.jarvis.assistant.runtime.OfflineModels.recommended(deviceRam().first, deviceRam().second).id
+        set(v) = prefs.edit().putString("offline_model_id", com.jarvis.assistant.runtime.OfflineModels.byId(v).id).apply()
+
+    /** (total RAM bytes, low-RAM device) reported by Android. Unknown is (0, false). */
+    private fun deviceRam(): Pair<Long, Boolean> {
+        val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return 0L to false
+        val info = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return info.totalMem to am.isLowRamDevice
+    }
 
     companion object {
         const val DEFAULT_TERMUX_SCRIPT = "/data/data/com.termux/files/home/.jarvis/start-llama.sh"

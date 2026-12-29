@@ -53,6 +53,8 @@ class RealEngineTest {
         System.load(File(lib, "libonnxruntime.so").absolutePath)
         System.load(File(lib, "libsherpa-onnx-jni.so").absolutePath)
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
+        // These tests exercise the English Kokoro voice and English wake prompt; the app defaults to Hindi/Piper.
+        Settings(ctx).apply { speechLanguage = "en"; voiceEngine = "kokoro" }
         org.robolectric.shadows.ShadowLog.stream = System.out
         JarvisService.resetForTest()
         seenListening = false

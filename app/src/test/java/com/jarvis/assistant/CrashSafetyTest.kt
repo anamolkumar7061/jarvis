@@ -73,6 +73,8 @@ class CrashSafetyTest {
     @Test
     fun kokoroFailingFallsBackAndStillFinishesSpeaking() {
         fakeInstall(Kokoro.modelDir(ctx), listOf("voices.bin", "model.int8.onnx", "tokens.txt"))
+        // This test is about the English Kokoro voice; the app defaults to Hindi with Piper.
+        Settings(ctx).apply { speechLanguage = "en"; voiceEngine = "kokoro" }
         val speaker = Speaker(ctx)
         assertTrue(speaker.usingKokoro)
         var done = false

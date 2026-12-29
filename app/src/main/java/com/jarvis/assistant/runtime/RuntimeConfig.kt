@@ -4,16 +4,15 @@ import java.security.SecureRandom
 
 /** Fixed settings for the on-device model server. Pure, so the command line can be unit-tested. */
 object RuntimeConfig {
-    const val MODEL_FILE = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
-    const val MODEL_NAME = "qwen2.5-1.5b-instruct"
+    /** Default offline model (v0.2.0: Qwen3.5-2B). The catalog lives in [OfflineModels]. */
+    val DEFAULT_MODEL get() = OfflineModels.QWEN_35_2B
+    val MODEL_FILE get() = DEFAULT_MODEL.fileName
+    val MODEL_NAME get() = DEFAULT_MODEL.name
     const val BINARY = "libllama_server.so"
     const val BUILTIN_PROFILE_ID = "builtin-on-device-qwen"
 
-    /** Tried in order. Both are public Hugging Face repositories for the same model (Qwen2.5-1.5B-Instruct, Q4_K_M). */
-    val MODEL_URLS = listOf(
-        "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-        "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
-    )
+    /** Tried in order. Kept for callers that just want the default model's sources. */
+    val MODEL_URLS get() = DEFAULT_MODEL.sources.map { it.url }
 
     /** Four threads on an 8-core phone: the big cores do the work, the small ones keep the rest of the phone responsive. */
     fun threadsFor(cores: Int): Int = (cores / 2).coerceIn(2, 4)

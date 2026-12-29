@@ -23,11 +23,31 @@ class ReplyLanguageTest {
     }
 
     @Test
-    fun chatPromptAsksForEnglishInBothModes() {
-        val en = JarvisService.chatPrompt("en")
-        val hi = JarvisService.chatPrompt("hi")
+    fun hindiModeRepliesInHindiAndUnderstandsEnglishAndHinglish() {
+        val hi = ReplyLanguage.instruction("hi")
+        assertTrue(hi.contains("always reply in Hindi"))
+        assertTrue(hi.contains("Devanagari"))
+        assertTrue(hi.contains("Hindi, Hinglish or English"))
+        assertFalse("Hindi mode must not ask for English replies", hi.contains("always answer in English"))
+        assertTrue(ReplyLanguage.isHindi("hi"))
+        assertTrue(JarvisService.chatPrompt("hi").contains("always reply in Hindi"))
+        assertTrue(JarvisService.chatPrompt("hi").contains("Hinglish"))
+    }
+
+    @Test
+    fun englishModeStillAsksForEnglishReplies() {
+        val en = ReplyLanguage.instruction("en")
         assertTrue(en.contains("Always answer in English"))
-        assertTrue(hi.contains("always answer in English"))
-        assertFalse(en.contains("Hindi or Hinglish."))
+        assertFalse(en.contains("reply in Hindi"))
+        assertFalse(ReplyLanguage.isHindi("en"))
+        assertTrue(JarvisService.chatPrompt("en").contains("Always answer in English"))
+    }
+
+    @Test
+    fun wakePromptAndVoiceFollowTheReplyLanguage() {
+        assertEquals("Yes?", ReplyLanguage.yes("en"))
+        assertEquals("हाँ?", ReplyLanguage.yes("hi"))
+        assertEquals("hi-IN", ReplyLanguage.voiceTag("hi"))
+        assertEquals(ReplyLanguage.englishTag(), ReplyLanguage.voiceTag("en"))
     }
 }

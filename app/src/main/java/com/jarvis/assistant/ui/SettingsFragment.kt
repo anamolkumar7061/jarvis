@@ -2,6 +2,8 @@ package com.jarvis.assistant.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
 import com.jarvis.assistant.R
@@ -20,6 +22,9 @@ import com.jarvis.assistant.KOKORO_VOICES
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.databinding.FragmentSettingsBinding
 import com.jarvis.assistant.voice.Kokoro
+import com.jarvis.assistant.voice.ModelDownloader
+import com.jarvis.assistant.voice.PIPER_HINDI_VOICES
+import com.jarvis.assistant.voice.PiperTts
 import com.jarvis.assistant.voice.Speaker
 
 class SettingsFragment : Fragment() {
@@ -30,6 +35,10 @@ class SettingsFragment : Fragment() {
     private val refreshers = mutableListOf<() -> Unit>()
     private var preview: Speaker? = null
     private val onDownload: () -> Unit = { refreshers.forEach { it() } }
+    private val main = Handler(Looper.getMainLooper())
+    /** Piper voice being downloaded right now and its progress, or null. */
+    private var piperDownload: Pair<String, Int>? = null
+    private var piperError: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentSettingsBinding.inflate(inflater, container, false)
@@ -37,6 +46,7 @@ class SettingsFragment : Fragment() {
         val activity = requireActivity()
 
         // Voice
+        ui.engineChips.addChoice(getString(R.string.engine_piper), PiperTts.ENGINE)
         ui.engineChips.addChoice(getString(R.string.engine_kokoro), "kokoro")
         ui.engineChips.addChoice(getString(R.string.engine_system), "system")
         CLOUD_VOICES.forEach { ui.engineChips.addChoice(it.name, it.id) }
@@ -55,6 +65,18 @@ class SettingsFragment : Fragment() {
                 Kokoro.prerender(requireContext(), it, settings.voiceSpeed)
             }
         }
+        PIPER_HINDI_VOICES.forEach { ui.piperVoiceChips.addChoice("${it.name} · ${it.description}", it.id) }
+        ui.piperVoiceChips.select(settings.piperVoiceId)
+        ui.piperVoiceChips.setOnCheckedStateChangeListener { _, _ ->
+            ui.piperVoiceChips.selectedTag?.let { id ->
+                settings.piperVoiceId = id
+                piperError = null
+                refreshPiperSection()
+                if (PiperTts.isReady(requireContext(), id)) PiperTts.warmUp(requireContext(), id)
+            }
+        }
+        ui.piperDownloadButton.setOnClickListener { downloadPiperVoice() }
+        piperError = null
         ui.speed.value = settings.voiceSpeed.coerceIn(0.7f, 1.5f).let { (Math.round(it * 20) / 20f) }
         ui.speedLabel.text = speedText(ui.speed.value)
         ui.speed.addOnChangeListener { _, v, _ ->
@@ -86,7 +108,10 @@ class SettingsFragment : Fragment() {
 
 
         // Permissions
-        refreshers += Setup.bindRows(activity, ui.permissionRows, listOf(Setup.Item.MICROPHONE, Setup.Item.PHONE_CONTROL, Setup.Item.BACKGROUND))
+        refreshers += Setup.bindRows(
+            activity, ui.permissionRows,
+            listOf(Setup.Item.MICROPHONE, Setup.Item.PHONE_CONTROL, Setup.Item.BACKGROUND, Setup.Item.NOTIFICATIONS),
+        )
 
         // About you
         ui.notes.setText(settings.personalNotes)
@@ -136,9 +161,12 @@ class SettingsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        Kokoro.warmUp(requireContext()) // so Preview responds quickly
+        // so Preview responds quickly
+        if (settings.voiceEngine == PiperTts.ENGINE) PiperTts.warmUp(requireContext(), settings.piperVoiceId)
+        else Kokoro.warmUp(requireContext())
         Downloads.listen(onDownload)
         refreshers.forEach { it() }
+        refreshPiperSection()
     }
 
     override fun onPause() {
@@ -166,6 +194,8 @@ class SettingsFragment : Fragment() {
     private fun showVoiceSection() {
         val engine = settings.voiceEngine
         ui.kokoroSection.visibility = if (engine == "kokoro") View.VISIBLE else View.GONE
+        ui.piperSection.visibility = if (engine == PiperTts.ENGINE) View.VISIBLE else View.GONE
+        if (engine == PiperTts.ENGINE) refreshPiperSection()
         val preset = CLOUD_VOICES.firstOrNull { it.id == engine }
         ui.cloudSection.visibility = if (preset != null) View.VISIBLE else View.GONE
         ui.voiceError.visibility = View.GONE
@@ -197,6 +227,64 @@ class SettingsFragment : Fragment() {
 
     private fun speedText(v: Float) = getString(R.string.voice_speed, v)
 
+    private fun refreshPiperSection() {
+        val ctx = context ?: return
+        val ui = _ui ?: return
+        val voice = PIPER_HINDI_VOICES.first { it.id == settings.piperVoiceId }
+        val downloading = piperDownload
+        val installed = PiperTts.isInstalled(ctx, voice.id) && downloading?.first != voice.id
+        when {
+            downloading != null && downloading.first == voice.id -> {
+                val text = getString(R.string.piper_downloading, voice.name, downloading.second)
+                ui.piperStatus.text = text
+                ui.piperDownloadButton.visibility = View.VISIBLE
+                ui.piperDownloadButton.isEnabled = false
+                ui.piperDownloadButton.text = text
+            }
+            installed -> {
+                ui.piperStatus.text = getString(R.string.piper_installed, voice.name)
+                ui.piperDownloadButton.visibility = View.GONE
+            }
+            else -> {
+                ui.piperStatus.text = piperError ?: getString(R.string.piper_not_installed, voice.name, voice.sizeLabel)
+                ui.piperDownloadButton.visibility = View.VISIBLE
+                ui.piperDownloadButton.isEnabled = true
+                ui.piperDownloadButton.text = getString(R.string.piper_download, voice.sizeLabel)
+            }
+        }
+    }
+
+    private fun downloadPiperVoice() {
+        val ctx = context?.applicationContext ?: return
+        val voice = PIPER_HINDI_VOICES.first { it.id == settings.piperVoiceId }
+        if (piperDownload != null || PiperTts.isInstalled(ctx, voice.id)) return
+        piperError = null
+        piperDownload = voice.id to 0
+        refreshPiperSection()
+        Thread({
+            var error: String? = null
+            try {
+                ModelDownloader.downloadPiper(ctx, voice) { p ->
+                    main.post {
+                        if (piperDownload?.first == voice.id) piperDownload = voice.id to p
+                        if (_ui != null) refreshPiperSection()
+                    }
+                }
+            } catch (e: Throwable) {
+                error = ctx.getString(R.string.download_failed, e.message ?: e.javaClass.simpleName)
+            }
+            main.post {
+                piperDownload = null
+                piperError = error
+                if (error == null && settings.piperVoiceId == voice.id) PiperTts.warmUp(ctx, voice.id)
+                if (_ui != null) {
+                    refreshPiperSection()
+                    Toast.makeText(ctx, error ?: ctx.getString(R.string.item_installed, voice.name), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }, "piper-download").apply { isDaemon = true }.start()
+    }
+
     private fun previewVoice() {
         saveCloudFields()
         val cloud = CLOUD_VOICES.firstOrNull { it.id == settings.voiceEngine }
@@ -204,17 +292,25 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), getString(R.string.add_key_first, cloud.name), Toast.LENGTH_SHORT).show()
             return
         }
+        val piper = settings.voiceEngine == PiperTts.ENGINE
+        if (piper && !PiperTts.isInstalled(requireContext(), settings.piperVoiceId)) {
+            Toast.makeText(requireContext(), getString(R.string.piper_not_downloaded), Toast.LENGTH_SHORT).show()
+            return
+        }
         if (settings.voiceEngine == "kokoro" && !Kokoro.isInstalled(requireContext())) {
             Toast.makeText(requireContext(), getString(R.string.kokoro_not_downloaded), Toast.LENGTH_SHORT).show()
         }
         val voice = when {
             cloud != null -> "${cloud.name}"
+            piper -> PIPER_HINDI_VOICES.first { it.id == settings.piperVoiceId }.name
             else -> KOKORO_VOICES.firstOrNull { it.sid == settings.kokoroSpeaker }?.name ?: "Jarvis"
         }
         ui.previewButton.isEnabled = false
         ui.previewButton.text = getString(R.string.speaking_ellipsis)
         val speaker = preview ?: Speaker(requireContext()).also { preview = it }
-        speaker.speak("Good evening. This is the $voice voice. All systems are online and ready when you are.") {
+        val sample = if (piper) getString(R.string.piper_preview_text)
+            else "Good evening. This is the $voice voice. All systems are online and ready when you are."
+        speaker.speak(sample) {
             _ui?.let {
                 it.previewButton.isEnabled = true
                 it.previewButton.setText(R.string.preview_voice)

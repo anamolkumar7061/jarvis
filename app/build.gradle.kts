@@ -14,8 +14,8 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     splits {
@@ -83,7 +83,9 @@ android {
     }
     packaging {
         jniLibs {
-            excludes += "**/x86/*.so" // The speech AAR also contains 32-bit x86.
+            // Only the three supported ABIs are packaged. The speech and JNA AARs also ship 32-bit x86,
+            // mips, mips64 and armeabi libraries that Android 8+ devices can't use.
+            excludes += listOf("**/x86/*.so", "**/armeabi/*.so", "**/mips/*.so", "**/mips64/*.so")
             useLegacyPackaging = true // compress native libraries: much smaller APK to sideload
         }
         resources {
@@ -130,6 +132,8 @@ dependencies {
     // downloaded on the first build (too big to keep in git).
     implementation(files(sherpaAar).builtBy(fetchSherpaOnnx))
     implementation("org.apache.commons:commons-compress:1.27.1")
+    // Vosk streaming speech recognition (Apache-2.0): small Hindi and English offline command models.
+    implementation("com.alphacephei:vosk-android:0.3.75")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
