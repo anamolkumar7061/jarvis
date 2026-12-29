@@ -83,7 +83,9 @@ android {
     }
     packaging {
         jniLibs {
-            excludes += "**/x86/*.so" // The speech AAR also contains 32-bit x86.
+            // Only the three supported ABIs are packaged. The speech and JNA AARs also ship 32-bit x86,
+            // mips, mips64 and armeabi libraries that Android 8+ devices can't use.
+            excludes += listOf("**/x86/*.so", "**/armeabi/*.so", "**/mips/*.so", "**/mips64/*.so")
             useLegacyPackaging = true // compress native libraries: much smaller APK to sideload
         }
         resources {
