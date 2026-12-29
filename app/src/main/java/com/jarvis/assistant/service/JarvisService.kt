@@ -59,6 +59,8 @@ import com.jarvis.assistant.router.AppMatcher
 import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.router.FastCommand
 import com.jarvis.assistant.router.FastCommandRouter
+import com.jarvis.assistant.router.IncrementalCommandPlanner
+import com.jarvis.assistant.router.IncrementalCommands
 import com.jarvis.assistant.router.MemoryIntent
 import com.jarvis.assistant.router.MemoryIntentParser
 import com.jarvis.assistant.router.PhraseCorrector
@@ -125,6 +127,15 @@ class JarvisService : Service() {
     /** The streamed spoken reply of the chat task [first], if one is in progress. Touched only on the main thread, except when set. */
     @Volatile private var streamerFor: Pair<Int, ReplyStreamer>? = null
 
+    // ---- Incremental commands while the user is still speaking (offline streaming recognition) ----
+    // Safe commands (open app, torch, volume, media, camera, time/battery) run on their own single thread, so they
+    // start at once in spoken order and never wait behind a model task. Anything sensitive waits for the final text.
+    private val streamExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "jarvis-stream").apply { isDaemon = true } }
+    @Volatile private var streamGeneration = 0
+    private val streamResults = mutableListOf<Pair<IncrementalCommandPlanner.PlannedCommand, FastActionExecutor.Result>>()
+    @Volatile private var streamPlanner: IncrementalCommandPlanner? = null
+    private var streamSettle: Runnable? = null
+
     /** What the user taught about how they sound ("you too" means "youtube"). Loaded once, off the main thread. */
     @Volatile private var phraseMap: Map<String, String> = emptyMap()
     @Volatile private var phrasesLoaded = false
@@ -174,6 +185,8 @@ class JarvisService : Service() {
     private fun endPrivateWork(keepConversation: Boolean = false) {
         board.running().forEach { board.cancel(it.id); history.finish(it.id, "Cancelled") }
         cancelForeground()
+        cancelStreamQueue()
+        streamPlanner = null
         dropStreamer()
         google.cancel()
         voice.cancelCommand()
@@ -310,6 +323,9 @@ class JarvisService : Service() {
         status = "Offline"
         statusListener?.invoke(status)
         JarvisAccessibilityService.instance?.bubble?.refresh()
+        cancelStreamQueue()
+        streamPlanner = null
+        streamExecutor.shutdownNow()
         cancelled = true
         taskId++
         activeSession?.cancel()
@@ -441,9 +457,18 @@ class JarvisService : Service() {
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
         if (useOfflineAsr) {
+            beginStreamSession()
+            val planner = IncrementalCommandPlanner()
+            streamPlanner = planner
             voice.start()
-            // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
-            voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
+            // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath. Partial text
+            // drives incremental safe commands; the final text runs whatever is left (with normal confirmations).
+            val onPartial: (String) -> Unit = { partial ->
+                if (state == State.LISTENING_COMMAND && streamPlanner === planner) onStreamPartial(planner, partial)
+            }
+            voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000, onPartial) { text ->
+                if (streamPlanner === planner) onHeard(text, followUp, interrupted, planner)
+            }
             if (promptIfQuiet) main.postDelayed({
                 // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
                 if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
@@ -478,8 +503,61 @@ class JarvisService : Service() {
 
     private fun googleLanguage(): String = ReplyLanguage.recognizerTag(settings.speechLanguage)
 
-    private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
+    private fun onHeard(
+        text: String?,
+        followUp: Boolean = false,
+        interrupted: Boolean = false,
+        planner: IncrementalCommandPlanner? = null,
+    ) {
         if (state != State.LISTENING_COMMAND) return
+        if (planner != null && streamPlanner !== planner) return
+        cancelStreamSettle()
+        if (planner != null) {
+            val plan = if (text.isNullOrBlank()) null else planner.onFinal(text, SystemClock.elapsedRealtime())
+            if (plan == null) {
+                // Nothing recognised: drop whatever was waiting and let the usual "didn't catch that" path run.
+                streamPlanner = null
+                cancelStreamQueue()
+            } else {
+                streamPlanner = null
+                // A one-word interruption is almost always "stop", "wait" or "no", often half drowned out by
+                // Jarvis's voice. Don't act on it; just listen for what comes next.
+                val oneWordNoise = interrupted && VoiceInput.words(text!!).size <= 1 && !VoiceInput.isStopCommand(text) && !plan.stop
+                if (!oneWordNoise) {
+                    if (plan.cancelled) {
+                        // "... nahi" with nothing after it: the request was retracted.
+                        cancelStreamQueue()
+                        if (interruptedWork) resumeWork()
+                        else {
+                            state = State.IDLE
+                            island { it.hide() }
+                            resumeListening()
+                        }
+                        return
+                    }
+                    val hasWork = plan.execute.isNotEmpty() || plan.remainder != null || hasStreamedResults()
+                    if (plan.stop) {
+                        // Stop queued early commands and a running task now. A command spoken after "ruko" still runs.
+                        cancelStreamQueue()
+                        val said = stopForegroundForStream()
+                        if (!hasWork) {
+                            state = State.IDLE
+                            island { it.hide() }
+                            update(said ?: "Okay")
+                            if (said != null && said != "Cancelled.") {
+                                say(said, interruptible = true, public = true) { resumeListening() }
+                            } else resumeListening()
+                            return
+                        }
+                    }
+                    if (hasWork) {
+                        completeStreamed(plan)
+                        return
+                    }
+                    if (plan.stop) return
+                }
+            }
+        }
         when {
             // A one-word interruption is almost always "stop", "wait" or "no", often half drowned out
             // by Jarvis's voice. Don't act on it; just listen for what comes next.
@@ -499,15 +577,161 @@ class JarvisService : Service() {
                 say("Sorry, I didn't catch that.", interruptible = true, public = true) { island { it.hide() }; resumeListening() }
             }
             VoiceInput.isStopCommand(text) -> {
-                val said = cancelForeground()
-                interruptedWork = false
-                heldDelivery = null
+                cancelStreamQueue()
+                val said = stopForegroundForStream()
                 state = State.IDLE
                 island { it.hide() }
                 update(said ?: "Okay")
                 if (said != null && said != "Cancelled.") say(said, interruptible = true, public = true) { resumeListening() } else resumeListening()
             }
             else -> runTask(text)
+        }
+    }
+
+    // ---- Incremental commands: helpers ----
+
+    /** Starts a fresh listening session: anything queued from an earlier sentence is no longer allowed to run. */
+    private fun beginStreamSession() {
+        streamGeneration++
+        cancelStreamSettle()
+        synchronized(streamResults) { streamResults.clear() }
+        streamPlanner = null
+    }
+
+    private fun cancelStreamSettle() {
+        streamSettle?.let { main.removeCallbacks(it) }
+        streamSettle = null
+    }
+
+    /** Drops all queued/collected streamed actions; a task already running in the executor is stopped at its next check. */
+    private fun cancelStreamQueue() {
+        streamGeneration++
+        cancelStreamSettle()
+        synchronized(streamResults) { streamResults.clear() }
+    }
+
+    private fun hasStreamedResults(): Boolean = synchronized(streamResults) { streamResults.isNotEmpty() }
+
+    private fun onStreamPartial(planner: IncrementalCommandPlanner, text: String) {
+        val now = SystemClock.elapsedRealtime()
+        applyStreamPlan(planner, text, planner.onPartial(text, now))
+    }
+
+    private fun applyStreamPlan(planner: IncrementalCommandPlanner, text: String, plan: IncrementalCommandPlanner.PartialPlan) {
+        cancelStreamSettle()
+        if (plan.stop) {
+            // "रुको"/"ruko" in the middle of a sentence: stop everything queued and a running task, instantly.
+            cancelStreamQueue()
+            stopForegroundForStream()
+        }
+        plan.execute.forEach { submitStreamed(it) }
+        val wait = plan.settleInMs
+        if (wait != null) {
+            val tick = Runnable {
+                if (state == State.LISTENING_COMMAND && streamPlanner === planner) {
+                    applyStreamPlan(planner, text, planner.onPartial(text, SystemClock.elapsedRealtime()))
+                }
+            }
+            streamSettle = tick
+            main.postDelayed(tick, wait)
+        }
+    }
+
+    /** Runs one safe early command on the stream thread, in spoken order, and keeps its result for the final reply. */
+    private fun submitStreamed(planned: IncrementalCommandPlanner.PlannedCommand) {
+        val gen = streamGeneration
+        streamExecutor.execute {
+            if (destroyed || gen != streamGeneration) return@execute
+            val outcome = try {
+                fastActions.execute(
+                    planned.command,
+                    recordStep = {},
+                    canAct = { !destroyed && gen == streamGeneration },
+                    asker = null,
+                )
+            } catch (e: Throwable) {
+                Log.e(TAG, "streamed action failed", e)
+                FastActionExecutor.Result(true, false, "Something went wrong.")
+            }
+            if (gen != streamGeneration) return@execute
+            synchronized(streamResults) { streamResults.add(planned to outcome) }
+        }
+    }
+
+    /** Cancels a running foreground task/routine for a spoken stop; returns what to say, or null if nothing ran. */
+    private fun stopForegroundForStream(): String? {
+        interruptedWork = false
+        heldDelivery = null
+        return if (board.foreground() != null || pausedRoutine != null) cancelForeground() else null
+    }
+
+    /** Runs the remaining safe commands of the final sentence, then replies or hands the rest to the normal pipeline. */
+    private fun completeStreamed(plan: IncrementalCommandPlanner.FinalPlan) {
+        cancelStreamSettle()
+        val gen = streamGeneration
+        plan.execute.forEach { submitStreamed(it) }
+        // A barrier on the same single thread: all early and final safe actions have finished, in order, before this.
+        streamExecutor.execute {
+            val results = synchronized(streamResults) { streamResults.toList() }
+            main.post {
+                if (destroyed || gen != streamGeneration) return@post
+                synchronized(streamResults) { streamResults.clear() }
+                if (plan.remainder == null) {
+                    if (results.isEmpty()) {
+                        state = State.IDLE
+                        island { it.hide() }
+                        resumeListening()
+                    } else deliverStreamed(results)
+                } else {
+                    // Tell the rest of the pipeline what already happened, so the reply mentions it once.
+                    val note = results.mapNotNull { (_, r) ->
+                        r.message.trim().takeIf { r.handled && it.isNotEmpty() }
+                    }.distinct().joinToString(" ")
+                    if (note.isNotEmpty()) pendingNote = note
+                    runTask(plan.remainder!!)
+                }
+            }
+        }
+    }
+
+    /** Replies for a sentence that was fully handled by streamed safe commands (e.g. "YouTube kholo, torch jalao"). */
+    private fun deliverStreamed(results: List<Pair<IncrementalCommandPlanner.PlannedCommand, FastActionExecutor.Result>>) {
+        if (destroyed) return
+        val outcomes = results.map { it.second }
+        val messages = outcomes.filter { it.handled }.map { it.message.trim() }.filter { it.isNotEmpty() }
+            .fold(mutableListOf<String>()) { acc, m -> if (acc.lastOrNull() != m) acc.add(m); acc }
+        val ok = outcomes.all { it.success }
+        val summary = messages.joinToString(" ").ifEmpty { "Done." }
+        // An app/camera command takes over the screen like a normal phone task; volume/torch/media do not.
+        if (results.any { IncrementalCommands.opensSomething(it.first.command) }) {
+            board.foreground()?.let { fg ->
+                board.cancel(fg.id)
+                history.finish(fg.id, "Cancelled")
+                activeSession?.cancel()
+                activeSession = null
+            }
+        }
+        cancelAck()
+        voice.cancelCommand()
+        interruptedWork = false
+        heldDelivery = null
+        pendingNote = null
+        val title = results.joinToString(" and ") { it.first.step }
+        val id = idCounter.incrementAndGet()
+        if (!locked) {
+            history.start(id, title, forContext = false)
+            outcomes.forEach { if (it.message.isNotBlank()) history.step(id, it.message) }
+            history.finish(id, if (ok) "Completed" else "Failed")
+        }
+        val prefix = greeting.takePrefix()
+        val spoken = listOfNotNull(prefix, summary).joinToString(" ")
+        lastResult = spoken.takeUnless { locked }
+        state = State.WORKING
+        island { it.finish(ok, summary) }
+        update(summary)
+        say(spoken, interruptible = true) {
+            state = State.IDLE
+            afterReply()
         }
     }
 
