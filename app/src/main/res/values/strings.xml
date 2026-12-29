@@ -65,6 +65,14 @@
     <string name="allow_screenshots">Let vision models see screenshots</string>
     <string name="max_steps">Max steps per task</string>
     <string name="rerun_setup">Run the setup walkthrough again</string>
+    <string name="engine_piper">Piper Hindi · on phone</string>
+    <string name="piper_voice_tip">Hindi voices from Piper. Download one (~21 MB) to hear replies in Hindi.</string>
+    <string name="piper_not_downloaded">Download the selected Piper Hindi voice first.</string>
+    <string name="piper_download">Download voice (%1$s)</string>
+    <string name="piper_downloading">Downloading %1$s… %2$d%%</string>
+    <string name="piper_installed">%1$s downloaded · used for Hindi replies</string>
+    <string name="piper_not_installed">%1$s not downloaded · %2$s</string>
+    <string name="piper_preview_text">नमस्ते। मैं जार्विस हूँ। बताइए, मैं आपकी क्या सहायता कर सकता हूँ?</string>
     <string name="engine_kokoro">Kokoro · on phone</string>
     <string name="engine_system">System voice</string>
     <string name="wake_phrase_value">Wake phrase · %1$s</string>

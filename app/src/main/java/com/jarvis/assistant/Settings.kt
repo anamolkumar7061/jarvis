@@ -3,6 +3,7 @@ package com.jarvis.assistant
 import android.content.Context
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
+import com.jarvis.assistant.voice.PIPER_HINDI_VOICES
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -216,8 +217,8 @@ class Settings(context: Context) {
     // ---- Voice ----
 
     /**
-     * "kokoro" (natural on-device neural voice), "system" (Android text-to-speech), or the id of a
-     * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
+     * "piper" (Piper Hindi neural voices), "kokoro" (English on-device voice), "system" (Android text-to-speech), or
+     * the id of a cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
         get() = prefs.getString("voice_engine", "kokoro")!!
@@ -226,6 +227,11 @@ class Settings(context: Context) {
     var kokoroSpeaker: Int
         get() = prefs.getInt("kokoro_sid", KOKORO_VOICES.first().sid)
         set(v) = prefs.edit().putInt("kokoro_sid", v).apply()
+
+    /** Piper Hindi voice: priyamvada, pratham or rohan. */
+    var piperVoiceId: String
+        get() = prefs.getString("piper_voice", null)?.takeIf { id -> PIPER_HINDI_VOICES.any { it.id == id } } ?: PIPER_HINDI_VOICES.first().id
+        set(v) = prefs.edit().putString("piper_voice", PIPER_HINDI_VOICES.firstOrNull { it.id == v }?.id ?: PIPER_HINDI_VOICES.first().id).apply()
 
     var voiceSpeed: Float
         get() = prefs.getFloat("voice_speed", 1.0f)

@@ -9,6 +9,7 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 
 /** Downloads and unpacks the on-device voice models. */
 object ModelDownloader {
@@ -33,33 +34,69 @@ object ModelDownloader {
     fun downloadKokoro(context: Context, progress: (Int) -> Unit) =
         download(context, Kokoro.MODEL_URL, Kokoro.modelDir(context), progress, ::openTarBz2)
 
-    private fun download(
+    /** One of the ~21 MB Piper Hindi voices (priyamvada, pratham or rohan). */
+    fun downloadPiper(context: Context, voice: PiperVoice, progress: (Int) -> Unit) =
+        download(context, voice.url, PiperTts.dir(context, voice.id), progress, ::openTarBz2, expectedSize = voice.sizeBytes)
+
+    /**
+     * Downloads [url] to a temporary file and resumes an interrupted download with an HTTP Range request. The last
+     * 10% of [progress] covers unpacking.
+     */
+    internal fun download(
         context: Context,
         url: String,
         target: File,
         progress: (Int) -> Unit,
         open: (InputStream) -> ArchiveInputStream<*>,
+        expectedSize: Long? = null,
+        client: OkHttpClient = OkHttpClient(),
     ) {
         val tmp = File(context.cacheDir, target.name + ".download")
-        OkHttpClient().newCall(Request.Builder().url(url).build()).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("Download failed: HTTP ${resp.code}")
-            val body = resp.body ?: throw IOException("Empty download")
-            val total = body.contentLength()
-            body.byteStream().use { input ->
-                tmp.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var done = 0L
-                    var last = -1
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                        // The last 10% of the bar covers unpacking.
-                        val pct = if (total > 0) (done * 90 / total).toInt() else 0
-                        if (pct != last) { last = pct; progress(pct) }
+        tmp.parentFile?.mkdirs()
+        var attempt = 0
+        var total = expectedSize ?: 0L
+        while (true) {
+            attempt++
+            try {
+                val have = if (tmp.isFile) tmp.length() else 0L
+                val request = Request.Builder().url(url).apply {
+                    if (have > 0 && (expectedSize == null || have < expectedSize)) header("Range", "bytes=$have-")
+                }.build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) throw IOException("Download failed: HTTP ${resp.code}")
+                    val body = resp.body ?: throw IOException("Empty download")
+                    val append = resp.code == 206 && have > 0
+                    val start = if (append) have else 0L
+                    if (!append) tmp.delete()
+                    val contentLength = body.contentLength()
+                    val responseTotal = if (append) {
+                        resp.header("Content-Range")?.substringAfter('/')?.toLongOrNull()
+                    } else contentLength.takeIf { it > 0 }?.plus(start)
+                    total = expectedSize ?: responseTotal ?: total
+                    RandomAccessFile(tmp, "rw").use { out ->
+                        out.seek(start)
+                        body.byteStream().use { input ->
+                            val buf = ByteArray(64 * 1024)
+                            var done = start
+                            var last = -1
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                done += n
+                                val pct = if (total > 0) (done * 90 / total).coerceIn(0, 90).toInt() else 0
+                                if (pct != last) { last = pct; progress(pct) }
+                            }
+                        }
                     }
                 }
+                if (expectedSize != null && tmp.length() != expectedSize) {
+                    throw IOException("Download incomplete (${tmp.length()} of $expectedSize bytes)")
+                }
+                break
+            } catch (e: IOException) {
+                if (attempt >= 3) throw e
+                Thread.sleep(1000L * attempt)
             }
         }
         try {

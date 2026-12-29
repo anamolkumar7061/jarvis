@@ -135,9 +135,9 @@ class JarvisService : Service() {
             override var lastDate: String?
                 get() = settings.lastGreetingDate
                 set(v) { settings.lastGreetingDate = v }
-        })
+        }, speechLanguage = { settings.speechLanguage })
     }
-    private val acks = Persona.AckPicker()
+    private val acks = Persona.AckPicker(speechLanguage = { settings.speechLanguage })
     private var pendingAck: Runnable? = null
     private val fastActions by lazy { FastActionExecutor(this, settings) { runCatching { memoryStore }.getOrNull() } }
     private val trace = LatencyTrace({ SystemClock.elapsedRealtime() }) { Log.i("JarvisLatency", it) }
@@ -459,7 +459,7 @@ class JarvisService : Service() {
     }
 
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
-    private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
+    private fun wakePrompt(): String = greeting.takeGreeting() ?: ReplyLanguage.yes(settings.speechLanguage)
 
     /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
     private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
