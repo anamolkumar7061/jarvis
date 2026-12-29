@@ -114,6 +114,13 @@
     <string name="clear_credentials">Clear all API keys</string>
     <string name="confirm_clear_credentials">Delete every saved API key? Your model list and memories stay on this phone.</string>
     <string name="search_memories">Search notes, taught names or tasks…</string>
+    <string name="status_online">Online</string>
+    <string name="status_offline">Offline</string>
+    <string name="home_state_running">running</string>
+    <string name="home_state_starting">starting</string>
+    <string name="home_state_downloading">downloading</string>
+    <string name="home_state_installed">installed</string>
+    <string name="home_state_not_downloaded">not downloaded</string>
     <string name="home_off_status">Turn Jarvis on to start listening</string>
     <string name="last_task">Last task: %1$s</string>
     <string name="turn_off">Turn off</string>

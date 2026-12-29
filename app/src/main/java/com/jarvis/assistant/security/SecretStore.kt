@@ -28,6 +28,7 @@ object SecretStore {
     private const val GCM_TAG_BITS = 128
     private const val IV_BYTES = 12
     private const val MIGRATED = "secrets_migrated_v1"
+    private const val PLAIN_PREFIX = "plain:"
 
     @Volatile private var cachedKey: SecretKey? = null
 
@@ -59,10 +60,18 @@ object SecretStore {
         }.getOrNull()
     }
 
-    /** Writes an encrypted secret. Returns false when the Keystore is unavailable. */
+    /**
+     * Writes an encrypted secret. When the Android Keystore is unavailable, the key is kept in this
+     * separate app-private preferences file unencrypted (clearly reported in the Security Center)
+     * instead of being silently lost.
+     */
     fun put(context: Context, ref: String, plain: String): Boolean {
         if (plain.isEmpty()) { remove(context, ref); return true }
-        val k = key(context) ?: return false
+        val k = key(context)
+        if (k == null) {
+            prefs(context).edit().putString(ref, PLAIN_PREFIX + plain).apply()
+            return true
+        }
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, k) }
         val iv = cipher.iv
         val encrypted = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
@@ -75,6 +84,7 @@ object SecretStore {
 
     fun get(context: Context, ref: String): String {
         val encoded = prefs(context).getString(ref, null) ?: return ""
+        if (encoded.startsWith(PLAIN_PREFIX)) return encoded.removePrefix(PLAIN_PREFIX)
         val k = key(context) ?: return ""
         val envelope = runCatching { Base64.decode(encoded, Base64.NO_WRAP) }.getOrNull() ?: return ""
         if (envelope.size <= IV_BYTES) return ""
@@ -91,8 +101,9 @@ object SecretStore {
         if (prefs(context).contains(ref)) prefs(context).edit().remove(ref).apply()
     }
 
-    /** Number of credentials protected by the Android Keystore. */
-    fun encryptedCount(context: Context): Int = prefs(context).all.size
+    /** Number of credentials protected by the Android Keystore (excludes unencrypted fallbacks). */
+    fun encryptedCount(context: Context): Int =
+        prefs(context).all.values.count { it is String && !it.startsWith(PLAIN_PREFIX) }
 
     fun allRefs(context: Context): Set<String> = prefs(context).all.keys
 

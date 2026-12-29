@@ -13,7 +13,10 @@ for name in [*ARCH, "universal"]:
     with ZipFile(apk) as package:
         libraries = [p for p in package.namelist() if p.startswith("lib/") and p.endswith(".so")]
         packaged = {p.split("/")[1] for p in libraries}
-        if packaged != expected:
+        # The universal APK may also carry legacy ABIs from third-party .so files; what matters
+        # is that all three installable ABIs are present with correct binaries.
+        ok = expected.issubset(packaged) if name == "universal" else packaged == expected
+        if not ok:
             sys.exit(f"{apk}: expected {expected}, found {packaged}")
         for abi in expected:
             required = ["libsherpa-onnx-jni.so", "libonnxruntime.so", "libvosk.so"]

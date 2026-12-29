@@ -114,6 +114,13 @@
     <string name="clear_credentials">सभी API कुंजियाँ हटाएँ</string>
     <string name="confirm_clear_credentials">सभी सहेजी हुई API कुंजियाँ हटाएँ? मॉडल सूची और मेमोरी फ़ोन पर रहेंगी।</string>
     <string name="search_memories">नोट्स, सिखाए गए नाम या काम खोजें…</string>
+    <string name="status_online">ऑनलाइन</string>
+    <string name="status_offline">ऑफ़लाइन</string>
+    <string name="home_state_running">चल रहा है</string>
+    <string name="home_state_starting">शुरू हो रहा है</string>
+    <string name="home_state_downloading">डाउनलोड हो रहा है</string>
+    <string name="home_state_installed">इंस्टॉल है</string>
+    <string name="home_state_not_downloaded">डाउनलोड नहीं हुआ</string>
     <string name="home_off_status">सुनना शुरू करने के लिए Jarvis चालू करें</string>
     <string name="last_task">पिछला काम: %1$s</string>
     <string name="turn_off">बंद करें</string>

@@ -149,6 +149,25 @@ class HomeFragment : Fragment() {
 
         val primary = settings.primary()
         ui.modelPill.text = primary?.name ?: getString(R.string.add_a_model)
+        val online = com.jarvis.assistant.ai.Connectivity.isOnline(ctx)
+        val mode = when (settings.aiMode) {
+            com.jarvis.assistant.ai.AiMode.AUTO -> getString(R.string.mode_auto)
+            com.jarvis.assistant.ai.AiMode.ONLINE -> getString(R.string.mode_online)
+            com.jarvis.assistant.ai.AiMode.OFFLINE -> getString(R.string.mode_offline)
+        }
+        val runtime = com.jarvis.assistant.runtime.EmbeddedRuntime.get(ctx)
+        val local = when (runtime.status.phase) {
+            com.jarvis.assistant.runtime.EmbeddedRuntime.Phase.RUNNING -> getString(R.string.home_state_running)
+            com.jarvis.assistant.runtime.EmbeddedRuntime.Phase.STARTING -> getString(R.string.home_state_starting)
+            com.jarvis.assistant.runtime.EmbeddedRuntime.Phase.DOWNLOADING -> getString(R.string.home_state_downloading)
+            com.jarvis.assistant.runtime.EmbeddedRuntime.Phase.STOPPED -> getString(R.string.home_state_installed)
+            else -> getString(R.string.home_state_not_downloaded)
+        }
+        ui.connectionPill.text = listOf(
+            mode,
+            getString(if (online) R.string.status_online else R.string.status_offline),
+            "${runtime.modelName()}: $local",
+        ).joinToString(" · ")
 
         val missing = Setup.remaining(ctx).filter { it.required }.map { getString(it.title).lowercase() } +
             (if (primary == null) listOf(getString(R.string.setup_needs_model)) else emptyList())

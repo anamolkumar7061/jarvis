@@ -66,4 +66,16 @@ class SecretStoreMigrationTest {
         assertEquals("", settings.profiles().first().apiKey)
         assertEquals(1, settings.profiles().size)
     }
+
+    @Test
+    fun modelKeySurvivesSaveWhenKeystoreIsUnavailable() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        if (SecretStore.available(ctx)) return // real device / Keystore-capable environment
+        val settings = Settings(ctx)
+        settings.saveProfile(profile())
+        assertEquals("sk-secret", settings.profiles().first().apiKey)
+        assertEquals(0, SecretStore.encryptedCount(ctx))
+        settings.clearAllCredentials()
+        assertEquals("", settings.profiles().first().apiKey)
+    }
 }

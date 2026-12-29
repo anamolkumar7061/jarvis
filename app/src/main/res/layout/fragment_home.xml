@@ -38,22 +38,37 @@
                     tools:ignore="HardcodedText" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/modelPill"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:drawablePadding="2dp"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
-                android:maxWidth="150dp"
-                android:maxLines="1"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp"
-                android:textColor="@color/text_dim"
-                android:textSize="14sp"
-                app:drawableEndCompat="@drawable/ic_chevron"
-                app:drawableTint="@color/text_dim"
-                tools:text="Claude" />
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/modelPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawablePadding="2dp"
+                    android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:maxWidth="150dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp"
+                    android:textColor="@color/text_dim"
+                    android:textSize="14sp"
+                    app:drawableEndCompat="@drawable/ic_chevron"
+                    app:drawableTint="@color/text_dim"
+                    tools:text="Claude" />
+
+                <TextView
+                    android:id="@+id/connectionPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_dim"
+                    android:textSize="11sp"
+                    tools:text="Auto · Online" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Shown after a crash, so the user can send the report -->
