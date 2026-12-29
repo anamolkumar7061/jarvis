@@ -3,6 +3,10 @@ package com.jarvis.assistant
 import android.content.Context
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
+import com.jarvis.assistant.profile.AssistantProfile
+import com.jarvis.assistant.profile.OrbConfig
+import com.jarvis.assistant.profile.ProfileData
+import com.jarvis.assistant.profile.ProfileStore
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -98,11 +102,61 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("screenshots", true) // on by default, as in the first versions
         set(v) = prefs.edit().putBoolean("screenshots", v).apply()
 
+    // ---- Profiles, orb and display ----
+
+    /** Serialised [ProfileData]; empty means the two built-in profiles (Jarvis, Ultron). */
+    var profileDataJson: String
+        get() = prefs.getString("profile_data_v1", "").orEmpty()
+        set(v) = prefs.edit().putString("profile_data_v1", v).apply()
+
+    val profileData: ProfileData get() = ProfileStore.decode(profileDataJson)
+
+    val activeProfile: AssistantProfile
+        get() = profileData.profiles.firstOrNull { it.id == profileData.activeId } ?: ProfileStore.JARVIS
+
+    fun saveProfileData(data: ProfileData) {
+        profileDataJson = ProfileStore.encode(data)
+    }
+
+    fun updateActiveProfile(transform: (AssistantProfile) -> AssistantProfile) {
+        val data = profileData
+        val updated = data.copy(profiles = data.profiles.map { p ->
+            if (p.id == data.activeId) transform(p) else p
+        })
+        saveProfileData(updated)
+    }
+
+    /** Appearance of the active profile's orb. */
+    var activeOrb: OrbConfig
+        get() = activeProfile.orb
+        set(v) = updateActiveProfile { it.withOrb(v) }
+
+    /** Wake phrase of the active profile (legacy preference now lives in the profile). */
     var customWakePhrase: String
-        get() = prefs.getString("custom_wake_phrase", "").orEmpty()
-        set(v) = prefs.edit().putString("custom_wake_phrase", v).apply()
+        get() = activeProfile.wakeWord
+        set(v) = updateActiveProfile { it.copy(wakeWord = v) }
 
     val wakePromptPhrase get() = customWakePhrase.ifEmpty { com.jarvis.assistant.voice.WakePhrase.DEFAULT }
+
+    /** App interface language: "system", "hi" or "en". Assistant speech language is separate. */
+    var uiLanguage: String
+        get() = prefs.getString("ui_language", "system") ?: "system"
+        set(v) = prefs.edit().putString("ui_language", if (v in listOf("system", "hi", "en")) v else "system").apply()
+
+    /** Larger interface text for readability. */
+    var largeFont: Boolean
+        get() = prefs.getBoolean("large_font", false)
+        set(v) = prefs.edit().putBoolean("large_font", v).apply()
+
+    /** Compact or large Dynamic Island card. */
+    var islandSize: String
+        get() = prefs.getString("island_size", "small") ?: "small"
+        set(v) = prefs.edit().putString("island_size", if (v == "large") "large" else "small").apply()
+
+    /** Reduce orb animation detail when the battery is low (≤15%, not charging). */
+    var lowBatteryLightAnimation: Boolean
+        get() = prefs.getBoolean("low_battery_light_animation", true)
+        set(v) = prefs.edit().putBoolean("low_battery_light_animation", v).apply()
 
     var wakeWordEnabled: Boolean
         get() = prefs.getBoolean("wake_enabled", true)
