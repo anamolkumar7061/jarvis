@@ -5,11 +5,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.security.MessageDigest
 
 /** Downloads and unpacks the on-device voice models. */
 object ModelDownloader {
@@ -38,9 +40,16 @@ object ModelDownloader {
     fun downloadPiper(context: Context, voice: PiperVoice, progress: (Int) -> Unit) =
         download(context, voice.url, PiperTts.dir(context, voice.id), progress, ::openTarBz2, expectedSize = voice.sizeBytes)
 
+    /** One of the small Vosk streaming recognizers (Hindi ~44 MB, English ~41 MB), verified by MD5. */
+    fun downloadVosk(context: Context, info: VoskModelInfo, progress: (Int) -> Unit) =
+        download(
+            context, info.url, VoskModels.dir(context, info), progress, ::openZip,
+            expectedSize = info.sizeBytes, expectedMd5 = info.md5,
+        )
+
     /**
-     * Downloads [url] to a temporary file and resumes an interrupted download with an HTTP Range request. The last
-     * 10% of [progress] covers unpacking.
+     * Downloads [url] to a temporary file and resumes an interrupted download with an HTTP Range request (up to 3
+     * attempts), verifies its size and optional MD5, then unpacks it. The last 10% of [progress] covers unpacking.
      */
     internal fun download(
         context: Context,
@@ -49,6 +58,7 @@ object ModelDownloader {
         progress: (Int) -> Unit,
         open: (InputStream) -> ArchiveInputStream<*>,
         expectedSize: Long? = null,
+        expectedMd5: String? = null,
         client: OkHttpClient = OkHttpClient(),
     ) {
         val tmp = File(context.cacheDir, target.name + ".download")
@@ -92,6 +102,10 @@ object ModelDownloader {
                 }
                 if (expectedSize != null && tmp.length() != expectedSize) {
                     throw IOException("Download incomplete (${tmp.length()} of $expectedSize bytes)")
+                }
+                if (expectedMd5 != null && !md5(tmp).equals(expectedMd5, ignoreCase = true)) {
+                    tmp.delete() // corrupt file: start over rather than resuming from bad bytes
+                    throw IOException("Download was corrupt (checksum mismatch)")
                 }
                 break
             } catch (e: IOException) {
@@ -137,4 +151,20 @@ object ModelDownloader {
 
     internal fun openTarBz2(input: InputStream): ArchiveInputStream<*> =
         TarArchiveInputStream(BZip2CompressorInputStream(input.buffered()))
+
+    internal fun openZip(input: InputStream): ArchiveInputStream<*> = ZipArchiveInputStream(input.buffered())
+
+    /** Lower-case hex MD5 of [file], read in chunks so large archives don't need memory. */
+    internal fun md5(file: File): String {
+        val digest = MessageDigest.getInstance("MD5")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 }

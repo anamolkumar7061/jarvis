@@ -68,8 +68,10 @@ import com.jarvis.assistant.voice.ReplyStreamer
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.voice.CommandListener
+import com.jarvis.assistant.voice.PiperTts
 import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.VoiceInput
+import com.jarvis.assistant.voice.VoskSpeech
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -153,6 +155,8 @@ class JarvisService : Service() {
         if (key == "ai_mode" && !destroyed) endPrivateWork()
         // The island switch (Settings or the notification) takes effect at once, also in the middle of a task.
         if (key == "island" && !destroyed) applyIslandSetting()
+        // A new listening/reply language: warm up the right offline recognizer when idle.
+        if (key == "speech_lang" && !destroyed && state == State.IDLE) { voice.stop(); resumeListening() }
     }
 
     /** Shows or hides the island to match the setting. Hiding it never stops the task; it only stops being shown. */
@@ -197,6 +201,7 @@ class JarvisService : Service() {
         settings = Settings(this)
         speaker = Speaker(this)
         voice = VoiceInput(this) { onWakeWord() }
+        voice.languageProvider = { settings.speechLanguage }
         voice.customWakePhrase = settings.customWakePhrase
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
         runCatching { setupRuntime() }.onFailure { Log.w(TAG, "runtime setup skipped", it) }
@@ -255,9 +260,11 @@ class JarvisService : Service() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        // Android is short of memory: give back the voice model (about 200 MB). It reloads on the next reply.
+        // Android is short of memory: give back the voice and speech models. They reload when next needed.
         if (level >= TRIM_RUNNING_CRITICAL) {
             Kokoro.unload()
+            PiperTts.unload()
+            VoskSpeech.unload()
             // The on-device model needs about 1 GB; it starts again by itself when it is next needed.
             runCatching { runtime.stop("low memory") }
         }
@@ -312,6 +319,7 @@ class JarvisService : Service() {
             voice.release()
             google.cancel()
             speaker.shutdown()
+            PiperTts.unload()
         }
         runtime.onStatus = null
         runtime.detach(this)
@@ -447,7 +455,7 @@ class JarvisService : Service() {
         } else if (settings.aiMode == AiMode.OFFLINE || locked) {
             state = State.IDLE
             resumeListening()
-            update("Unlock Jarvis and type your command, or install offline English recognition.")
+            update("Unlock Jarvis and type your command, or download offline speech recognition in Settings.")
         } else {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
@@ -461,8 +469,12 @@ class JarvisService : Service() {
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
     private fun wakePrompt(): String = greeting.takeGreeting() ?: ReplyLanguage.yes(settings.speechLanguage)
 
-    /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
-    private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
+    /**
+     * Offline streaming recognition for the selected language: Vosk Hindi (primary) or Vosk English when installed,
+     * with the Sherpa English recognizer as fallback. Google's recognizer is only used online when no offline model
+     * is installed.
+     */
+    private val useOfflineAsr get() = voice.canTranscribe
 
     private fun googleLanguage(): String = ReplyLanguage.recognizerTag(settings.speechLanguage)
 

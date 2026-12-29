@@ -21,6 +21,9 @@ import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.runtime.OfflineModels
+import com.jarvis.assistant.voice.VoskDownloads
+import com.jarvis.assistant.voice.VoskModelInfo
+import com.jarvis.assistant.voice.VoskModels
 
 /** The "Assistant" card on the Settings page: AI mode, voice language, safety and memory switches, on-phone model status. */
 object AssistantSection {
@@ -122,11 +125,25 @@ object AssistantSection {
                 showRuntime(runtime, runtimeStatus, runtimeButton)
             }, 600)
         }
-        // While this page is open, keep the download/runtime line up to date.
+        val voskHiStatus = view.findViewById<TextView>(R.id.voskHindiStatus)
+        val voskHiButton = view.findViewById<MaterialButton>(R.id.voskHindiButton)
+        val voskEnStatus = view.findViewById<TextView>(R.id.voskEnglishStatus)
+        val voskEnButton = view.findViewById<MaterialButton>(R.id.voskEnglishButton)
+        voskHiButton.setOnClickListener {
+            VoskDownloads.start(context, VoskModels.HINDI)
+            showVosk(context, VoskModels.HINDI, voskHiStatus, voskHiButton)
+        }
+        voskEnButton.setOnClickListener {
+            VoskDownloads.start(context, VoskModels.ENGLISH)
+            showVosk(context, VoskModels.ENGLISH, voskEnStatus, voskEnButton)
+        }
+        // While this page is open, keep the download/runtime lines up to date.
         val ticker = object : Runnable {
             override fun run() {
                 showModels(context, runtime, modelChips, modelInfo, deleteButton)
                 showRuntime(runtime, runtimeStatus, runtimeButton)
+                showVosk(context, VoskModels.HINDI, voskHiStatus, voskHiButton)
+                showVosk(context, VoskModels.ENGLISH, voskEnStatus, voskEnButton)
                 if (view.isAttachedToWindow) view.postDelayed(this, 1500)
             }
         }
@@ -140,6 +157,31 @@ object AssistantSection {
             refreshStatus(context, settings, view, status)
             showModels(context, runtime, modelChips, modelInfo, deleteButton)
             showRuntime(runtime, runtimeStatus, runtimeButton)
+            showVosk(context, VoskModels.HINDI, voskHiStatus, voskHiButton)
+            showVosk(context, VoskModels.ENGLISH, voskEnStatus, voskEnButton)
+        }
+    }
+
+    private fun showVosk(context: Context, info: VoskModelInfo, status: TextView, button: MaterialButton) {
+        val pct = VoskDownloads.progress(info.id)
+        val installed = VoskModels.isInstalled(context, info)
+        when {
+            pct != null -> {
+                status.text = context.getString(R.string.vosk_downloading, info.name, pct)
+                button.visibility = View.GONE
+            }
+            installed -> {
+                status.text = context.getString(R.string.vosk_installed, info.name, info.sizeLabel)
+                button.visibility = View.GONE
+            }
+            else -> {
+                val error = VoskDownloads.error(info.id)
+                status.text = if (error != null) context.getString(R.string.vosk_failed, info.name, error)
+                else context.getString(R.string.vosk_not_installed, info.name, info.sizeLabel)
+                button.visibility = View.VISIBLE
+                button.isEnabled = true
+                button.text = context.getString(R.string.vosk_download, info.name, info.sizeLabel)
+            }
         }
     }
 
