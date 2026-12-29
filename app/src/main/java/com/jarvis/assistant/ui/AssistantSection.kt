@@ -1,11 +1,13 @@
 package com.jarvis.assistant.ui
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -18,6 +20,7 @@ import com.jarvis.assistant.ai.ServerHealth
 import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.runtime.OfflineModels
 
 /** The "Assistant" card on the Settings page: AI mode, voice language, safety and memory switches, on-phone model status. */
 object AssistantSection {
@@ -84,15 +87,45 @@ object AssistantSection {
         }
         val runtimeStatus = view.findViewById<TextView>(R.id.runtimeStatus)
         val runtimeButton = view.findViewById<MaterialButton>(R.id.runtimeButton)
+        val modelChips = view.findViewById<ChipGroup>(R.id.offlineModelChips)
+        val modelInfo = view.findViewById<TextView>(R.id.offlineModelInfo)
+        val deleteButton = view.findViewById<MaterialButton>(R.id.deleteModelButton)
         val runtime = EmbeddedRuntime.get(context)
+        OfflineModels.all.forEach {
+            modelChips.addChoice(context.getString(R.string.offline_model_choice, it.name, it.downloadSizeLabel), it.id)
+        }
+        modelChips.select(runtime.selectedModel().id)
+        modelChips.setOnCheckedStateChangeListener { _, _ ->
+            val id = modelChips.selectedTag ?: return@setOnCheckedStateChangeListener
+            if (id != runtime.selectedModel().id) runtime.switchModel(id)
+            showModels(context, runtime, modelChips, modelInfo, deleteButton)
+            showRuntime(runtime, runtimeStatus, runtimeButton)
+        }
+        deleteButton.setOnClickListener {
+            val model = runtime.selectedModel()
+            AlertDialog.Builder(context)
+                .setTitle(context.getString(R.string.offline_model_delete_title, model.name))
+                .setMessage(context.getString(R.string.offline_model_delete_message, model.downloadSizeLabel))
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    runtime.deleteModel(model.id)
+                    showModels(context, runtime, modelChips, modelInfo, deleteButton)
+                    showRuntime(runtime, runtimeStatus, runtimeButton)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
         runtimeButton.setOnClickListener {
             if (runtime.status.phase == EmbeddedRuntime.Phase.DOWNLOADING) runtime.cancelDownload()
-            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile || true) // the user pressed the button
-            view.postDelayed({ showRuntime(runtime, runtimeStatus, runtimeButton) }, 600)
+            else runtime.downloadSelected(true) // the user pressed the button explicitly
+            view.postDelayed({
+                showModels(context, runtime, modelChips, modelInfo, deleteButton)
+                showRuntime(runtime, runtimeStatus, runtimeButton)
+            }, 600)
         }
         // While this page is open, keep the download/runtime line up to date.
         val ticker = object : Runnable {
             override fun run() {
+                showModels(context, runtime, modelChips, modelInfo, deleteButton)
                 showRuntime(runtime, runtimeStatus, runtimeButton)
                 if (view.isAttachedToWindow) view.postDelayed(this, 1500)
             }
@@ -103,12 +136,37 @@ object AssistantSection {
         })
 
         val status = view.findViewById<TextView>(R.id.localStatus)
-        return { refreshStatus(context, settings, view, status); showRuntime(runtime, runtimeStatus, runtimeButton) }
+        return {
+            refreshStatus(context, settings, view, status)
+            showModels(context, runtime, modelChips, modelInfo, deleteButton)
+            showRuntime(runtime, runtimeStatus, runtimeButton)
+        }
+    }
+
+    private fun deviceRam(context: Context): Pair<Long, Boolean> {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return 0L to false
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return info.totalMem to am.isLowRamDevice
+    }
+
+    private fun showModels(context: Context, rt: EmbeddedRuntime, chips: ChipGroup, info: TextView, delete: MaterialButton) {
+        val model = rt.selectedModel()
+        if (chips.selectedTag != model.id) chips.select(model.id)
+        val (total, low) = deviceRam(context)
+        val fits = OfflineModels.fits(model, total, low)
+        info.text = context.getString(
+            R.string.offline_model_info,
+            model.summary, model.downloadSizeLabel, model.ramRequirementLabel, model.license,
+            OfflineModels.formatRam(total),
+            context.getString(if (fits) R.string.offline_model_fits else R.string.offline_model_tight),
+        )
+        delete.visibility = if (rt.hasModel(model) && !rt.isDownloading(model)) View.VISIBLE else View.GONE
     }
 
     private fun showRuntime(rt: EmbeddedRuntime, text: TextView, button: MaterialButton) {
         val s = rt.status
         val c = text.context
+        val model = rt.selectedModel()
         val (line, label) = when {
             !rt.isSupported() -> c.getString(R.string.runtime_unsupported) to null
             s.phase == EmbeddedRuntime.Phase.DOWNLOADING ->
@@ -117,8 +175,11 @@ object AssistantSection {
             s.phase == EmbeddedRuntime.Phase.RUNNING -> c.getString(R.string.runtime_running) to null
             s.phase == EmbeddedRuntime.Phase.STARTING -> c.getString(R.string.runtime_starting) to null
             s.phase == EmbeddedRuntime.Phase.FAILED -> c.getString(R.string.runtime_failed, s.detail) to null
-            rt.hasModel() -> c.getString(R.string.runtime_installed) to null
-            else -> (s.detail.ifBlank { c.getString(R.string.runtime_not_downloaded) }) to c.getString(R.string.download_embedded_model)
+            rt.hasModel(model) -> c.getString(R.string.runtime_installed_model, model.name, model.downloadSizeLabel) to null
+            else -> c.getString(
+                R.string.runtime_not_downloaded_model, model.name, model.downloadSizeLabel,
+                model.ramRequirementLabel.lowercase(), s.detail,
+            ) to c.getString(R.string.download_embedded_model)
         }
         text.text = line
         button.visibility = if (label == null) View.GONE else View.VISIBLE

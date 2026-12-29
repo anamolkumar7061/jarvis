@@ -98,6 +98,16 @@
     <string name="use_embedded_model">Use the on-device model built into Jarvis</string>
     <string name="allow_mobile_data_download">Allow the model download on mobile data</string>
     <string name="download_embedded_model">Download on-device model</string>
+    <string name="offline_model">Offline model</string>
+    <string name="offline_model_choice">%1$s · %2$s</string>
+    <string name="offline_model_info">%1$s\n%2$s · %3$s RAM requirement · %4$s\nThis phone has %5$s RAM. %6$s</string>
+    <string name="offline_model_fits">Fits this phone.</string>
+    <string name="offline_model_tight">Memory may be tight; Qwen3.5-0.8B is recommended for weaker phones.</string>
+    <string name="delete_offline_model">Delete downloaded model</string>
+    <string name="offline_model_delete_title">Delete %1$s?</string>
+    <string name="offline_model_delete_message">This frees %1$s. You can download it again later.</string>
+    <string name="runtime_installed_model">%1$s installed (%2$s). It starts when needed and stops after a while to save memory.</string>
+    <string name="runtime_not_downloaded_model">%1$s (%2$s) is not downloaded yet. It needs %3$s. %4$s</string>
     <string name="allow_contacts">Allow contacts and calling</string>
     <string name="memories">Memories</string>
     <string name="mode_auto">Auto</string>

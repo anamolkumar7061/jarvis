@@ -87,7 +87,8 @@ data class ProviderConfig(
 )
 
 class Settings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -344,6 +345,19 @@ class Settings(context: Context) {
     var downloadModelOnMobile: Boolean
         get() = prefs.getBoolean("model_download_mobile", false)
         set(v) = prefs.edit().putBoolean("model_download_mobile", v).apply()
+
+    /** Which offline model (see [com.jarvis.assistant.runtime.OfflineModels]) is selected. */
+    var offlineModelId: String
+        get() = prefs.getString("offline_model_id", null)
+            ?: com.jarvis.assistant.runtime.OfflineModels.recommended(deviceRam().first, deviceRam().second).id
+        set(v) = prefs.edit().putString("offline_model_id", com.jarvis.assistant.runtime.OfflineModels.byId(v).id).apply()
+
+    /** (total RAM bytes, low-RAM device) reported by Android. Unknown is (0, false). */
+    private fun deviceRam(): Pair<Long, Boolean> {
+        val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return 0L to false
+        val info = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return info.totalMem to am.isLowRamDevice
+    }
 
     companion object {
         const val DEFAULT_TERMUX_SCRIPT = "/data/data/com.termux/files/home/.jarvis/start-llama.sh"

@@ -619,7 +619,7 @@ class JarvisService : Service() {
             Thread({
                 try {
                     if (runtime.ensureRunning(20_000)) {
-                        LocalWarmup.warmAsync(runtime, RuntimeConfig.MODEL_NAME, chatPrompt(settings.speechLanguage))
+                        LocalWarmup.warmAsync(runtime, runtime.modelName(), chatPrompt(settings.speechLanguage))
                     }
                 } finally {
                     prestarting = false

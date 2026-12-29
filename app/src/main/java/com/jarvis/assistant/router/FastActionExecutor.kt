@@ -522,24 +522,28 @@ class FastActionExecutor(
         val rt = EmbeddedRuntime.get(app)
         if (!rt.isSupported()) return Result(true, false, "This build doesn't include the on-device model runtime.")
         val s = rt.status
+        val model = rt.selectedModel()
         return when (action) {
             RuntimeAction.DOWNLOAD -> when {
-                rt.hasModel() -> Result(true, true, "The on-device model is already installed.")
+                rt.hasModel(model) -> Result(true, true, "${model.name} is already installed.")
                 s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> Result(true, true, "It's already downloading${if (s.percent >= 0) ", ${s.percent} percent done" else ""}.")
                 else -> {
                     rt.startDownloadIfNeeded(allowMobileData = true) // the user asked for it explicitly
-                    Result(true, true, "Starting the download of the on-device model, about 1 gigabyte. I'll tell you when it's ready.")
+                    Result(true, true, "Starting the download of ${model.name}, ${model.downloadSizeLabel}. It needs ${model.ramRequirementLabel.lowercase()}. I'll tell you when it's ready.")
                 }
             }
-            RuntimeAction.STATUS -> Result(true, true, when (s.phase) {
-                EmbeddedRuntime.Phase.RUNNING -> "The on-device model is running."
-                EmbeddedRuntime.Phase.STARTING -> "The on-device model is starting."
-                EmbeddedRuntime.Phase.DOWNLOADING -> "The on-device model is downloading${if (s.percent >= 0) ", ${s.percent} percent" else ""}."
-                EmbeddedRuntime.Phase.NO_MODEL -> "The on-device model isn't downloaded yet. Say download the offline model."
-                EmbeddedRuntime.Phase.FAILED -> "The on-device model has a problem. ${s.detail}"
-                EmbeddedRuntime.Phase.STOPPED -> "The on-device model is installed and will start when needed."
-                EmbeddedRuntime.Phase.NO_BINARY -> "This build doesn't include the on-device model runtime."
-            })
+            RuntimeAction.STATUS -> {
+                val what = "${model.name} (${model.downloadSizeLabel})"
+                Result(true, true, when (s.phase) {
+                    EmbeddedRuntime.Phase.RUNNING -> "$what is running."
+                    EmbeddedRuntime.Phase.STARTING -> "$what is starting."
+                    EmbeddedRuntime.Phase.DOWNLOADING -> "$what is downloading${if (s.percent >= 0) ", ${s.percent} percent" else ""}."
+                    EmbeddedRuntime.Phase.NO_MODEL -> "$what isn't downloaded yet. Say download the offline model."
+                    EmbeddedRuntime.Phase.FAILED -> "$what has a problem. ${s.detail}"
+                    EmbeddedRuntime.Phase.STOPPED -> "$what is installed and will start when needed."
+                    EmbeddedRuntime.Phase.NO_BINARY -> "This build doesn't include the on-device model runtime."
+                })
+            }
         }
     }
 

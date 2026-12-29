@@ -60,6 +60,7 @@ class EmbeddedRuntime private constructor(context: Context) {
     @Volatile private var lastUse = SystemClock.elapsedRealtime()
     @Volatile private var crashes = 0
     @Volatile private var downloader: GgufDownloader? = null
+    @Volatile private var downloadModelId: String? = null
 
     @Volatile var status: Status = Status(if (binary() == null) Phase.NO_BINARY else if (hasModel()) Phase.STOPPED else Phase.NO_MODEL)
         private set
@@ -77,9 +78,49 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     fun isSupported(): Boolean = binary() != null
 
-    fun modelFile(): File = File(File(app.filesDir, "models"), RuntimeConfig.MODEL_FILE)
+    /** The offline model chosen in Settings (Qwen3.5-2B by default, Qwen3.5-0.8B on weak phones). */
+    fun selectedModel(): OfflineModel = OfflineModels.byId(settings.offlineModelId)
 
-    fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile()).isComplete()
+    /** Model name sent to llama-server / model warm-up. */
+    fun modelName(): String = selectedModel().name
+
+    fun modelFile(model: OfflineModel = selectedModel()): File = File(File(app.filesDir, "models"), model.fileName)
+
+    fun hasModel(model: OfflineModel = selectedModel()): Boolean =
+        GgufDownloader("https://invalid.example/", modelFile(model)).isComplete()
+
+    fun installedModels(): List<OfflineModel> = OfflineModels.all.filter { hasModel(it) }
+
+    /** True while [model] (or the selected model) is being downloaded. */
+    fun isDownloading(model: OfflineModel = selectedModel()): Boolean =
+        downloadRunning.get() && downloadModelId == model.id
+
+    /**
+     * Selects another offline model. If a model server is running it is stopped, so the next request starts the
+     * newly selected model instead of answering with the old one.
+     */
+    fun switchModel(id: String): OfflineModel {
+        val model = OfflineModels.byId(id)
+        if (model.id == selectedModel().id) return model
+        stop("switching to ${model.name}")
+        settings.offlineModelId = model.id
+        if (!downloadRunning.get()) set(Status(if (hasModel(model)) Phase.STOPPED else Phase.NO_MODEL))
+        return model
+    }
+
+    /** Deletes a downloaded model from the phone. Refuses while that model is downloading. */
+    fun deleteModel(id: String): Boolean {
+        val model = OfflineModels.byId(id)
+        if (isDownloading(model)) return false
+        val wasSelected = model.id == selectedModel().id
+        if (wasSelected) stop("deleting ${model.name}")
+        val file = modelFile(model)
+        val deleted = !file.exists() || file.delete()
+        File(file.path + ".part").delete()
+        File(file.path + ".ok").delete()
+        if (wasSelected && !downloadRunning.get()) set(Status(Phase.NO_MODEL))
+        return deleted && !file.exists()
+    }
 
     fun baseUrl(): String = "http://localhost/v1"
 
@@ -97,43 +138,58 @@ class EmbeddedRuntime private constructor(context: Context) {
      * download is already running, the model is present, or there is no usable connection. On mobile data it waits
      * for [allowMobileData] (the user's choice) because the file is about 1 GB.
      */
-    fun startDownloadIfNeeded(allowMobileData: Boolean) {
-        if (hasModel()) { if (status.phase == Phase.NO_MODEL) set(Status(Phase.STOPPED)); return }
-        if (!Connectivity.isOnline(app)) { set(Status(Phase.NO_MODEL, "Connect to the internet to download the on-device model.")); return }
+    fun startDownloadIfNeeded(allowMobileData: Boolean, model: OfflineModel = selectedModel()) {
+        if (hasModel(model)) { if (status.phase == Phase.NO_MODEL) set(Status(Phase.STOPPED)); return }
+        if (!Connectivity.isOnline(app)) { set(Status(Phase.NO_MODEL, "Connect to the internet to download ${model.name}.")); return }
         if (!allowMobileData && Connectivity.isMetered(app)) {
-            set(Status(Phase.NO_MODEL, "The on-device model (about 1 GB) will download on Wi-Fi, or allow mobile data in Settings."))
+            set(Status(Phase.NO_MODEL, "${model.name} (${model.downloadSizeLabel}) will download on Wi-Fi, or allow mobile data in Settings."))
             return
         }
         if (!downloadRunning.compareAndSet(false, true)) return
+        downloadModelId = model.id
         Thread({
             try {
-                downloadNow()
+                downloadNow(model)
             } finally {
                 downloadRunning.set(false)
+                downloadModelId = null
             }
         }, "jarvis-model-download").apply { isDaemon = true }.start()
     }
+
+    /** Starts downloading the selected model, or returns at once if one is already downloading. */
+    fun downloadSelected(allowMobileData: Boolean) = startDownloadIfNeeded(allowMobileData, selectedModel())
 
     fun cancelDownload() {
         downloader?.cancel()
     }
 
-    private fun downloadNow() {
+    private fun downloadNow(model: OfflineModel) {
         var lastReason = "unknown"
-        for (url in RuntimeConfig.MODEL_URLS) {
-            val d = GgufDownloader(url, modelFile())
+        for (source in model.sources) {
+            val d = GgufDownloader(
+                source.url, modelFile(model),
+                expectedSha256 = source.sha256, expectedSize = source.sizeBytes,
+            )
             downloader = d
             var lastPct = -1
             val result = d.download(
                 onProgress = { done, total ->
                     val pct = if (total > 0) (done * 100 / total).toInt() else -1
-                    if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Downloading the on-device model", pct)) }
+                    if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Downloading ${model.name}", pct)) }
                 },
-                onPhase = { p -> set(Status(Phase.DOWNLOADING, p, lastPct)) },
+                onPhase = { p -> set(Status(Phase.DOWNLOADING, "${model.name}: $p", lastPct)) },
             )
             when (result) {
-                is GgufDownloader.Result.Ok -> { set(Status(Phase.STOPPED)); return }
-                GgufDownloader.Result.Cancelled -> { set(Status(Phase.NO_MODEL, "Download paused. It will resume where it stopped.")); return }
+                is GgufDownloader.Result.Ok -> {
+                    set(Status(if (model.id == selectedModel().id) Phase.STOPPED else if (hasModel()) Phase.STOPPED else Phase.NO_MODEL))
+                    return
+                }
+                GgufDownloader.Result.Cancelled -> {
+                    val msg = "Download paused. It will resume where it stopped."
+                    set(if (model.id == selectedModel().id) Status(Phase.NO_MODEL, msg) else Status(if (hasModel()) Phase.STOPPED else Phase.NO_MODEL, msg))
+                    return
+                }
                 is GgufDownloader.Result.Failed -> {
                     lastReason = result.reason
                     Log.w(TAG, "download from one source failed: ${result.reason}")
@@ -141,7 +197,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                 }
             }
         }
-        set(Status(Phase.NO_MODEL, lastReason))
+        set(if (model.id == selectedModel().id) Status(Phase.NO_MODEL, lastReason) else Status(if (hasModel()) Phase.STOPPED else Phase.NO_MODEL, lastReason))
     }
 
     // ---- running the server ----
@@ -184,8 +240,10 @@ class EmbeddedRuntime private constructor(context: Context) {
         set(Status(Phase.STARTING, "Starting the on-device model"))
         socketFile?.delete()
         val socket = File(app.filesDir, "model-${UUID.randomUUID()}.sock")
+        val model = selectedModel()
         val cmd = listOf(bin.path) + RuntimeConfig.args(
-            modelFile().path, socket.path, apiKey(), RuntimeConfig.threadsFor(Runtime.getRuntime().availableProcessors()),
+            modelFile(model).path, socket.path, apiKey(),
+            RuntimeConfig.threadsFor(Runtime.getRuntime().availableProcessors()), model.contextSize,
         )
         return try {
             val pb = ProcessBuilder(cmd).redirectErrorStream(true).directory(app.filesDir)
