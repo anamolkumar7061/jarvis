@@ -50,7 +50,7 @@ class JarvisV06Test {
     @Test
     fun versionIsBumpedToV060() {
         val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-        assertEquals("0.6.1", info.versionName)
+        assertEquals("0.6.2", info.versionName)
     }
 
     @Test
