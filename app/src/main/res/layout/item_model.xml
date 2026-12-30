@@ -19,10 +19,10 @@
 
         <TextView
             android:id="@+id/badge"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:background="@drawable/bg_icon_circle"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/space_grotesk"
             android:gravity="center"
             android:textColor="@color/accent"
             android:textSize="16sp"
@@ -46,9 +46,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="@font/space_grotesk"
                     android:maxLines="1"
                     android:textColor="@color/text"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     tools:text="Claude Opus" />
 
                 <TextView
@@ -57,25 +58,41 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_pill"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/jetbrains_mono"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="2dp"
                     android:text="@string/primary"
                     android:textColor="@color/accent"
-                    android:textSize="11sp"
-                    tools:ignore="HardcodedText,SmallSp" />
+                    android:textSize="10sp"
+                    tools:ignore="SmallSp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/detail"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:ellipsize="end"
+                android:fontFamily="@font/inter"
                 android:maxLines="1"
                 android:textColor="@color/text_dim"
                 android:textSize="12sp"
                 tools:text="Claude (Anthropic) · claude-opus-5-5" />
+
+            <TextView
+                android:id="@+id/metrics"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/jetbrains_mono"
+                android:maxLines="2"
+                android:textColor="@color/accent_silver"
+                android:textSize="10sp"
+                android:visibility="gone"
+                tools:ignore="SmallSp"
+                tools:text="218 ms · Tools ready"
+                tools:visibility="visible" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
@@ -85,7 +102,6 @@
             android:layout_height="48dp"
             android:contentDescription="@string/make_primary"
             app:icon="@drawable/ic_star_outline"
-            app:iconTint="@color/accent"
-            tools:ignore="HardcodedText" />
+            app:iconTint="@color/accent" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

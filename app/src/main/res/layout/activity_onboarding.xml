@@ -50,7 +50,16 @@
             android:orientation="vertical"
             android:paddingTop="24dp">
 
-            <com.jarvis.assistant.ui.ArcReactorView
+            <ImageView
+                android:id="@+id/brandLogo"
+                android:layout_width="148dp"
+                android:layout_height="148dp"
+                android:contentDescription="@string/splash_logo_desc"
+                android:scaleType="fitCenter"
+                android:src="@drawable/jarvis_brand_logo"
+                android:visibility="gone" />
+
+            <com.anamol.jarvis.ui.ArcReactorView
                 android:id="@+id/reactor"
                 android:layout_width="96dp"
                 android:layout_height="96dp" />

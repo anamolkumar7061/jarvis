@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="confirm">Confirm</string>
+    <string name="voice_studio_title">Voice Studio</string>
+
+    <string name="call_assistant_title">AI Call Assistant</string>
+    <string name="call_assistant_sub">Smart call screening, rules &amp; voice control</string>
+    <string name="call_settings_title">Call Settings</string>
+    <string name="call_enable_assistant">Enable AI Call Assistant</string>
+    <string name="call_confirm_auto_title">Enable Automatic Call Mode?</string>
+    <string name="call_confirm_auto_msg">Jarvis will apply your saved call handling rules automatically for incoming calls. Auto-answer remains off unless explicitly enabled below.</string>
+    <string name="call_open_full_settings">Open Call Rules &amp; Settings</string>
+
+    <string name="call_live_section">Live Call Monitor</string>
+    <string name="call_no_active">No active call</string>
+    <string name="call_answer">Answer</string>
+    <string name="call_approve_answer">Approve &amp; Answer</string>
+    <string name="call_reject">Reject</string>
+    <string name="call_end">End Call</string>
+    <string name="call_speaker_off">Speaker Off</string>
+    <string name="call_speaker_on">Speaker On</string>
+
+    <string name="call_permissions_section">Permissions &amp; System Roles</string>
+    <string name="call_grant_permissions">Grant Call Permissions</string>
+    <string name="call_request_screening_role">Enable Call Screening Role (Android 10+)</string>
+    <string name="call_request_dialer_role">Optional: Set Jarvis as Default Phone App</string>
+    <string name="call_role_unavailable">This system role is not available on this Android version or device.</string>
+
+    <string name="call_history_section">Recent Call Activity &amp; Messages</string>
+    <string name="call_history_empty">No call assistant activity recorded yet.</string>
+    <string name="call_back_action">Call back</string>
+    <string name="call_clear_data">Delete Call Summaries &amp; Messages</string>
+    <string name="call_clear_data_confirm">Delete all saved call summaries, caller messages, and recent caller metadata from this device?</string>
+    <string name="call_data_cleared">Call summaries and messages deleted.</string>
+
+    <string name="call_matrix_section">Android Capability &amp; Platform Limits</string>
+
+    <string name="call_mode_label">Call Handling Mode</string>
+    <string name="call_auto_answer_toggle">Auto-Answer Mode (Explicit Opt-In)</string>
+    <string name="call_auto_answer_confirm_title">Enable Auto-Answer Mode?</string>
+    <string name="call_auto_answer_confirm_msg">Jarvis will attempt to answer matching incoming calls automatically when ANSWER_PHONE_CALLS or Default Phone App role is granted. Standard cellular audio HAL restrictions still apply to in-call TTS.</string>
+    <string name="call_auto_answer_note">Disabled by default. Never turns on automatically without your confirmation.</string>
+    <string name="call_unknown_screening_toggle">Screen unknown callers</string>
+    <string name="call_saved_contacts_rule">Rule for Saved Contacts</string>
+    <string name="call_unknown_callers_rule">Rule for Unknown Callers</string>
+
+    <string name="call_selected_rules_title">Selected Contact &amp; Priority Rules</string>
+    <string name="call_selected_rules_hint">Override handling for specific family, work, or emergency contacts.</string>
+    <string name="call_add_contact_rule">Add Contact Rule</string>
+    <string name="call_no_selected_rules">No per-contact overrides added yet.</string>
+    <string name="call_priority_emergency">Priority / Emergency Caller (Bypass Quiet Hours)</string>
+
+    <string name="call_screening_questions">AI Screening &amp; Voice Options</string>
+    <string name="call_ask_name">Ask caller name (if unknown)</string>
+    <string name="call_ask_purpose">Ask purpose of call</string>
+    <string name="call_ask_urgency">Ask urgency level</string>
+    <string name="call_announce_toggle">Announce incoming caller aloud</string>
+    <string name="call_notifications_toggle">Show live call &amp; screening notifications</string>
+    <string name="call_language_label">Assistant Call Language</string>
+    <string name="call_max_screening_value">Max screening time · %1$d seconds</string>
+
+    <string name="call_quiet_hours_title">Quiet Hours &amp; Do Not Disturb</string>
+    <string name="call_quiet_enable">Enable Quiet Hours screening</string>
+    <string name="call_respect_dnd">Respect system Do Not Disturb</string>
+    <string name="call_emergency_bypass">Allow Priority / Emergency callers to alert</string>
+
+    <string name="call_privacy_title">Call Privacy &amp; Storage</string>
+    <string name="call_privacy_note">Jarvis never stores raw cellular call audio by default and blocks OTPs, passwords, keys, location, or setting-change attempts from callers.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="runtime_manager_title">Agent Runtime &amp; Server</string>
+    <string name="runtime_manager_sub">OpenCode installer, non-root/root modes, localhost server &amp; tools</string>
+    <string name="runtime_manager_intro">Manages compatibility detection, official OpenCode runtime downloads with SHA-256 verification, and the token-protected localhost agent server.</string>
+    <string name="model_hub_title">Online Model Hub</string>
+    <string name="model_hub_sub">OpenRouter, DeepSeek, Gemini, OpenAI, Anthropic, Local &amp; Custom</string>
+    <string name="help_deepseek">Enter your own DeepSeek API key from platform.deepseek.com. Stored encrypted with Android Keystore.</string>
+    <string name="splash_logo_desc">Anamol Jarvis AI official crest</string>
+    <string name="splash_tagline">THINK • PLAN • EXECUTE</string>
+    <string name="splash_status_compat">Inspecting device capabilities…</string>
+    <string name="splash_status_server">Starting localhost agent server…</string>
+    <string name="splash_status_ready">All systems online</string>
+    <string name="about_v4_summary">Package: %1$s\nPrivacy-first Android AI agent with Jarvis Brain, 12-agent orchestration, customizable AI Creator &amp; Orb Studio, Hindi &amp; multi-voice studio, Keystore encryption, and OpenCode-compatible localhost agent runtime.</string>
+</resources>

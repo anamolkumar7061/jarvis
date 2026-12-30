@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connector_hub_title">Jarvis Connector Hub</string>
+    <string name="connector_hub_sub">140+ integrations, custom APIs, MCP servers &amp; workflows</string>
+    <string name="connector_search_hint">Search 140+ apps, APIs, local skills…</string>
+    <string name="connectors_quick_btn">Connectors</string>
+</resources>

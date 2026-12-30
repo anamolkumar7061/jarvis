@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cursor_studio_title">Multi-Cursor Studio</string>
+    <string name="cursor_studio_sub">11 cursor styles, visual effects, and synthesized sounds</string>
+    <string name="agents_hub_title">Jarvis Brain &amp; Agents</string>
+    <string name="agents_hub_sub">Central coordinator, 12 specialist agents, and task planner</string>
+    <string name="skills_store_title">Skills &amp; Plugin Store</string>
+    <string name="skills_store_sub">Install, toggle, and create custom local assistant skills</string>
+    <string name="file_intel_title">File Intelligence</string>
+    <string name="file_intel_sub">Analyze PDF, DOCX, TXT, code, search lines, export reports</string>
+    <string name="screen_intel_title">Screen Intelligence</string>
+    <string name="screen_intel_sub">Inspect visible Accessibility tree elements transparently</string>
+    <string name="dev_mode_title">Developer Mode</string>
+    <string name="dev_mode_sub">Review code, preview safe commands, lookup GitHub repos</string>
+    <string name="perf_center_title">Performance Center</string>
+    <string name="perf_center_sub">Live RAM, storage, battery temperature, cache, and modes</string>
+    <string name="history_search_hint">Search task history…</string>
+    <string name="overlay_feedback_row">Visual Cursor Overlay</string>
+</resources>

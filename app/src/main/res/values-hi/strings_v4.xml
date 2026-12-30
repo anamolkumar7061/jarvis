@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="runtime_manager_title">एजेंट रनटाइम और सर्वर</string>
+    <string name="runtime_manager_sub">OpenCode इंस्टॉलर, नॉन-रूट/रूट मोड, लोकलहोस्ट सर्वर और टूल्स</string>
+    <string name="runtime_manager_intro">डिवाइस संगतता, SHA-256 सत्यापन के साथ आधिकारिक OpenCode डाउनलोड, और टोकन-सुरक्षित लोकलहोस्ट एजेंट सर्वर प्रबंधित करता है।</string>
+    <string name="model_hub_title">ऑनलाइन मॉडल हब</string>
+    <string name="model_hub_sub">OpenRouter, DeepSeek, Gemini, OpenAI, Anthropic, लोकल और कस्टम</string>
+    <string name="help_deepseek">platform.deepseek.com से अपनी DeepSeek API की दर्ज करें। यह Android Keystore से एन्क्रिप्ट रहती है।</string>
+    <string name="splash_logo_desc">अनमोल जार्विस एआई आधिकारिक प्रतीक चिह्न</string>
+    <string name="splash_tagline">सोचें • योजना बनाएं • निष्पादित करें</string>
+    <string name="splash_status_compat">डिवाइस क्षमता की जाँच हो रही है…</string>
+    <string name="splash_status_server">लोकलहोस्ट एजेंट सर्वर शुरू हो रहा है…</string>
+    <string name="splash_status_ready">सभी सिस्टम तैयार हैं</string>
+    <string name="about_v4_summary">पैकेज: %1$s\nगोपनीयता-प्रथम Android AI एजेंट — Jarvis Brain, 12-एजेंट समन्वय, कस्टम AI क्रिएटर, ऑर्ब और वॉइस स्टूडियो, Keystore एन्क्रिप्शन और लोकलहोस्ट एजेंट रनटाइम के साथ।</string>
+</resources>

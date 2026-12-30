@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connector_hub_title">जार्विस कनेक्टर हब</string>
+    <string name="connector_hub_sub">140+ इंटीग्रेशन, कस्टम API, MCP सर्वर और वर्कफ़्लो</string>
+    <string name="connector_search_hint">140+ ऐप्स, API और लोकल स्किल्स खोजें…</string>
+    <string name="connectors_quick_btn">कनेक्टर्स</string>
+</resources>

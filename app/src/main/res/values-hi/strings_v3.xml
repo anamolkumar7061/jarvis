@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cursor_studio_title">मल्टी-कर्सर स्टूडियो</string>
+    <string name="cursor_studio_sub">11 कर्सर स्टाइल, विज़ुअल इफेक्ट्स और सिंथेसाइज़्ड साउंड</string>
+    <string name="agents_hub_title">जार्विस ब्रेन और एजेंट्स</string>
+    <string name="agents_hub_sub">सेंट्रल कोऑर्डिनेटर, 12 विशेषज्ञ एजेंट और टास्क प्लानर</string>
+    <string name="skills_store_title">स्किल्स और प्लगइन स्टोर</string>
+    <string name="skills_store_sub">लोकल स्किल्स इंस्टॉल, टॉगल और कस्टम स्किल बनाएं</string>
+    <string name="file_intel_title">फ़ाइल इंटेलिजेंस</string>
+    <string name="file_intel_sub">PDF, DOCX, TXT, कोड विश्लेषण, खोज और रिपोर्ट एक्सपोर्ट</string>
+    <string name="screen_intel_title">स्क्रीन इंटेलिजेंस</string>
+    <string name="screen_intel_sub">एक्सेसिबिलिटी ट्री के दृश्य तत्वों का सुरक्षित निरीक्षण</string>
+    <string name="dev_mode_title">डेवलपर मोड</string>
+    <string name="dev_mode_sub">कोड समीक्षा, कमांड प्रीव्यू और GitHub रेपो लुकअप</string>
+    <string name="perf_center_title">परफ़ॉर्मेंस सेंटर</string>
+    <string name="perf_center_sub">लाइव RAM, स्टोरेज, बैटरी तापमान, कैश और मोड</string>
+    <string name="history_search_hint">टास्क हिस्ट्री खोजें…</string>
+    <string name="overlay_feedback_row">विज़ुअल कर्सर ओवरले</string>
+</resources>

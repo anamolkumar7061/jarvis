@@ -1,0 +1,69 @@
+package com.anamol.jarvis.ui
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.anamol.jarvis.R
+import com.anamol.jarvis.connectors.OAuthPkceManager
+import java.util.concurrent.Executors
+
+/**
+ * Captures `com.anamol.jarvis://oauth2redirect` browser callbacks and exchanges the
+ * OAuth 2.0 PKCE authorization code for encrypted tokens.
+ */
+class OAuthCallbackActivity : AppCompatActivity() {
+    private val io = Executors.newSingleThreadExecutor()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ConnectorUiHelpers.c(this@OAuthCallbackActivity, R.color.bg))
+            val p = ConnectorUiHelpers.dp(this@OAuthCallbackActivity, 24)
+            setPadding(p, p, p, p)
+        }
+        root.addView(ProgressBar(this))
+        val status = TextView(this).apply {
+            text = "Completing OAuth 2.0 sign-in…"
+            setTextColor(ConnectorUiHelpers.c(this@OAuthCallbackActivity, R.color.text))
+            textSize = 15f
+            setPadding(0, ConnectorUiHelpers.dp(this@OAuthCallbackActivity, 14), 0, 0)
+        }
+        root.addView(status)
+        setContentView(root)
+        root.padForSystemBars()
+
+        val uri = intent?.data
+        if (uri == null) {
+            Toast.makeText(this, "No OAuth callback data received.", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+
+        io.execute {
+            val result = OAuthPkceManager.handleRedirectUri(this, uri)
+            runOnUiThread {
+                result.onSuccess { acct ->
+                    Toast.makeText(this, "Connected ${acct.connectorId} (${acct.label})", Toast.LENGTH_LONG).show()
+                    startActivity(
+                        Intent(this, ConnectorDetailActivity::class.java)
+                            .putExtra(ConnectorDetailActivity.EXTRA_CONNECTOR_ID, acct.connectorId)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                    )
+                }.onFailure { err ->
+                    Toast.makeText(this, err.message ?: "OAuth sign-in failed.", Toast.LENGTH_LONG).show()
+                }
+                finish()
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        io.shutdownNow()
+        super.onDestroy()
+    }
+}

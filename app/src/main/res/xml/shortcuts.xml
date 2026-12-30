@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="talk"
+        android:enabled="true"
+        android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/shortcut_talk">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anamol.jarvis"
+            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            <extra android:name="shortcut" android:value="talk" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="tasks"
+        android:enabled="true"
+        android:icon="@drawable/ic_history"
+        android:shortcutShortLabel="@string/shortcut_tasks">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anamol.jarvis"
+            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            <extra android:name="shortcut" android:value="tasks" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="browser"
+        android:enabled="true"
+        android:icon="@drawable/ic_search"
+        android:shortcutShortLabel="@string/shortcut_browser">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anamol.jarvis"
+            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            <extra android:name="shortcut" android:value="browser" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="device"
+        android:enabled="true"
+        android:icon="@drawable/ic_battery"
+        android:shortcutShortLabel="@string/shortcut_device">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anamol.jarvis"
+            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            <extra android:name="shortcut" android:value="device" />
+        </intent>
+    </shortcut>
+</shortcuts>

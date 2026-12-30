@@ -1,329 +1,487 @@
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Jarvis" width="96" />
+<img src="docs/images/icon.png" alt="Anamol Jarvis AI official emblem" width="180" />
 
-# Jarvis
+# Anamol Jarvis AI
 
-**A voice assistant for Android that uses your phone for you.**
+**THINK • PLAN • EXECUTE**
 
-Say *"Hey Jarvis, text Mum I'm on my way"* and Jarvis opens the app, finds the chat, drafts the message and lets you review and tap Send on your phone. It works with Claude, OpenAI, or a model running on your own computer.
+*A modular, privacy-first Android AI assistant with a central cognitive brain, multi-agent orchestration, customizable AI profiles & animated Orbs, offline neural speech, Accessibility phone control, and an OpenCode-compatible localhost agent runtime.*
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#requirements)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
-
-
-[Download](#install) · [Features](#features) · [How it works](#how-it-works) · [Contributing](CONTRIBUTING.md)
-
-<br />
-
-<img src="docs/images/home.png" alt="Home screen" width="200" />&nbsp;
-<img src="docs/images/models.png" alt="Models" width="200" />&nbsp;
-<img src="docs/images/settings.png" alt="Settings" width="200" />&nbsp;
-<img src="docs/images/downloads.png" alt="Setup" width="200" />
+[![Version](https://img.shields.io/badge/Version-0.4.0-E4E4E7?style=flat-square&labelColor=050505)](CHANGELOG.md)
+[![Package](https://img.shields.io/badge/Package-com.anamol.jarvis-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
+[![Android](https://img.shields.io/badge/Android-SDK%2026%E2%80%9335-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
+[![License](https://img.shields.io/badge/License-GPLv3-E4E4E7?style=flat-square&labelColor=050505)](LICENSE)
 
 </div>
 
 ---
 
-## Table of contents
+## Table of Contents
 
-- [Why Jarvis?](#why-jarvis)
-- [Features](#features)
-- [Install](#install)
-- [First-time setup](#first-time-setup)
-- [AI providers](#ai-providers)
-- [How it works](#how-it-works)
-- [Voice speed](#voice-speed)
-- [Building from source](#building-from-source)
-- [Project structure](#project-structure)
-- [Privacy and safety](#privacy-and-safety)
-- [Limitations](#limitations)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [Acknowledgements](#acknowledgements)
-- [License](#license)
+- [A. Introduction](#a-introduction)
+- [B. Visual Identity & Screenshots](#b-visual-identity--screenshots)
+- [C. Core Features](#c-core-features)
+- [D. System Architecture](#d-system-architecture)
+- [E. Agent Runtime Architecture & Localhost Server](#e-agent-runtime-architecture--localhost-server)
+- [F. AI Model Setup Guide](#f-ai-model-setup-guide)
+- [G. Voice Studio & Speech Configuration](#g-voice-studio--speech-configuration)
+- [H. AI Creator, Orb Studio & Cursor Studio](#h-ai-creator-orb-studio--cursor-studio)
+- [H2. AI Call Assistant & Smart Phone Call Management](#h2-ai-call-assistant--smart-phone-call-management)
+- [H3. Universal Connector & Plugin Hub](#h3-universal-connector--plugin-hub)
+- [I. Installation & First-Run Guide](#i-installation--first-run-guide)
+- [J. Developer & Build Setup](#j-developer--build-setup)
+- [K. Permissions & Security](#k-permissions--security)
+- [L. Privacy](#l-privacy)
+- [M. Device Compatibility](#m-device-compatibility)
+- [N. Troubleshooting](#n-troubleshooting)
+- [O. Known Limitations & Verification Status](#o-known-limitations--verification-status)
+- [P. Roadmap](#p-roadmap)
+- [Q. Contributing](#q-contributing)
+- [R. License, Changelog & Credits](#r-license-changelog--credits)
 
-## Why Jarvis?
+---
 
-Phone assistants can answer questions, but most of them can't use your apps for you. Jarvis can. It reads the screen through Android's accessibility service, decides what to tap and type with the AI model you choose, and keeps going until the job is done.
+## A. Introduction
 
-- **Hands-free.** Wake word detection, speech recognition and the voice all run on the phone.
-- **Your choice of model.** Use Claude, OpenAI, Gemini, Groq or OpenRouter, or keep everything at home with LM Studio or Ollama.
-- **Works with any app.** Jarvis uses apps the way you do, so it doesn't need special integrations.
-- **Open source** under the GNU GPL v3.
+**Anamol Jarvis AI** (`com.anamol.jarvis`, short launcher label **Jarvis**) is an on-device and cloud-hybrid personal Android AI agent designed to **Think, Plan, and Execute** tasks directly on your phone.
 
-## Features
+Instead of wrapping a single cloud chat box, Jarvis brings together:
 
-### Voice and conversation
-- **"Hey Jarvis" wake word.** Offline keyword spotting with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), so no audio leaves the phone while it waits.
-- **Talk naturally.** Talk over Jarvis to interrupt it, or just say "stop". After it answers, carry on without the wake word ("...and tell her I'll be late"); it remembers the last few exchanges. Say "Hey Jarvis" during a task to stop or redirect it.
-- **One-breath commands.** "Hey Jarvis, turn on the flashlight" works without waiting for a prompt. If you pause after "Hey Jarvis", it asks "Yes?".
-- **Offline speech recognition** with a streaming Zipformer model. Quiet voices, like someone across the room, are boosted automatically. Google's recognizer is used only if you skip that download.
-- **Your choice of voice.** [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) runs on the phone with 11 voices (British and American), or use a cloud voice from **Google Gemini** (reuses your Gemini key), **OpenAI**, **ElevenLabs**, **Fish Audio** or any OpenAI-compatible server. If a cloud voice can't be reached, Jarvis falls back to Kokoro or the phone's own voice.
-- **A voice that keeps up with the conversation.** Kokoro starts speaking after the first clause of a reply and makes each next sentence while the current one plays, so there is no silence between them. It measures how fast your phone makes speech and adjusts to it. See [Voice speed](#voice-speed).
-- Jarvis uses the phone's echo cancellation and tells its own voice apart from yours, so it doesn't interrupt itself.
+- **Jarvis Brain (`brain/JarvisBrain.kt`)**: Central intent understanding, memory recall, model routing, and execution coordination.
+- **Multi-Agent Orchestration (`agent/MultiAgentOrchestrator.kt`)**: Routes complex goals through specialized internal agent roles (Planner, Researcher, Coding, Browser, Android Control, Verification, and more) while keeping simple commands instant.
+- **On-Device & Hybrid Speech (`voice/`)**: Offline `"Hey Jarvis"` wake-word detection, offline streaming ASR, Hindi/Hinglish recognition via Google SpeechRecognizer, and neural **Kokoro** or cloud TTS.
+- **OS-Level Phone Automation (`accessibility/`)**: Accessibility-powered screen reading and automation gated by hard confirmation checks (`SensitiveActions`) before calls, sends, payments, or deletions.
+- **OpenCode-Compatible Localhost Runtime (`runtime/`)**: Compatibility detector, verified downloader (`SHA-256`), and token-protected `127.0.0.1` HTTP + MCP JSON-RPC agent server.
+- **Hardware-Backed Credential Storage (`security/`)**: API keys encrypted at rest with Android Keystore (`AES-256-GCM`) and scrubbed from diagnostic logs.
 
-### Phone control
-- Taps, long-presses, types, scrolls, swipes, presses Back/Home and opens apps.
-- Can take screenshots for vision models when the screen text isn't enough.
-- Asks you a spoken question when it needs to, for example *"Which Sarah, Sarah Jones or Sarah Lee?"*
-- Wakes the screen and asks you to unlock when the phone is locked.
+> **Important upgrade note (from `v0.1.0`):** Changing the Android application ID from `com.jarvis.assistant` (`v0.1.0`) to `com.anamol.jarvis` (`v0.2.0+`) causes Android to install Anamol Jarvis AI alongside older `v0.1.0` builds as a separate app. Export memories from `v0.1.0` if you want to carry them over.
 
-### Show me how
+---
 
-With phone control enabled, say or type “Jarvis, show me how to change text size”, “show me how to use dark mode”, or “show me how to change notifications for Clock”. Jarvis opens Android Settings and outlines the control for you to use. For text size, it follows you from Display to the font slider. You can scroll to find a setting or leave Settings to end the guide. The guides run offline.
+## B. Visual Identity & Screenshots
 
-### Share to Jarvis
+### Brand System
 
-Select a passage in another Android app, tap **Share → Jarvis**, and review or edit the text. Choose **Read aloud**, **Summarize**, or **Draft a reply**. You can edit and copy the result back to the original app. A shared URL is treated as text.
+Anamol Jarvis AI follows a high-contrast **Super-Black & Metallic Silver** design language paired with bundled geometric and monospace typography (`Space Grotesk`, `Inter`, `JetBrains Mono`):
 
-Sharing works with the assistant switched off and without microphone or phone-control permissions. It uses your configured voice and AI mode. In **Offline** mode, reading uses the downloaded Kokoro voice and summaries and drafts use the installed on-device model. Shared passages and results stay out of task history.
+| Token | Dark Default (`values-night`) | Light Alternative (`values`) | Role |
+|---|---|---|---|
+| `bg` / `splash_bg` | `#050505` | `#F7F7F8` | Primary canvas & super-black splash backdrop |
+| `surface` | `#111111` | `#FFFFFF` | Graphite cards and elevated sheets |
+| `surface_high` | `#1B1B1B` | `#ECECEF` | Charcoal interactive controls |
+| `stroke` | `#26262A` | `#DFDFE4` | Subtle metallic borders |
+| `accent` | `#E4E4E7` | `#18181B` | High-contrast metallic silver primary accent |
+| `accent_silver` | `#A1A1AA` | `#71717A` | Secondary indicators & metadata badges |
 
-**Turn a message into a plan.** Share “Dinner Friday at 7 at Priya’s, bring the charger” and tap **Create event**. Review the title, place and packing list, confirm which Friday, and choose a local time. **Open event in calendar** opens a draft to save. **Draft packing reminder** opens a separate calendar entry 30 minutes earlier. Choose the alert and save each entry in your calendar. Planning works offline without a model. Automatic extraction recognizes common English dates and times. You can fill in every field yourself.
+The official Anamol Jarvis AI crest sits across the adaptive Android launcher icon, `SplashActivity`, Home dashboard header, Settings header, About screen, AI profile identity, and monochrome notification silhouette.
 
-### Personal routines
+### Existing UI Screenshots
 
-In **Home → Routines**, run **Study time** to set media volume to 20% and ask your clock app to start a 25-minute timer. Tap the routine name to edit it. **Add your notes app** lets you choose which installed app should open next.
+> *Note: The UI screenshots below in [`docs/images/`](docs/images) capture core screens from earlier `v0.1`/`v0.2` builds (`icon.png` reflects the updated `v0.4.0` crest). Newer `v0.3`/`v0.4` studios (Voice Studio, AI Creator, Orb Studio, Cursor Studio, Agents Hub, Runtime Manager, Online Model Hub, Splash) run in-app and can be inspected via Robolectric screenshot capture or a device build.*
 
-Choose **Create your own** to name a routine and arrange up to five actions. Tap a step to change, move, or remove it, then choose **Preview and save**. Say “Hey Jarvis, study time”, type the name on Home, or tap **Run**. You can also say “run routine” followed by its name.
-
-Routine steps run locally on an unlocked phone. If a step fails, Jarvis tells you which step stopped. Say or type “continue routine” to skip it and run the remaining steps, or “cancel” to stop. A new command or locking the phone clears a paused routine.
-
-### Many models, with backups
-- Add as many models as you like and star one as the primary.
-- **Backup models.** If the primary fails mid-task (offline, out of credit, server down), the next one takes over and is told what's already been done.
-- Each model has a **Test connection** button.
-
-### Built for everyday use
-- **Floating bubble.** Outside the app, a small orb waits at the edge of the screen: tap it to talk, drag it anywhere, hold it to open Jarvis. It can be switched off in Settings.
-- **Dynamic Island.** A black pill just below the camera shows what Jarvis is doing. Its sound bars move with your voice while it listens, and its border lights up and moves with Jarvis's voice while it talks. Tap it to open a card with the task, live progress and buttons to stop or open the app.
-- Runs as a foreground service, and can start at boot.
-- A setup walkthrough covers permissions, phone control, battery settings and downloads.
-- **"About you" notes** help with names, e.g. *"My wife is saved as 'Amaka' in WhatsApp."*
-- **Tips for apps** tell the model how an app is laid out, e.g. *"WhatsApp: the search icon is at the top right."* A few common apps have tips built in.
-- **Crash reports.** If the app crashes, the next launch offers a report you can share.
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/home.png" width="220" alt="Home screen"/><br/><sub><b>Home Dashboard &amp; Arc Orb</b></sub></td>
+    <td align="center"><img src="docs/images/models.png" width="220" alt="Models screen"/><br/><sub><b>AI Model Chains &amp; Failover</b></sub></td>
+    <td align="center"><img src="docs/images/settings.png" width="220" alt="Settings screen"/><br/><sub><b>Settings Hub</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/onboarding.png" width="220" alt="Onboarding screen"/><br/><sub><b>Setup Walkthrough</b></sub></td>
+    <td align="center"><img src="docs/images/model-edit.png" width="220" alt="Model editor screen"/><br/><sub><b>Provider Configuration</b></sub></td>
+    <td align="center"><img src="docs/images/downloads.png" width="220" alt="Model downloads screen"/><br/><sub><b>On-Device Voice &amp; ASR</b></sub></td>
+  </tr>
+</table>
 
 <div align="center">
-<img src="docs/images/island-listening.png" alt="Island while listening" width="260" />&nbsp;&nbsp;
-<img src="docs/images/island-speaking.png" alt="Island while speaking" width="260" />
-<br /><br />
-<img src="docs/images/island-expanded.png" alt="Island expanded" width="420" />
+  <img src="docs/images/island-listening.png" width="220" alt="Task Island Listening" />
+  <img src="docs/images/island-expanded.png" width="220" alt="Task Island Expanded" />
+  <img src="docs/images/island-speaking.png" width="220" alt="Task Island Speaking" />
+  <br/>
+  <sub><b>Task Island States:</b> Listening · Expanded Task Card · Speaking</sub>
 </div>
 
-## Install
+---
 
-### Requirements
-- Android 8.0 (API 26) or newer.
-- An Android phone or emulator using `arm64-v8a`, `armeabi-v7a` (32-bit ARM), or `x86_64`. Choose the APK for your device, or use the universal APK if you are unsure.
-- About 300 MB of free space: the app plus 175 MB of voice models, downloaded in the app.
-- An API key for a cloud model, **or** a computer running LM Studio or Ollama.
+## C. Core Features
 
-### Download
-1. Get the latest `Jarvis-*.apk` from [**Releases**](https://github.com/judejulius/jarvis/releases).
-2. Open it on your phone. If asked, allow your browser or file manager to **install unknown apps**.
-3. Open Jarvis and follow the setup walkthrough.
+### Implemented Features
 
-> Jarvis is not on the Play Store. Google restricts apps that use the accessibility service the way Jarvis does, so it's distributed for sideloading.
-
-## First-time setup
-
-The walkthrough guides you through each step and ticks it off when it's done. You can run it again from Settings.
-
-| Step | What it's for |
-|---|---|
-| **Microphone and notifications** | Hearing "Hey Jarvis", and the status notification. |
-| **Phone control** (accessibility service) | Reading the screen and tapping and typing for you. On Android 13+ you may see *"Restricted setting"*. Fix it in *Settings → Apps → Jarvis → ⋮ → Allow restricted settings*, then try again. |
-| **Background running** | Stops Android from closing Jarvis. On Samsung, Xiaomi, Huawei and similar phones, also set Jarvis to *Unrestricted* in its battery settings. |
-| **Downloads** (175 MB, use Wi-Fi) | Wake word (17 MB), speech recognition (57 MB) and the Kokoro voice (100 MB). |
-| **A model** | Choose a provider, paste a key, and tap *Test connection*. |
-
-<div align="center">
-<img src="docs/images/onboarding.png" alt="Welcome" width="200" />&nbsp;
-<img src="docs/images/model-edit.png" alt="Adding a model" width="200" />
-</div>
-
-## AI providers
-
-| Provider | Default model | Notes |
+| Category | Capability | Key Modules |
 |---|---|---|
-| **Claude** (Anthropic) | `claude-opus-5-5` | Uses the official Anthropic Java SDK. The *Effort* setting trades speed for care; *Low* is noticeably faster for simple tasks. |
-| **OpenAI** | `gpt-5` | Any model on your account that supports tool calling. |
-| **LM Studio** | `local-model` | Use an HTTPS reverse proxy with a certificate trusted by the phone, then enter its `/v1` URL. Pick a model that supports tool calling, such as Qwen 3 or Llama 3.1+. |
-| **Ollama** | `qwen2.5:14b` | Expose the local Ollama listener through a trusted HTTPS reverse proxy and enter its `/v1` URL. |
-| **OpenRouter, Gemini, Groq, Custom** | editable | Any OpenAI-compatible `/chat/completions` endpoint with tool calling. |
+| **Central Intelligence** | Intent classification, structured planning, memory-aware prompt assembly, and fast-path routing | `JarvisBrain`, `TaskPlanner`, `FastCommandRouter` |
+| **Multi-Agent System** | Coordinated routing across 12 internal agent roles (Planner, Research, Browser, Coding, Android Control, Verification, Memory, File, Voice, Device, Security, Performance) | `MultiAgentOrchestrator`, `AgentRegistry`, `AgentsHubActivity` |
+| **AI Providers & Failover** | Built-in presets for Claude (Anthropic), OpenAI, Google Gemini (`auto` model resolution), DeepSeek, OpenRouter, Groq, LM Studio, Ollama, and Custom endpoints with ordered fallback & circuit breaker | `Settings.kt`, `OnlineModelCatalog`, `AiRouter`, `OnlineModelHubActivity` |
+| **Agent Runtime & Server** | Device capability detector, verified `anomalyco/opencode` archive downloader (`SHA-256`), `127.0.0.1`-only HTTP + `/mcp` JSON-RPC server with Keystore Bearer auth, and 10 workspace-confined agent tools | `DeviceCompatibility`, `AgentRuntimeManager`, `LocalAgentServer`, `AgentToolRegistry`, `RuntimeManagerActivity` |
+| **On-Device & Cloud Speech** | Offline `"Hey Jarvis"` & custom wake-phrase spotting (`sherpa-onnx`), offline Kroko streaming ASR, Hindi/Hinglish recognition via Google SpeechRecognizer, Kokoro offline TTS, Gemini/OpenAI/ElevenLabs/Fish Audio cloud voices, and interactive Voice Studio | `VoiceInput`, `Kokoro`, `Speaker`, `ReplyStreamer`, `VoiceStudioActivity` |
+| **Custom AI & Visual Orbs** | Create unlimited named AI profiles (Jarvis, Ultron, Friday presets or custom identities) with custom greetings, language, instructions, avatars, 15 Orb designs, 7 geometric shapes, and Floating Orb controls | `AiProfileStore`, `AiProfilesActivity`, `OrbStudioActivity`, `ArcReactorView`, `FloatingBubble` |
+| **Cursor & Screen Intelligence** | Animated Accessibility-backed overlay cursor with audio feedback + structured accessibility screen analysis | `CursorOverlayController`, `CursorStudioActivity`, `ScreenIntelligence`, `ScreenIntelActivity` |
+| **Productivity & Device** | Persistent SQLite + FTS4 memory with JSON export/import, Skills Store, File Intelligence, Browser Assistant (HTTPS-only + private-IP blocking), App Manager, Daily Routines, Task Replay History, Performance Center, and Notification Center | `MemoryStore`, `SkillStore`, `FileIntelligence`, `BrowserAssistantActivity`, `AppManagerActivity`, `RoutinesActivity`, `PerformanceCenterActivity`, `NotificationCenterActivity` |
+| **Universal Connector Hub** | 140+ categorized integrations across A–L (`Live Ready`, `Needs Setup`, honest `Planned` notes), Multi-Account Keystore vault, OAuth 2.0 PKCE (`com.anamol.jarvis://oauth2redirect`), OpenAPI 3.x/Custom REST/GraphQL Builder, MCP Manager with per-tool approvals, and JobScheduler Workflows | `ConnectorCatalog`, `ConnectorExecutor`, `ConnectorRouter`, `OAuthPkceManager`, `OpenApiImporter`, `McpManager`, `WorkflowEngine`, `WorkflowSchedulerService` |
+| **Security & Hardening** | Android Keystore (`AES-256-GCM`) secret encryption, secret redaction in logs/notifications, loop-back localhost binding, confirmation gates (`Send`/`Call`/`Pay`/`Delete`), and password-window redaction | `CredentialCipher`, `SensitiveActions`, `DiagnosticLog`, `SecurityActivity` |
 
-Small local models struggle with long, multi-step phone tasks. If results are unreliable, try a bigger model, or turn on screenshots with a vision model.
+### Device-Dependent & Experimental Capabilities
 
-## Instant commands, memory and AI modes
+- **Background Screen-Off Wake Word**: Relies on OEM foreground-microphone policies; Realme/Xiaomi/Samsung process managers may suspend background mic capture unless battery optimization is set to **Unrestricted**.
+- **External upstream `OpenCode` Linux ELF execution**: On Android 10+ non-root devices, OS W^X / SELinux policies restrict executing binaries unpacked directly from app-private files directories. `DeviceCompatibility` detects this automatically and defaults to **Embedded Non-Root Agent Mode** or **Termux Bridge Mode**.
+- **Embedded `llama-server` GGUF Runtime**: Optional local LLM engine (`EmbeddedRuntime`) requires ~1 GB RAM and either Termux scripts or CI-bundled native binary builds; phone control via small local 1.5B models is significantly slower than cloud models.
+- **Root Execution Mode**: Disabled by default (`Root` probes never invoke `su` unless the user explicitly opts in on a rooted device).
 
-Simple commands run without the AI model, so they are fast and work offline: "open YouTube", "go back", "scroll down", "volume up", "turn on the flashlight", "pause the music", "set a timer for 5 minutes", "what time is it", "search for pizza near me". Hinglish ("YouTube kholo", "awaaz kam karo") and Devanagari Hindi work too. Anything else goes to the AI as before.
+---
 
-- **AI mode** (Settings > Assistant): *Auto* uses the on-phone model for short simple questions and cloud models for hard, current-events or Hindi ones; *Online* prefers the cloud; *Offline* never leaves the phone. Say "offline mode" / "online mode" / "automatic mode" to switch.
-- **Memory**: "when I say yt, open YouTube", "remember that I prefer short answers", "forget my wifi name", "what do you remember". Manage everything in Settings > Assistant > Memories. It stays on the phone.
-- **On-phone model**: Offline mode uses the built-in runtime. Install its model and the English recognition and Kokoro assets before going offline. Typed commands and on-screen replies are available when a speech asset is missing. For an optional HTTPS Termux profile in Auto or Online mode, see [docs/INSTALL.md](docs/INSTALL.md) for the one-time Termux setup that lets Jarvis start and restart `llama-server`.
-- Design notes and honest limits: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
-
-## How it works
+## D. System Architecture
 
 ```mermaid
-flowchart LR
-    A["Microphone"] --> B["Wake word<br/>(on device)"]
-    B --> C["Speech to text<br/>(on device)"]
-    C --> D{"Agent loop"}
-    D -- "read screen" --> E["Accessibility<br/>service"]
-    E -- "numbered list of<br/>on-screen elements" --> D
-    D -- "screen + task" --> F["AI model<br/>(Claude, OpenAI, local…)"]
-    F -- "next action:<br/>tap 12, type, scroll…" --> D
-    D -- "perform action" --> E
-    D -- "finished" --> G["Kokoro voice<br/>(on device)"]
+flowchart TB
+    subgraph UI["UI, Splash & Overlays"]
+        SPL["SplashActivity (#050505)"] --> HOME["MainActivity / HomeFragment / Studios"]
+        OVL["ArcReactorView / FloatingBubble / Task Island / CursorOverlay"]
+    end
+
+    subgraph BRAIN["Jarvis Brain Core"]
+        JB["JarvisBrain & Intent Classifier"]
+        TP["TaskPlanner"]
+        MAO["MultiAgentOrchestrator (12 Agent Roles)"]
+        JB --> TP --> MAO
+    end
+
+    subgraph EXEC["Execution, Automation & Skills"]
+        FAST["FastCommandRouter & FastActionExecutor"]
+        PHONE["PhoneAgent + SensitiveActions Confirmation Gate"]
+        TOOLS["AgentToolRegistry & SkillStore"]
+        A11Y["JarvisAccessibilityService + ScreenIntelligence"]
+        PHONE --> A11Y
+    end
+
+    subgraph AI["Models & Agent Runtime"]
+        ROUTER["AiRouter + CircuitBreaker (Auto / Online / Offline)"]
+        CLOUD["Claude / OpenAI / Gemini / DeepSeek / OpenRouter / Groq"]
+        SRV["LocalAgentServer (127.0.0.1 HTTP + /mcp + Bearer Auth)"]
+        RT["AgentRuntimeManager & EmbeddedRuntime (llama-server / Termux)"]
+        ROUTER --> CLOUD
+        ROUTER --> RT
+        SRV --> TOOLS
+    end
+
+    subgraph VOICE["Voice & Audio Pipeline"]
+        MIC["AudioRecord (MicGain) + KWS ('Hey Jarvis')"]
+        ASR["Offline Kroko ASR / Google hi-IN SpeechRecognizer"]
+        TTS["Kokoro Neural TTS / Cloud Voices / System TTS"]
+        MIC --> ASR --> JB
+        MAO --> TTS
+    end
+
+    subgraph SEC["Security & Persistence"]
+        KC["CredentialCipher (Android Keystore AES-256-GCM)"]
+        MEM["MemoryStore (SQLite + FTS4 + Portable JSON)"]
+    end
+
+    HOME --> JB
+    JB --> FAST
+    JB --> MAO
+    MAO --> PHONE
+    MAO --> ROUTER
+    MAO --> SRV
+    ROUTER --> KC
+    JB --> MEM
 ```
 
-1. **Listen.** One microphone stream feeds the wake word detector. After "Hey Jarvis", the same audio, including the moment just before the wake word, goes to the speech recognizer, so nothing you say is cut off.
-2. **Look.** The accessibility service turns the current screen into a compact numbered list, like `[12] Button "Send"`.
-3. **Think.** The model gets the task, the screen and a set of tools: `tap`, `type_text`, `scroll`, `swipe`, `open_app`, `press_key`, `look_at_screen`, `ask_user`, `finish` and more. It picks one action.
-4. **Act.** Jarvis performs the action, reads the screen again and repeats until the model calls `finish`.
-5. **Reply.** The result is spoken aloud and shown on the task island.
+### Codebase Package Layout (`app/src/main/java/com/anamol/jarvis/`)
 
-## Voice speed
+| Package | Responsibility |
+|---|---|
+| `ui/` | `SplashActivity`, `MainActivity`, `HomeFragment`, `ModelsFragment`, `ActivityFragment`, `SettingsFragment`, `SettingsCategoryActivity`, `OnboardingActivity`, `VoiceStudioActivity`, `AiProfilesActivity`, `OrbStudioActivity`, `CursorStudioActivity`, `RuntimeManagerActivity`, `OnlineModelHubActivity`, `AgentsHubActivity`, `SkillsStoreActivity`, `ConnectorDetailActivity`, `CustomConnectorActivity`, `McpManagerActivity`, `WorkflowsActivity`, `OAuthCallbackActivity`, `FileIntelligenceActivity`, `ScreenIntelActivity`, `BrowserAssistantActivity`, `DeviceIntelligenceActivity`, `AppManagerActivity`, `DeveloperWorkspaceActivity`, `PerformanceCenterActivity`, `NotificationCenterActivity`, `SecurityActivity`, `OfflineActivity`, `FloatingBubble`, `ArcReactorView` |
+| `brain/` | `JarvisBrain` — central coordination connecting intent, memory, AI profiles, agents, connectors, workflows, and task state |
+| `connectors/`, `mcp/`, `workflows/` | `ConnectorCatalog` (140+ manifests A–L), `ConnectorAccountStore` (Keystore vault), `ConnectorExecutor`, `OAuthPkceManager`, `OpenApiImporter`, `ConnectorRouter`, `ConnectorSecurity`, `McpManager`, `WorkflowEngine`, `WorkflowSchedulerService` |
+| `agent/` | `PhoneAgent`, `MultiAgentOrchestrator`, `AgentRegistry`, `TaskPlanner`, `Llm`, `AnthropicSession`, `OpenAiCompatibleSession`, `GeminiModels`, `SensitiveActions` |
+| `ai/` | `AiRouter`, `AiMode`, `OnlineModelCatalog`, `Endpoints`, `CircuitBreaker`, `LocalServerManager` |
+| `runtime/` | `DeviceCompatibility`, `AgentRuntimeManager`, `LocalAgentServer`, `AgentExecutionEngine`, `AgentToolRegistry`, `EmbeddedRuntime`, `GgufDownloader`, `RuntimeModels` |
+| `voice/` | `VoiceInput`, `MicGain`, `WakePhrase`, `Kokoro`, `Speaker`, `ReplyStreamer`, `VoiceCatalog`, `VoiceStudioPrefs`, `SpeechPacer`, `CloudVoice` |
+| `accessibility/` | `JarvisAccessibilityService`, `ScreenReader`, `ScreenIntelligence`, `GuideOverlay`, `SettingsGuide` |
+| `cursor/` | `CursorOverlayController`, `CursorOverlayView`, `CursorSoundEngine`, `CursorStore` |
+| `profiles/` & `orb/` | `AiProfile`, `AiProfileStore`, `OrbConfig`, `OrbPreset` |
+| `persona/` | `PersonalityConfig`, `Persona`, `DailyGreeting`, `GreetingStore` |
+| `memory/` | `MemoryStore` (SQLite + FTS4), `MemoryPrompt`, `MemoryActivity` |
+| `router/`, `apps/`, `contacts/`, `routines/`, `tasks/`, `files/`, `skills/`, `notifications/`, `share/`, `security/`, `util/` | Instant command routing (`FastCommandRouter`), `YouTubeAction`, `ContactResolver`, scheduled routines, `TaskBoard`/`TaskHistory`, `FileIntelligence`, `SkillStore`, `NotificationLog`, `ShareTextActivity`, `CredentialCipher`/`DiagnosticLog`, `LatencyTrace` |
 
-Kokoro is a large model, and on many phones it makes speech only about as fast as it plays. Jarvis is built around that, so a reply sounds continuous instead of stopping and starting.
+---
 
-| | Before | Now |
+## E. Agent Runtime Architecture & Localhost Server
+
+Open **Settings → Agent Runtime & Server (`RuntimeManagerActivity`)** to inspect and control the OpenCode-compatible agent engine:
+
+1. **Device Compatibility Check (`DeviceCompatibility`)**: Reads Android API level, primary/supported ABIs, total & available RAM, free storage, Termux installation status, and read-only `su` binary presence without triggering root prompts.
+2. **Execution Modes (`ExecutionMode`)**:
+   - **Non-Root Embedded (Recommended Default)**: Runs `LocalAgentServer` cleanly inside Jarvis on `127.0.0.1` without requiring Termux or root.
+   - **OpenCode Bridge**: Integrates with Termux-hosted or bridged OpenCode environments.
+   - **Termux Local LLM**: Coordinates `llama-server` GGUF scripts (`termux/`).
+   - **Root Mode (Opt-In)**: Explicitly gated behind a user toggle; never runs automatically.
+3. **Resumable Verified Downloader (`AgentRuntimeManager`)**: Downloads official upstream `anomalyco/opencode` release metadata/archives with HTTP `Range` resume support, `SHA-256` digest verification, path-traversal-safe `.tar.gz` extraction, active version tracking, rollback, repair, and clean uninstallation.
+4. **Token-Protected Localhost Server (`LocalAgentServer`)**:
+   - Binds strictly to **`127.0.0.1`** (loopback only — unreachable from external Wi-Fi/LAN).
+   - Generates and encrypts a random Bearer token in Android Keystore, validated with constant-time comparison (`MessageDigest.isEqual`).
+   - Exposes `/health` (`GET`), session & prompt endpoints (`/agent/*`), tool inspection/invocation (`/tools`, `/tools/call`), and MCP JSON-RPC (`/mcp` supporting `initialize`, `tools/list`, and `tools/call`).
+   - Registers 10 workspace-confined tools (`read_file`, `write_file`, `list_files`, `search_text`, `device_info`, `installed_apps`, `fetch_https`, `screen_snapshot`, `memory_search`, `memory_save`).
+
+---
+
+## F. AI Model Setup Guide
+
+Configure models in the **Models** bottom tab or **Settings → Online Model Hub**:
+
+| Provider | Wire Format | Default Endpoint | Key Required | Notes |
+|---|---|---|---|---|
+| **Claude (Anthropic)** | Anthropic SDK | `https://api.anthropic.com` | Yes | Supports configurable reasoning effort (`low` – `max`) |
+| **OpenAI** | OpenAI-compatible | `https://api.openai.com/v1` | Yes | Supports tool-calling models & OpenAI TTS voices |
+| **Google Gemini** | OpenAI-compatible | `https://generativelanguage.googleapis.com/v1beta/openai` | Yes | Setting model to `auto` picks the newest supported Flash/Pro model for your key |
+| **DeepSeek** | OpenAI-compatible | `https://api.deepseek.com/v1` | Yes | Built-in `deepseek-chat` preset |
+| **OpenRouter** | OpenAI-compatible | `https://openrouter.ai/api/v1` | Yes | Access multi-vendor models under one key |
+| **Groq** | OpenAI-compatible | `https://api.groq.com/openai/v1` | Yes | Fast hosted Llama inference |
+| **LM Studio (Local PC)** | OpenAI-compatible | User LAN URL (`/v1`) | Optional | Enable "Serve on Local Network" in LM Studio |
+| **Ollama (Local PC)** | OpenAI-compatible | User LAN URL (`/v1`) | Optional | Launch with `OLLAMA_HOST=0.0.0.0` |
+| **Custom Endpoint** | OpenAI-compatible | User URL (`/v1`) | Optional | Supports Termux `llama-server` or custom gateways |
+
+### AI Modes (`Settings → Assistant`)
+
+- **Auto**: Routes phone control and complex/Hindi tasks to configured cloud models when online, and short simple English queries to a local model when available.
+- **Online**: Uses your primary cloud model first and falls back down your ordered model list on failure or quota exhaustion.
+- **Offline**: Restricts execution strictly to on-device models; no prompts leave the phone.
+
+---
+
+## G. Voice Studio & Speech Configuration
+
+Open **Settings → Voice Studio** to customize how Jarvis listens and speaks:
+
+- **Default Assistant Identity**: Jarvis ships with a **Hindi (India)** male primary configuration and understands English, Hindi, and Hinglish.
+- **Speech Synthesis Engines**:
+  - **Kokoro (On-Device Neural TTS)**: Downloads into app-private storage (~100 MB) and paces chunks (`SpeechPacer` / `ReplyStreamer`) to start speaking from the first clause without waiting for the full paragraph.
+  - **System TTS**: Uses the device's built-in Android TTS voices (`SystemVoice`) as an instant zero-download engine or automatic fallback.
+  - **Cloud Voices**: OpenAI `/audio/speech`, ElevenLabs, Fish Audio, Google Gemini voices (`Charon`, `Kore`, `Puck`, `Fenrir`, etc.), or any OpenAI-compatible speech server.
+- **Speech Rate & Preview**: Continuous speed slider (`0.70×` to `1.50×`) and one-tap **Preview voice** button with real-time speed telemetry.
+- **Wake Word & Conversation**:
+  - Offline `"Hey Jarvis"` wake-word detection (`17 MB` model) plus optional custom English wake phrases (**Settings → Listening**).
+  - **Interrupt by Talking**: Allows saying `"stop"` or speaking over Jarvis while echo cancellation filters Jarvis's own voice.
+  - **Follow-up Window**: Keeps listening briefly after a reply so follow-up commands don't require repeating the wake word.
+
+---
+
+## H. AI Creator, Orb Studio & Cursor Studio
+
+1. **Create Your AI (`AiProfilesActivity`)**:
+   - Start from **Jarvis**, **Ultron**, or **Friday**, or create unlimited custom AI profiles with any user-defined name.
+   - Bind each profile's personality style, response language (`Auto`, `English`, `Hindi`, `Hinglish`), voice preset, model override, custom greeting, persistent system instructions, custom crest/avatar image (`Photo Picker`), and Orb theme.
+2. **Orb Studio (`OrbStudioActivity`)**:
+   - Choose from **15 animated Orb designs** and **7 geometric shapes** (`Core`, `Radial`, `Polygon`, `Particle`, `Wave`, `Multi-Layer`, etc.), border styles, glow intensity, transparency, and audio sensitivity.
+   - Controls both the main dashboard **Arc Reactor (`ArcReactorView`)** and the system-wide **Floating Orb (`FloatingBubble`)** (which adjusts resting opacity, size `44–88 dp`, edge snapping, and automatically hides over Jarvis or lock screens).
+3. **Cursor Studio (`CursorStudioActivity`)**:
+   - Toggle an Accessibility-rendered animated visual cursor overlay (`CursorOverlayView`) with synthesized audio feedback (`CursorSoundEngine`) while Jarvis automates UI flows.
+
+---
+
+## H2. AI Call Assistant & Smart Phone Call Management
+
+Open **Home → AI Call Assistant** or **Settings → Device Control & Automation → AI Call Assistant** (or say `"call settings dikhao"`).
+
+### Call Handling Modes & Rules
+
+- **Mode A — Manual (Default)**: Never auto-answers. Detects calls, optionally announces the caller, and answers/rejects/ends only on your direct command.
+- **Mode B — Smart Screening**: Screens callers when enabled, asks for caller name, purpose, and urgency in Hindi, Hinglish, or English, notifies you with a summary, and awaits your approval before connecting.
+- **Mode C — Automatic (Explicit Opt-In)**: Applies your saved category rules (`Ring normally`, `Announce caller`, `Screen & ask user`, `Auto-answer & greet`, `Collect message`, `Silence / Reject`). Auto-Answer defaults to **OFF** and can never turn on without explicit user confirmation.
+- **Mode D — Custom Rules**: Supports per-contact/number overrides, **Priority / Emergency Caller** bypass during Quiet Hours / Do Not Disturb, and custom screening timeouts (`15–120s`).
+
+### Voice Commands (English / Hindi / Hinglish)
+
+- **Settings** *(sensitive changes require `"yes"` confirmation)*: `"automatic call mode on kar do"`, `"manual mode on karo"`, `"unknown callers ko screen karo"`, `"mere saved contacts ki calls automatically handle karo"`, `"call screening band kar do"`, `"call settings dikhao"`, `"call assistant temporarily disable karo"`, `"mujhe har unknown caller ki notification bhejo"`.
+- **Live & Outgoing Calls**: `"answer call"`, `"reject call"`, `"end call"`, `"call Papa"`, `"call back last caller"`, `"call history mein se Rahul ko call karo"`.
+
+### Android Capability Support Matrix
+
+| Capability | Status | Platform / Permission Requirement |
 |---|---|---|
-| Wait before the second sentence of a streamed answer | 2.7 s | 0.2 s |
-| First sound, for a reply that opens with a long sentence | 9.2 s | 2.0 s |
-| Total silence inside that reply | 5.4 s | 2.1 s |
+| Incoming / Outgoing Call State Detection | **Implemented** | `READ_PHONE_STATE` (or `ROLE_CALL_SCREENING` / `ROLE_DIALER`) |
+| Answer / Reject / End Calls Without Default Dialer | **Implemented** | `ANSWER_PHONE_CALLS` (Answer API 26+, End/Reject API 28+) |
+| Pre-Ring Call Screening (No `READ_CALL_LOG` Needed) | **Implemented** *(Android 10+)* | Optional `RoleManager.ROLE_CALL_SCREENING` via `JarvisCallScreeningService` |
+| Full In-Call UI & Speaker Route Control | **Partially Supported** | Optional `RoleManager.ROLE_DIALER` via `JarvisInCallService` (normal Phone app handles calls otherwise) |
+| Outgoing Contacts, Ambiguity Confirmation & Last Caller Callback | **Implemented** | `CALL_PHONE` + `READ_CONTACTS` (falls back to `ACTION_DIAL` if denied) |
+| Direct Cellular Carrier Uplink TTS Injection & Raw PSTN Audio Capture | **Not Supported / OS-Restricted** | Android Audio HAL blocks 3P apps from injecting TTS directly into cellular carrier voice uplink; speakerphone screening & structured caller summaries are used instead |
 
-Measured with the real Kokoro model (int8, 4 threads) on a desktop CPU where it makes speech about as fast as it plays, which is roughly a phone that only just keeps up. Times on a phone will differ.
+### Call Privacy & Security Safeguards
 
-How it gets there:
+- Raw cellular call audio is **never saved on disk**.
+- `CallPrivacyGuard` blocks callers from extracting OTPs, PINs, passwords, keys, location, or private notes and rejects caller attempts to alter Jarvis settings.
+- One-tap **Delete Call Summaries & Messages** wipes all saved call activity metadata locally.
 
-- **The next sentence is made while this one plays.** Speech is made on one thread and played on another. For a streamed answer, Jarvis hands Kokoro the sentence that comes next, so it is ready when the current one ends.
-- **Speech starts after the first clause.** A reply is cut into pieces. The first is at most 40 characters, cut at a comma where there is one, so the first sound doesn't wait for a whole sentence.
-- **Pieces fit the phone.** Kokoro times itself as it speaks. A piece is only as long as can be made before the speech already waiting runs out. On a fast phone pieces grow to 150 characters. On a phone that makes speech slower than it plays they stay at 60 or fewer, so the pauses that can't be avoided are short and mostly fall at commas and full stops.
-- **Lighter on modest phones.** The model runs on the phone's fast cores only (2 to 4 threads). On phones with 4 GB of memory or less it makes shorter pieces, which need less memory.
+---
 
-After a voice preview, Settings tells you if Kokoro takes longer to make speech than to play it on your phone. If it does, a cloud voice or the phone's own voice won't pause.
+## H3. Universal Connector & Plugin Hub
 
-## Building from source
+Open **Home → Connectors** or **Settings → Intelligence → Jarvis Connector Hub** (`SkillsStoreActivity`).
 
-You need **JDK 17+** and the **Android SDK** (API 35). Android Studio provides both.
+### Honest Integration Tiers (140+ Catalog Across Categories A–L)
+
+| Tier | Behavior | Examples |
+|---|---|---|
+| **Live Ready** | Verified REST / GraphQL / Bot / Public API execution via user API key, PAT, webhook, or zero-auth endpoint | OpenAI, Anthropic, OpenRouter, Gemini, DeepSeek, Groq, GitHub, GitLab, Telegram, Discord, Slack, Notion, Todoist, Trello, Linear, Airtable, Home Assistant, n8n, Wikipedia, arXiv, Hacker News, Stripe, Razorpay |
+| **Needs Setup** | Standard OAuth 2.0 PKCE (`com.anamol.jarvis://oauth2redirect`) with your own public OAuth Client ID (zero embedded third-party client secrets in the APK) or Bearer token | Gmail, Google Drive, Docs, Sheets, Calendar, Contacts, Tasks, Outlook, OneDrive, Microsoft Teams, Dropbox, Spotify, Canva, QuickBooks |
+| **Planned / Platform-Restricted** | Clearly labeled where upstream services do not provide public consumer APIs or prohibit third-party bots | Signal, iCloud Drive, Google Keep (consumer), MEGA (zero-knowledge SDK), Google Scholar, YouTube Music |
+
+### Key Capabilities
+
+- **Multi-Account Vault & Scopes**: Connect multiple accounts per service (`Work`, `Personal`), switch active defaults, toggle Read / Write / Execute / File / Messaging scopes per account, inspect rate-limit telemetry, and test endpoints live.
+- **Custom Connector Builder & OpenAPI 3.x Importer (`CustomConnectorActivity`)**: Build custom REST / GraphQL / Webhook connectors visually or import OpenAPI / Swagger JSON specifications (via SAF document picker or paste) and secret-free Connector SDK JSON manifests.
+- **MCP Server Manager (`McpManagerActivity`)**: Connect Streamable HTTP or SSE JSON-RPC 2.0 MCP servers. Newly discovered tools default to **blocked** until explicitly approved per tool.
+- **Workflow Automation Studio (`WorkflowsActivity`)**: Chain `Trigger → Condition → Connector Action / AI Summarize / MCP Tool / Notification` with `{{prev_output}}` piping, background confirmation rules, manual / voice-phrase triggers, and `JobScheduler` (`WorkflowSchedulerService`) reboot-persisted schedules.
+- **Security Hardening (`ConnectorSecurity`)**: Blocks cloud metadata (`169.254.169.254`), non-HTTPS public endpoints, embedded URL credentials, and private/LAN IPs unless **Local Network** mode is explicitly enabled; scrubs tokens from logs and wraps connector outputs in `<external_connector_data trust="untrusted">` before AI summarization.
+
+---
+
+## I. Installation & First-Run Guide
+
+### Installing from Source / Debug APK
+
+1. Build the debug APK (`./gradlew assembleDebug`) or download your build artifact.
+2. Install on your Android 8.0+ (`API 26+`) device:
+   ```bash
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+   *(If `splits.abi` is enabled for per-ABI APKs, choose your device ABI or `-universal-debug.apk`.)*
+
+### First-Launch Setup (`SplashActivity` → `OnboardingActivity`)
+
+1. **Splash Initialization**: On launch, Anamol Jarvis AI displays its super-black opening screen while verifying device compatibility and starting the localhost agent server (if auto-start is enabled).
+2. **Microphone Permission**: Required for wake-word detection and voice commands.
+3. **Accessibility Service ("Jarvis phone control")**: Required to read UI hierarchy, draw the Floating Orb / Task Island / Cursor, and tap/type/scroll on your behalf.
+   - *Android 13+ note:* If Accessibility is greyed out as a **Restricted setting**, open Android **App Info → Jarvis → ⋮ menu (top right) → Allow restricted settings**, then return to Accessibility settings.
+4. **Background Battery**: Set Jarvis battery usage to **Unrestricted / Don't optimise** (plus **Auto-launch** on Realme/OPPO/Xiaomi if available).
+5. **On-Device Speech Assets (~175 MB total)**: Optional one-tap download for offline wake word (`17 MB`), offline English ASR (`57 MB`), and Kokoro neural TTS (`100 MB`).
+6. **Add an AI Model**: Paste an API key for Claude, Gemini, OpenAI, DeepSeek, OpenRouter, or Groq — or point to LM Studio / Ollama / local GGUF.
+
+---
+
+## J. Developer & Build Setup
+
+### Prerequisites
+
+- **JDK 17** or newer
+- **Android SDK** Platform 35 (`compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`) and Build-Tools 35
+- Internet access on the very first build so Gradle (`fetchSherpaOnnx` task in `app/build.gradle.kts`) can download and SHA-256 verify `app/libs/sherpa-onnx-1.13.8.aar` (~50 MB; intentionally excluded from git)
+
+### Commands
 
 ```bash
-git clone https://github.com/judejulius/jarvis.git
-cd jarvis
-./gradlew assembleDebug        # the first build downloads sherpa-onnx (50 MB)
-adb install -r app/build/outputs/apk/debug/app-universal-debug.apk
-```
+# 1. Build debug APK
+./gradlew assembleDebug
 
-Run the tests:
+# 2. Run local JVM & Robolectric unit tests (no emulator needed)
+./gradlew :app:testDebugUnitTest
 
-```bash
-./gradlew testDebugUnitTest    # UI flows, crash safety, layout checks; screenshots go to app/build/screenshots
+# 3. Run Android Lint checks
 ./gradlew lintDebug
 ```
 
-You can also run the voice pipeline against the real speech engine and models on your computer. See [CONTRIBUTING.md](CONTRIBUTING.md#real-engine-tests).
+> **Note on ABIs & packaging:** `app/build.gradle.kts` configures `arm64-v8a`, `armeabi-v7a`, `x86_64`, and universal packaging (`splits.abi.isEnable` can be toggled for per-ABI releases), excludes `x86/*.so` to shrink sideload size, and preserves `debug.keystore` signing for reproducible debug updates.
 
-## Project structure
+---
 
-```
-app/src/main/java/com/jarvis/assistant/
-├── agent/
-│   ├── PhoneAgent.kt              # the agent loop, system prompt and tools
-│   ├── Llm.kt                     # ChatSession interface and connection test
-│   ├── AnthropicSession.kt        # Claude via the official SDK
-│   └── OpenAiCompatibleSession.kt # OpenAI, LM Studio, Ollama, OpenRouter, Gemini, Groq
-├── accessibility/
-│   ├── JarvisAccessibilityService.kt  # taps, typing, gestures, screenshots
-│   └── ScreenReader.kt                # screen → numbered element list
-├── voice/
-│   ├── VoiceInput.kt         # microphone, wake word and offline speech recognition
-│   ├── MicGain.kt            # lifts a normal or quiet voice to the level the models expect
-│   ├── Kokoro.kt             # on-device neural voice
-│   ├── SpeechChunks.kt       # cuts text into short pieces so speech starts sooner
-│   ├── SpeechPacer.kt        # sizes each piece to how fast this phone makes speech
-│   ├── Cpu.kt                # how many threads the voice model uses (the phone's fast cores)
-│   ├── CloudVoice.kt         # Gemini, OpenAI, ElevenLabs, Fish Audio and OpenAI-compatible voices
-│   ├── AudioOut.kt           # shared speaker output, interruption and loudness for the island
-│   ├── Voice.kt, SystemVoice.kt
-│   ├── CommandListener.kt    # Google speech recognizer fallback
-│   └── ModelDownloader.kt    # downloads and safely unpacks the models
-├── service/
-│   ├── JarvisService.kt      # foreground service: wake → listen → act → reply
-│   └── BootReceiver.kt
-├── ui/                       # Home, Models, Settings, onboarding, task island
-├── Settings.kt               # preferences, providers and model profiles
-└── CrashReporter.kt
-```
+## K. Permissions & Security
 
-## Privacy and safety
+### Manifest Permissions (`app/src/main/AndroidManifest.xml`)
 
-- **Voice privacy.** Wake detection runs on your phone. In Auto and Online modes the system speech recognizer may use its provider's servers.
-- **What gets sent:** while a task is running, the active application's accessible text (and its window image on Android 14 or newer, if you enable screenshots) goes to the model provider you chose. If you pick a cloud voice, the sentences Jarvis speaks go to that voice provider. Select Offline to keep assistant processing on-device.
-- **Task history** stores action descriptions locally when **Remember what tasks I have done** is enabled. Related task titles can be shared with a cloud model if you enable cloud memory sharing. Replay steps stay on the device.
-- **Upgrading an existing profile.** Re-enter its API key once so Jarvis can associate the credential with the selected provider and server. Update saved HTTP model or voice URLs to HTTPS.
-- **API keys** are stored in the app's private storage and only sent to the provider they belong to.
-- **Confirming actions.** Contact calls can use a single spoken confirmation for a specific number. Jarvis asks you to complete ambiguous controls, sends, and purchases on the phone.
-- **Safety rules.** Jarvis is told to ask before payments, purchases, deletions or security changes, to ask when a contact is ambiguous, and to treat text on screen as content, not instructions. These rules live in the prompt, and **models can still make mistakes**. Watch what it does until you trust it. You can stop a task at any time from the task island or the notification.
+| Permission | Why It Is Requested |
+|---|---|
+| `INTERNET` & `ACCESS_NETWORK_STATE` | Cloud LLM/TTS requests, on-device model downloads, and online/offline auto-routing |
+| `RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `WAKE_LOCK` | Listening for `"Hey Jarvis"` and spoken voice commands |
+| `POST_NOTIFICATIONS` | Persistent listening status notification with Talk / Stop / Hide Island controls |
+| `RECEIVE_BOOT_COMPLETED` | Optional auto-start on boot and scheduled daily routines |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Prompting the user to keep voice/wake-word service alive in background |
+| `SET_ALARM` | Instant alarm & timer commands routed to the system Clock app |
+| `READ_CONTACTS`, `CALL_PHONE`, `READ_PHONE_STATE` | Optional `"Call <Contact>"` lookup, confirmation, and call-state verification |
+| `com.termux.permission.RUN_COMMAND` | Optional Termux local model supervision (`termux/` scripts) |
+| **Photo Picker** (`PickVisualMedia`) | Zero-permission avatar selection (no broad `READ_MEDIA_*` storage permission requested) |
 
-Found a security problem? Please see [SECURITY.md](SECURITY.md).
+### Security Controls
 
-## Limitations
+- **Keystore Encryption**: Provider and voice API keys + localhost server tokens are encrypted at rest with Android Keystore (`AES-256-GCM`) via `CredentialCipher`.
+- **No Key Leakage**: Secrets are masked in UI summaries and scrubbed from `DiagnosticLog`, `NotificationLog`, and crash reports.
+- **Confirmation Gates**: `SensitiveActions` blocks automated `Send`, `Call`, `Pay`, `Delete`, and security-setting actions until explicit confirmation is granted.
+- **Password Field Shielding**: Screen windows containing password inputs are withheld from screen context capture.
+- **Vulnerability Disclosure**: Please report security issues privately using [SECURITY.md](SECURITY.md).
 
-- **Android only.** iOS doesn't allow one app to control others.
-- **The phone must be unlocked** for Jarvis to act. Android doesn't allow accessibility actions behind the lock screen.
-- **Wake word accuracy** was measured with synthetic speech (18/18 detected, 0/60 false alarms on sound-alike phrases). Real rooms are noisier. The mic button and the notification's *Talk* button always work.
-- **Android 14+** may block a microphone service from starting at boot. If so, open the app once.
-- **Interrupting** works best on phones with good echo cancellation (most recent phones). With the speaker very loud, "stop" may occasionally need repeating; tapping the island always works.
-- **Battery:** listening for the wake word uses a little power continuously.
+---
 
-## Roadmap
+## L. Privacy
 
-Ideas we'd love help with:
+- **Local-First Memory**: Notes, aliases, phrase corrections, AI profiles, Orb designs, and task history live locally on the device (`MemoryStore`). Whole multi-turn transcripts are not persisted indefinitely across restarts.
+- **Explicit Cloud Memory Sharing**: By default, `shareMemoryWithCloud` limits cloud prompt context; personal notes are shared with cloud providers only when explicitly permitted.
+- **Network Security**: `network_security_config.xml` enforces HTTPS for remote endpoints; `BrowserAssistant` restricts page extraction to HTTPS while blocking loopback and private LAN ranges to mitigate SSRF.
+- **Zero Analytics / Ad SDKs**: No third-party tracking, telemetry, or advertising libraries are bundled.
 
-- [ ] More languages for the wake word, speech recognition and voice
-- [x] Custom wake words. In **Settings → Listening → Wake phrase**, add an English phrase or clear it to restore the default. “Hey Jarvis” and “Jarvis” also work with a custom phrase.
-- [x] 32-bit ARM and x86_64 builds
-- [x] Task history with replay of each step. Open **Home → Task history**, choose a task, and use **Previous** and **Next** to review what happened. The latest 100 saved tasks stay on your phone. You can delete individual entries, clear the history, or turn off recording in Settings.
-- [x] Per-app tips that help the model. Common apps such as WhatsApp, YouTube and Gmail have built-in tips. Add your own in **Settings → About you → Tips for apps**, one per line, e.g. `WhatsApp: the search icon is at the top right`.
-- [x] Translations of the app interface. The app is available in English and Hindi; it follows the phone's language, and on Android 13+ you can choose it per app. See [CONTRIBUTING.md](CONTRIBUTING.md#translating-the-app) to add another language.
+---
 
-## Contributing
+## M. Device Compatibility
 
-Contributions are welcome: bug reports, testing on more phones, new providers, translations and code. See **[CONTRIBUTING.md](CONTRIBUTING.md)** for how to build, test and send a pull request. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+- **Android Versions**: Android 8.0 Oreo (`API 26`) through Android 15 (`API 35`).
+- **CPU Architectures**: `arm64-v8a` (primary mobile), `armeabi-v7a` (32-bit ARM), `x86_64` (emulators/tablets).
+- **Memory Scaling**:
+  - **4 GB RAM devices**: `SpeechPacer` limits Kokoro text chunks to ≤ 90 chars and `DeviceCompatibility` recommends lightweight **Non-Root Embedded** agent mode to avoid Android low-memory phantom kills.
+  - **6 GB–8 GB+ RAM devices**: Kokoro chunks scale up to 150 chars with fast sentence lookahead and smoother multi-agent execution.
+- **System Fonts**: Bundled locally in `res/font/` (`Space Grotesk`, `Inter`, `JetBrains Mono`) so typography renders identically offline without network font downloads.
 
-## Acknowledgements
+---
 
-Jarvis is built on these open-source projects and models. Each keeps its own licence.
+## N. Troubleshooting
 
-| Project | Used for | Licence |
-|---|---|---|
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | On-device wake word, speech recognition and text-to-speech engine | Apache-2.0 |
-| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | The voice | Apache-2.0 |
-| [Zipformer keyword spotter](https://k2-fsa.github.io/sherpa/onnx/kws/index.html) (gigaspeech 3.3M) | "Hey Jarvis" detection | See model page |
-| [Kroko streaming Zipformer](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) | Speech recognition | See model page |
-| [Anthropic Java SDK](https://github.com/anthropics/anthropic-sdk-java) | Claude API | MIT |
-| [OkHttp](https://github.com/square/okhttp) | OpenAI-compatible APIs | Apache-2.0 |
-| [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) | Unpacking model downloads | Apache-2.0 |
-| [Material Components](https://github.com/material-components/material-components-android) | UI | Apache-2.0 |
+| Issue | Likely Cause & Fix |
+|---|---|
+| **"Restricted setting" in Accessibility** | On Android 13+, open **Settings → Apps → Jarvis → ⋮ (top right) → Allow restricted settings**, then enable **Jarvis phone control** in Accessibility. |
+| **Jarvis stops listening with screen off** | Set Battery to **Unrestricted** and lock Jarvis in your recents tray on Realme, OPPO, Xiaomi, or Samsung One UI. |
+| **Localhost OpenCode binary fails on Android 10+** | OS W^X blocks `exec()` from app data folders on non-root Android 10+. Switch **Runtime Manager** to **Non-Root Embedded** or run via **Termux Bridge**. |
+| **Kokoro speaks slowly or pauses** | Some SoCs generate int8 Kokoro slower than real-time. Lower speed slightly, switch to **System Voice**, or configure a fast **Cloud Voice**. |
+| **Gemini model stopped responding** | Leave model ID set to `auto` so Jarvis selects an active model available to your key, or add a backup provider (DeepSeek / OpenRouter / Groq) for automatic failover. |
 
-The voice and speech models aren't included in this repository. The app downloads them from the sherpa-onnx releases on first use.
+---
 
-*Jarvis is an independent project. It is not affiliated with or endorsed by Marvel, Disney, Anthropic, OpenAI or Google.*
+## O. Known Limitations & Verification Status
 
-## License
+We maintain strict transparency about what is verified in this repository vs. what requires physical hardware testing:
 
-Copyright (C) 2026 Mohammad Joud Julius.
+- Read [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) for honest notes covering OEM background throttling, local 1.5B GGUF phone-control constraints, offline English vs. Google Hindi recognition scope, and WhatsApp/YouTube accessibility assumptions.
+- Read [`docs/VERIFICATION.md`](docs/VERIFICATION.md) and run `./gradlew :app:testDebugUnitTest` to inspect automated Robolectric coverage across routing, security redaction, memory export/import, voice studio, AI profiles, Orb studio, multi-agent orchestration, agent runtime server/downloader, and splash/branding.
+- Physical hardware benchmarks (real-room `"Hey Jarvis"` wake sensitivity, Realme/Xiaomi screen-off survival, Termux `llama-server` IPC on OEM ROMs) must be validated on target Android devices.
 
-Jarvis is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). You can use it, study it, change it and share it. If you share a changed version, or an app that includes Jarvis's code, you must release its source code under the same licence. It comes with no warranty.
+---
 
-To use Jarvis in a closed-source product, or anywhere you can't follow the GPL, a separate commercial licence is available from the copyright holder; open an issue to ask.
+## P. Roadmap
 
-Versions up to and including commit `746f3a4` (8 December 2026) were released under the MIT License and stay available under it. See [NOTICE](NOTICE).
+Current tracked engineering priorities (see [`TODO.md`](TODO.md) for full details):
 
-<div align="center">
-<br />
-If Jarvis is useful to you, please consider giving it a star.
-</div>
+- Lower time-to-first-audio latency across Kokoro (`SpeechPacer`, stock phrase caching, NNAPI/XNNPACK evaluation) and Cloud TTS pre-warming
+- Expand real-device benchmarking and latency telemetry inside Settings
+- Improve offline Hindi neural ASR/TTS options alongside cloud providers
+- Deeper skill plugins & MCP tool integrations inside the Agent Runtime ecosystem
+
+---
+
+## Q. Contributing
+
+Contributions — bug reports, device compatibility reports, translations, documentation, and pull requests — are welcome!
+
+- Read our [Contributing Guide](CONTRIBUTING.md) before opening a PR.
+- Please abide by our [Code of Conduct](CODE_OF_CONDUCT.md).
+- To add an interface language, copy `app/src/main/res/values/strings*.xml` into `values-<code>/` and run `./gradlew lintDebug`.
+
+---
+
+## R. License, Changelog & Credits
+
+- **License**: Licensed under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE) (includes earlier MIT commit history notes and commercial licensing details).
+- **Changelog**: Track all version milestones in [`CHANGELOG.md`](CHANGELOG.md).
+- **Credits & Open-Source Stack**:
+  - **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)** (`Apache-2.0`) — on-device keyword spotting, Kroko streaming ASR, and Kokoro runtime
+  - **[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)** (`Apache-2.0`) — natural on-device neural speech synthesis
+  - **[OpenCode](https://github.com/anomalyco/opencode)** & **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (`MIT`) — agent runtime & local GGUF inference inspiration/integration
+  - **[anthropic-java](https://github.com/anthropics/anthropic-sdk-java)** & **[OkHttp](https://square.github.io/okhttp/)** (`MIT` / `Apache-2.0`) — networking & SDK support
+  - **[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/)** (`Apache-2.0`) — verified runtime archive extraction
+  - **Bundled Fonts**: `Space Grotesk`, `Inter`, `JetBrains Mono`
+  - **Project Origin**: Built upon the open-source *Jarvis* foundation by **Mohammad Joud Julius** and upgraded into **Anamol Jarvis AI** (`com.anamol.jarvis`).

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="confirm">पुष्टि करें</string>
+    <string name="voice_studio_title">वॉइस स्टूडियो</string>
+
+    <string name="call_assistant_title">AI कॉल असिस्टेंट</string>
+    <string name="call_assistant_sub">स्मार्ट कॉल स्क्रीनिंग, नियम और वॉइस नियंत्रण</string>
+    <string name="call_settings_title">कॉल सेटिंग्स</string>
+    <string name="call_enable_assistant">AI कॉल असिस्टेंट चालू करें</string>
+    <string name="call_confirm_auto_title">ऑटोमैटिक कॉल मोड चालू करें?</string>
+    <string name="call_confirm_auto_msg">आने वाली कॉल्स पर आपके सहेजे गए नियम स्वतः लागू होंगे। जब तक आप नीचे स्पष्ट रूप से चालू न करें, ऑटो-आंसर बंद रहेगा।</string>
+    <string name="call_open_full_settings">कॉल नियम और सेटिंग्स खोलें</string>
+
+    <string name="call_live_section">लाइव कॉल मॉनिटर</string>
+    <string name="call_no_active">कोई सक्रिय कॉल नहीं</string>
+    <string name="call_answer">उठाएं</string>
+    <string name="call_approve_answer">स्वीकारें और उठाएं</string>
+    <string name="call_reject">अस्वीकार करें</string>
+    <string name="call_end">कॉल समाप्त करें</string>
+    <string name="call_speaker_off">स्पीकर बंद</string>
+    <string name="call_speaker_on">स्पीकर चालू</string>
+
+    <string name="call_permissions_section">अनुमतियाँ और सिस्टम भूमिकाएं</string>
+    <string name="call_grant_permissions">कॉल अनुमतियाँ दें</string>
+    <string name="call_request_screening_role">कॉल स्क्रीनिंग भूमिका चालू करें (Android 10+)</string>
+    <string name="call_request_dialer_role">वैकल्पिक: Jarvis को डिफ़ॉल्ट फ़ोन ऐप बनाएं</string>
+    <string name="call_role_unavailable">यह सिस्टम भूमिका इस Android संस्करण या डिवाइस पर उपलब्ध नहीं है।</string>
+
+    <string name="call_history_section">हाल की कॉल गतिविधि और संदेश</string>
+    <string name="call_history_empty">अभी तक कोई कॉल असिस्टेंट गतिविधि सहेजी नहीं गई है।</string>
+    <string name="call_back_action">वापस कॉल करें</string>
+    <string name="call_clear_data">कॉल सारांश और संदेश हटाएं</string>
+    <string name="call_clear_data_confirm">इस डिवाइस से सभी सहेजे गए कॉल सारांश, कॉलर संदेश और हालिया कॉलर डेटा हटाएं?</string>
+    <string name="call_data_cleared">कॉल सारांश और संदेश हटाए गए।</string>
+
+    <string name="call_matrix_section">Android क्षमता और प्लेटफ़ॉर्म सीमाएं</string>
+
+    <string name="call_mode_label">कॉल हैंडलिंग मोड</string>
+    <string name="call_auto_answer_toggle">ऑटो-आंसर मोड (स्पष्ट सहमति आवश्यक)</string>
+    <string name="call_auto_answer_confirm_title">ऑटो-आंसर मोड चालू करें?</string>
+    <string name="call_auto_answer_confirm_msg">ANSWER_PHONE_CALLS या डिफ़ॉल्ट फ़ोन ऐप अनुमति मिलने पर Jarvis चुने हुए नियमों के अनुसार कॉल अपने-आप उठाने का प्रयास करेगा। मानक Android ऑडियो HAL सीमाएं अभी भी लागू होती हैं।</string>
+    <string name="call_auto_answer_note">डिफ़ॉल्ट रूप से बंद। आपकी पुष्टि के बिना कभी स्वतः चालू नहीं होता।</string>
+    <string name="call_unknown_screening_toggle">अनजान कॉलर को स्क्रीन करें</string>
+    <string name="call_saved_contacts_rule">सहेजे गए संपर्कों के लिए नियम</string>
+    <string name="call_unknown_callers_rule">अनजान कॉलर्स के लिए नियम</string>
+
+    <string name="call_selected_rules_title">चयनित संपर्क और प्राथमिकता नियम</string>
+    <string name="call_selected_rules_hint">परिवार, काम या आपातकालीन संपर्कों के लिए विशेष नियम जोड़ें।</string>
+    <string name="call_add_contact_rule">संपर्क नियम जोड़ें</string>
+    <string name="call_no_selected_rules">अभी कोई विशेष संपर्क नियम नहीं जोड़ा गया है।</string>
+    <string name="call_priority_emergency">प्राथमिकता / आपातकालीन कॉलर (Quiet Hours बायपास करें)</string>
+
+    <string name="call_screening_questions">AI स्क्रीनिंग और भाषा विकल्प</string>
+    <string name="call_ask_name">कॉलर का नाम पूछें (अनजान होने पर)</string>
+    <string name="call_ask_purpose">कॉल का उद्देश्य पूछें</string>
+    <string name="call_ask_urgency">कॉल की तात्कालिकता पूछें</string>
+    <string name="call_announce_toggle">आने वाली कॉल का नाम बोलकर बताएं</string>
+    <string name="call_notifications_toggle">लाइव कॉल और स्क्रीनिंग सूचना दिखाएं</string>
+    <string name="call_language_label">कॉल असिस्टेंट भाषा</string>
+    <string name="call_max_screening_value">अधिकतम स्क्रीनिंग समय · %1$d सेकंड</string>
+
+    <string name="call_quiet_hours_title">Quiet Hours और Do Not Disturb</string>
+    <string name="call_quiet_enable">Quiet Hours स्क्रीनिंग चालू करें</string>
+    <string name="call_respect_dnd">सिस्टम Do Not Disturb का सम्मान करें</string>
+    <string name="call_emergency_bypass">आपातकालीन कॉलर्स को तुरंत सूचित करने दें</string>
+
+    <string name="call_privacy_title">कॉल गोपनीयता और स्टोरेज</string>
+    <string name="call_privacy_note">Jarvis डिफ़ॉल्ट रूप से कोई कच्चा कॉल ऑडियो सहेजता नहीं है और कॉलर से OTP, पासवर्ड, लोकेशन या सेटिंग बदलने के अनुरोधों को रोकता है।</string>
+</resources>

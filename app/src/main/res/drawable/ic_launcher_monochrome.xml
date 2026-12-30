@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:pathData="M32,54a22,22 0 1,0 44,0a22,22 0 1,0 -44,0z"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M41,54a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z"/>
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer subtle halo -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:pathData="M24,55a30,30 0 1,0 60,0a30,30 0 1,0 -60,0z" />
+    <!-- Crown crest -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M39,34 L43,26 L49,31 L54,23 L59,31 L65,26 L69,34 Z" />
+    <!-- Helmet dome & jawline -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M36,41 C36,36 44,35 54,35 C64,35 72,36 72,41 L74,57 C74,66 64,77 54,79 C44,77 34,66 34,57 Z M41,51 L51,54 L41,56 Z M67,51 L57,54 L67,56 Z M55.5,39 L53.5,39 L53.5,46 C53.5,47.1 52.8,47.7 51.9,47.7 L51.9,49.4 C54.1,49.4 55.5,48.1 55.5,46 Z" />
+    <!-- Headphones earcups -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30,48 C27.8,48 26.5,50 26.5,54 C26.5,58 27.8,60 30,60 L33,60 L33,48 Z M78,48 L75,48 L75,60 L78,60 C80.2,60 81.5,58 81.5,54 C81.5,50 80.2,48 78,48 Z" />
 </vector>

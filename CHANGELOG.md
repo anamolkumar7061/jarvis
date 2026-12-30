@@ -2,6 +2,27 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - ANAMOL JARVIS AI
+
+### Changed
+- **Application identity.** Renamed app to **Anamol Jarvis AI** (short label `Jarvis`), package/namespace/application ID to `com.anamol.jarvis`, version `0.2.0` (`versionCode = 2`).
+- **Important migration note:** Changing the Android application ID from `com.jarvis.assistant` to `com.anamol.jarvis` causes Android to install this version as a separate app. Existing private app data (API keys, memories, task history, routines) is not automatically migrated. Export memories from the previous version if you wish to keep them.
+
+### Added
+- **Personality Engine (`PersonalityActivity`).** Customize assistant name, response language (`Auto`, `English`, `Hindi`, `Hinglish`), response style (`Concise`, `Balanced`, `Detailed`, `Friendly`), custom greeting, and persistent instructions shared across every AI model.
+- **Multi-Agent Orchestrator (`MultiAgentOrchestrator`).** Coordinates specialized internal roles (`Planner`, `Research`, `Browser`, `Android`, `Coding`, `Memory`, `Verification`). Simple single-step requests execute directly without extra overhead.
+- **Device Intelligence (`DeviceIntelligenceActivity`).** Live Android metrics (battery, charging state, storage, RAM, network transport, Android version, service & permission status) plus quick links to authorized Android settings.
+- **Smart App Manager (`AppManagerActivity`).** Lists visible installed apps (respecting Android 11+ `<queries>`), supports search, launch, capability badges, custom voice aliases saved to local memory, and home-screen shortcut pinning.
+- **Browser Intelligence (`BrowserAssistantActivity`).** Safe web search, HTTPS-only page extraction with private/loopback IP blocking, AI summarization, and two-source comparison using your configured AI model.
+- **Notification Center (`NotificationCenterActivity`).** Persistent local feed of task completions, failures, automation triggers, provider issues, service events, and permission warnings.
+- **Memory Export & Import.** Zero-permission JSON export/import via Android's document picker in `MemoryActivity`, with clear separation between temporary conversation context and persistent local memory.
+- **Secure Diagnostic Logs & Live Automation Indicator.** Secret-sanitized bounded diagnostic ring buffer (`DiagnosticLog`) and live screen-access status indicator inside Security Center.
+- **Static Launcher Shortcuts & Scheduled Routines.** Added `shortcuts.xml` routed through `MainActivity` (`talk`, `tasks`, `browser`, `device`) and battery-friendly daily scheduling via `RoutineAlarmReceiver`.
+- **Upgraded UI & Categorized Settings.** Super-black `#050505` dark theme, graphite `#111111` cards, charcoal `#1B1B1B` surfaces, silver accents, bundled fonts (`Space Grotesk`, `Inter`, `JetBrains Mono`), redesigned Voice Orb, and categorized Settings Hub.
+
+### Security
+- API keys encrypted at rest with Android Keystore (`AES-256-GCM`), masked in summaries, and scrubbed from error messages and diagnostic logs.
+
 ## [Unreleased]
 
 ### Changed
