@@ -70,7 +70,7 @@ jobs:
         continue-on-error: true
         run: ./gradlew testDebugUnitTest
 
-      - name: Build signed release APK
+      - name: Build signed release APKs
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           JARVIS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -79,45 +79,54 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
+          python3 scripts/check-apk-abis.py release
           VERSION="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          APK="Jarvis-v${VERSION}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$APK" 2>/dev/null \
-            || cp app/build/outputs/apk/release/app-universal-release.apk "$APK"
-          echo "APK_NAME=$APK" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "app/build/outputs/apk/release/app-${abi}-release.apk" "Jarvis-v${VERSION}-${abi}.apk"
+          done
+          cp app/build/outputs/apk/release/app-universal-release.apk "Jarvis-v${VERSION}.apk"
+          ls -lh Jarvis-v"${VERSION}"*.apk
 
-      - name: Verify APK signature
+      - name: Verify every public APK
         env:
           SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
         run: |
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          certificates="$("$build_tools/apksigner" verify --print-certs "$APK_NAME")"
-          digest="$(sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: //p' <<< "$certificates" | sort -u)"
-          if [[ "${digest,,}" != "${SIGNER_SHA256,,}" ]]; then
-            echo "$certificates"
-            echo "::error::$APK_NAME signed by '$digest', expected RELEASE_SIGNER_SHA256"
-            exit 1
-          fi
-          debuggable="$("$build_tools/aapt2" dump xmltree --file AndroidManifest.xml "$APK_NAME" | grep -c 'android:debuggable.*=true' || true)"
-          if [[ "$debuggable" != 0 ]]; then
-            echo "::error::$APK_NAME is debuggable"
-            exit 1
-          fi
-          echo "Verified signer and non-debuggable: $APK_NAME"
+          echo "apksigner from $build_tools"
+          for apk in Jarvis-v"${VERSION}"*.apk; do
+            echo "== $apk"
+            certificates="$("$build_tools/apksigner" verify --print-certs "$apk")"
+            digest="$(sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: //p' <<< "$certificates" | sort -u)"
+            if [[ "${digest,,}" != "${SIGNER_SHA256,,}" ]]; then
+              echo "$certificates"
+              echo "::error::$apk is signed by '$digest', expected RELEASE_SIGNER_SHA256"
+              exit 1
+            fi
+            debuggable="$("$build_tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -c 'android:debuggable.*=true' || true)"
+            if [[ "$debuggable" != 0 ]]; then
+              echo "::error::$apk is debuggable"
+              exit 1
+            fi
+            echo "signer ok, not debuggable"
+          done
 
       - name: Publish to latest release
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          TAG="v$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          TAG="v${VERSION}"
+          shopt -s nullglob
+          apks=(Jarvis-v"${VERSION}"*.apk)
           if gh release view "$TAG" >/dev/null 2>&1; then
             release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
-            gh release upload "$TAG" "$APK_NAME" --clobber
+            gh release upload "$TAG" "${apks[@]}" --clobber
             gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" -X PATCH \
               -f draft=false -f prerelease=false -f make_latest=true \
               -f body="Automatic build from \`$GITHUB_SHA\` ($GITHUB_REF_NAME)."
           else
-            gh release create "$TAG" "$APK_NAME" \
+            gh release create "$TAG" "${apks[@]}" \
               --title "Jarvis $TAG" --generate-notes --latest
           fi
-          echo "Published $APK_NAME to $TAG (Latest)"
+          echo "Published ${#apks[@]} APK(s) to $TAG (Latest): ${apks[*]}"
