@@ -245,6 +245,11 @@ class SettingsCategoryActivity : AppCompatActivity() {
             }
         }
         eb.addView(previewBtn)
+        eb.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = getString(R.string.custom_voice_api_title)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            setOnClickListener { startActivity(Intent(context, CustomVoiceApiActivity::class.java)) }
+        })
         root.addView(engineCard)
 
         // Language & Conversation
@@ -455,6 +460,11 @@ class SettingsCategoryActivity : AppCompatActivity() {
         b.addView(toggle(getString(R.string.use_embedded_model), settings.embeddedRuntimeEnabled) { settings.embeddedRuntimeEnabled = it })
         b.addView(toggle(getString(R.string.autostart_local_model), settings.localServerAutoStart) { settings.localServerAutoStart = it })
         b.addView(toggle(getString(R.string.allow_mobile_data_download), settings.downloadModelOnMobile) { settings.downloadModelOnMobile = it })
+        b.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = getString(R.string.perf_center_title)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+            setOnClickListener { startActivity(Intent(context, PerformanceCenterActivity::class.java)) }
+        })
         root.addView(c)
     }
 
@@ -482,7 +492,7 @@ class SettingsCategoryActivity : AppCompatActivity() {
     }
 
     private fun buildAbout(root: LinearLayout) {
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("0.4.0")
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("0.5.0")
         val c = card()
         val b = body(c)
         b.addView(android.widget.ImageView(this).apply {

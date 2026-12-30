@@ -78,6 +78,30 @@ class CursorOverlayController(private val service: AccessibilityService) {
     private var view: CursorOverlayView? = null
     private val autoHide = Runnable { hide() }
 
+    init {
+        com.anamol.jarvis.tasks.TaskOrchestrator.cursorListener = { descriptors ->
+            syncTasks(descriptors)
+        }
+    }
+
+    fun syncTasks(descriptors: List<CursorTaskDescriptor>) {
+        main.post {
+            val cfg = store.load()
+            if (!cfg.masterEnabled || !cfg.externalOverlayEnabled) return@post
+            if (descriptors.isEmpty()) {
+                view?.setActiveCursorTasks(emptyList())
+                main.removeCallbacks(autoHide)
+                main.postDelayed(autoHide, cfg.idleHideMs)
+                return@post
+            }
+            val v = ensureView(cfg) ?: return@post
+            v.config = cfg
+            v.performanceMode = store.performanceMode
+            v.setActiveCursorTasks(descriptors)
+            main.removeCallbacks(autoHide)
+        }
+    }
+
     fun showAction(x: Float, y: Float, state: CursorActionState, label: String = state.label, click: Boolean = false) {
         main.post {
             val cfg = store.load()
@@ -103,7 +127,7 @@ class CursorOverlayController(private val service: AccessibilityService) {
                 sounds.play(ev, cfg)
             }
             main.removeCallbacks(autoHide)
-            main.postDelayed(autoHide, 2200L)
+            main.postDelayed(autoHide, cfg.idleHideMs)
         }
     }
 
@@ -115,6 +139,7 @@ class CursorOverlayController(private val service: AccessibilityService) {
     }
 
     fun release() {
+        com.anamol.jarvis.tasks.TaskOrchestrator.cursorListener = null
         hide()
         sounds.release()
     }

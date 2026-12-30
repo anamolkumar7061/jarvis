@@ -451,7 +451,7 @@ class CallAssistantActivity : AppCompatActivity() {
                 minimumHeight = dp(48)
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
                 setOnClickListener {
-                    val intent = CallCapabilityInspector.requestRoleIntent(this@CallAssistantActivity, RoleManager.ROLE_DIALER)
+                    val intent = CallCapabilityInspector.requestRoleIntent(this@CallAssistantActivity, CallCapabilityInspector.ROLE_DIALER_COMPAT)
                     if (intent != null) roleLauncher.launch(intent)
                     else Toast.makeText(context, R.string.call_role_unavailable, Toast.LENGTH_SHORT).show()
                 }

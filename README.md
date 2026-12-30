@@ -8,7 +8,7 @@
 
 *A modular, privacy-first Android AI assistant with a central cognitive brain, multi-agent orchestration, customizable AI profiles & animated Orbs, offline neural speech, Accessibility phone control, and an OpenCode-compatible localhost agent runtime.*
 
-[![Version](https://img.shields.io/badge/Version-0.4.0-E4E4E7?style=flat-square&labelColor=050505)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.5.0-E4E4E7?style=flat-square&labelColor=050505)](CHANGELOG.md)
 [![Package](https://img.shields.io/badge/Package-com.anamol.jarvis-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
 [![Android](https://img.shields.io/badge/Android-SDK%2026%E2%80%9335-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
 [![License](https://img.shields.io/badge/License-GPLv3-E4E4E7?style=flat-square&labelColor=050505)](LICENSE)
@@ -29,6 +29,7 @@
 - [H. AI Creator, Orb Studio & Cursor Studio](#h-ai-creator-orb-studio--cursor-studio)
 - [H2. AI Call Assistant & Smart Phone Call Management](#h2-ai-call-assistant--smart-phone-call-management)
 - [H3. Universal Connector & Plugin Hub](#h3-universal-connector--plugin-hub)
+- [H4. v0.5.0 — Performance Engine, Command Brain, Multi-Cursor & Custom Voice APIs](#h4-v050--performance-engine-command-brain-multi-cursor--custom-voice-apis)
 - [I. Installation & First-Run Guide](#i-installation--first-run-guide)
 - [J. Developer & Build Setup](#j-developer--build-setup)
 - [K. Permissions & Security](#k-permissions--security)
@@ -190,19 +191,20 @@ flowchart TB
 
 | Package | Responsibility |
 |---|---|
-| `ui/` | `SplashActivity`, `MainActivity`, `HomeFragment`, `ModelsFragment`, `ActivityFragment`, `SettingsFragment`, `SettingsCategoryActivity`, `OnboardingActivity`, `VoiceStudioActivity`, `AiProfilesActivity`, `OrbStudioActivity`, `CursorStudioActivity`, `RuntimeManagerActivity`, `OnlineModelHubActivity`, `AgentsHubActivity`, `SkillsStoreActivity`, `ConnectorDetailActivity`, `CustomConnectorActivity`, `McpManagerActivity`, `WorkflowsActivity`, `OAuthCallbackActivity`, `FileIntelligenceActivity`, `ScreenIntelActivity`, `BrowserAssistantActivity`, `DeviceIntelligenceActivity`, `AppManagerActivity`, `DeveloperWorkspaceActivity`, `PerformanceCenterActivity`, `NotificationCenterActivity`, `SecurityActivity`, `OfflineActivity`, `FloatingBubble`, `ArcReactorView` |
-| `brain/` | `JarvisBrain` — central coordination connecting intent, memory, AI profiles, agents, connectors, workflows, and task state |
+| `ui/` | `SplashActivity`, `MainActivity`, `HomeFragment`, `ModelsFragment`, `ActivityFragment`, `SettingsFragment`, `SettingsCategoryActivity`, `OnboardingActivity`, `VoiceStudioActivity`, `CustomVoiceApiActivity`, `AiProfilesActivity`, `OrbStudioActivity`, `CursorStudioActivity`, `MultiCursorMonitorActivity`, `TaskOrchestratorActivity`, `CommandBrainActivity`, `CommandHistoryActivity`, `RuntimeManagerActivity`, `OnlineModelHubActivity`, `AgentsHubActivity`, `SkillsStoreActivity`, `ConnectorDetailActivity`, `CustomConnectorActivity`, `McpManagerActivity`, `WorkflowsActivity`, `OAuthCallbackActivity`, `FileIntelligenceActivity`, `ScreenIntelActivity`, `BrowserAssistantActivity`, `DeviceIntelligenceActivity`, `AppManagerActivity`, `DeveloperWorkspaceActivity`, `PerformanceCenterActivity`, `NotificationCenterActivity`, `SecurityActivity`, `OfflineActivity`, `FloatingBubble`, `ArcReactorView` |
+| `brain/` | `JarvisBrain`, `CommandBrain` (SQLite learned commands + history + hybrid router), `CommandPackManager` (SHA-256 offline packs + rollback) |
+| `perf/` | `PerformanceEngine` — real startup/recognition/execution/AI/voice/model latency ring buffers, CPU delta, RAM/heap, cache hit rate, `initOnce` guard, error log |
 | `connectors/`, `mcp/`, `workflows/` | `ConnectorCatalog` (140+ manifests A–L), `ConnectorAccountStore` (Keystore vault), `ConnectorExecutor`, `OAuthPkceManager`, `OpenApiImporter`, `ConnectorRouter`, `ConnectorSecurity`, `McpManager`, `WorkflowEngine`, `WorkflowSchedulerService` |
 | `agent/` | `PhoneAgent`, `MultiAgentOrchestrator`, `AgentRegistry`, `TaskPlanner`, `Llm`, `AnthropicSession`, `OpenAiCompatibleSession`, `GeminiModels`, `SensitiveActions` |
 | `ai/` | `AiRouter`, `AiMode`, `OnlineModelCatalog`, `Endpoints`, `CircuitBreaker`, `LocalServerManager` |
-| `runtime/` | `DeviceCompatibility`, `AgentRuntimeManager`, `LocalAgentServer`, `AgentExecutionEngine`, `AgentToolRegistry`, `EmbeddedRuntime`, `GgufDownloader`, `RuntimeModels` |
-| `voice/` | `VoiceInput`, `MicGain`, `WakePhrase`, `Kokoro`, `Speaker`, `ReplyStreamer`, `VoiceCatalog`, `VoiceStudioPrefs`, `SpeechPacer`, `CloudVoice` |
+| `runtime/` | `DeviceCompatibility`, `AgentRuntimeManager`, `LocalAgentServer`, `AgentExecutionEngine`, `AgentToolRegistry`, `ModelBenchmarkEngine`, `EmbeddedRuntime`, `GgufDownloader`, `RuntimeModels` |
+| `voice/` | `VoiceInput`, `MicGain`, `WakePhrase`, `Kokoro`, `PiperTts`, `Speaker`, `ReplyStreamer`, `VoiceCatalog`, `VoiceStudioPrefs`, `SpeechPacer`, `CloudVoice`, `VoiceProviderManager` |
 | `accessibility/` | `JarvisAccessibilityService`, `ScreenReader`, `ScreenIntelligence`, `GuideOverlay`, `SettingsGuide` |
-| `cursor/` | `CursorOverlayController`, `CursorOverlayView`, `CursorSoundEngine`, `CursorStore` |
+| `cursor/` | `CursorController`, `CursorOverlayView` (purpose-driven non-circling), `CursorModels` (`CursorQuality`, task palette), `CursorSoundEngine`, `CursorStore` |
 | `profiles/` & `orb/` | `AiProfile`, `AiProfileStore`, `OrbConfig`, `OrbPreset` |
 | `persona/` | `PersonalityConfig`, `Persona`, `DailyGreeting`, `GreetingStore` |
 | `memory/` | `MemoryStore` (SQLite + FTS4), `MemoryPrompt`, `MemoryActivity` |
-| `router/`, `apps/`, `contacts/`, `routines/`, `tasks/`, `files/`, `skills/`, `notifications/`, `share/`, `security/`, `util/` | Instant command routing (`FastCommandRouter`), `YouTubeAction`, `ContactResolver`, scheduled routines, `TaskBoard`/`TaskHistory`, `FileIntelligence`, `SkillStore`, `NotificationLog`, `ShareTextActivity`, `CredentialCipher`/`DiagnosticLog`, `LatencyTrace` |
+| `router/`, `apps/`, `contacts/`, `routines/`, `tasks/`, `files/`, `skills/`, `notifications/`, `share/`, `security/`, `util/` | Instant command routing (`FastCommandRouter`), `TaskOrchestrator` (parallel non-UI + UI mutex + approval gate), `YouTubeAction`, `ContactResolver`, scheduled routines, `TaskBoard`/`TaskHistory`, `FileIntelligence`, `SkillStore`, `NotificationLog`, `ShareTextActivity`, `CredentialCipher`/`DiagnosticLog`, `LatencyTrace` |
 
 ---
 
@@ -257,8 +259,9 @@ Open **Settings → Voice Studio** to customize how Jarvis listens and speaks:
 - **Speech Synthesis Engines**:
   - **Kokoro (On-Device Neural TTS)**: Downloads into app-private storage (~100 MB) and paces chunks (`SpeechPacer` / `ReplyStreamer`) to start speaking from the first clause without waiting for the full paragraph.
   - **System TTS**: Uses the device's built-in Android TTS voices (`SystemVoice`) as an instant zero-download engine or automatic fallback.
-  - **Cloud Voices**: OpenAI `/audio/speech`, ElevenLabs, Fish Audio, Google Gemini voices (`Charon`, `Kore`, `Puck`, `Fenrir`, etc.), or any OpenAI-compatible speech server.
-- **Speech Rate & Preview**: Continuous speed slider (`0.70×` to `1.50×`) and one-tap **Preview voice** button with real-time speed telemetry.
+  - **Cloud & Custom Voice APIs (`CustomVoiceApiActivity`)**: Manage multiple Keystore-encrypted profiles for **OpenAI / Compatible**, **ElevenLabs**, **Google Cloud TTS** (`text:synthesize` with `LINEAR16` decoding), **Fish Audio**, or any HTTPS/localhost OpenAI-compatible server with masked key display, live connection testing, preview playback, enable/disable, and default selection.
+- **Speech Rate & Preview**: Continuous speed slider (`0.70×` to `1.50×`), active-engine offline/cloud indicator, and one-tap **Preview voice** button.
+- **Offline Hindi Priority**: Local playback prefers installed offline Sherpa-ONNX Piper Hindi models before falling back to Device TTS and never silently calls cloud providers in offline mode.
 - **Wake Word & Conversation**:
   - Offline `"Hey Jarvis"` wake-word detection (`17 MB` model) plus optional custom English wake phrases (**Settings → Listening**).
   - **Interrupt by Talking**: Allows saying `"stop"` or speaking over Jarvis while echo cancellation filters Jarvis's own voice.
@@ -333,6 +336,51 @@ Open **Home → Connectors** or **Settings → Intelligence → Jarvis Connector
 - **MCP Server Manager (`McpManagerActivity`)**: Connect Streamable HTTP or SSE JSON-RPC 2.0 MCP servers. Newly discovered tools default to **blocked** until explicitly approved per tool.
 - **Workflow Automation Studio (`WorkflowsActivity`)**: Chain `Trigger → Condition → Connector Action / AI Summarize / MCP Tool / Notification` with `{{prev_output}}` piping, background confirmation rules, manual / voice-phrase triggers, and `JobScheduler` (`WorkflowSchedulerService`) reboot-persisted schedules.
 - **Security Hardening (`ConnectorSecurity`)**: Blocks cloud metadata (`169.254.169.254`), non-HTTPS public endpoints, embedded URL credentials, and private/LAN IPs unless **Local Network** mode is explicitly enabled; scrubs tokens from logs and wraps connector outputs in `<external_connector_data trust="untrusted">` before AI summarization.
+
+---
+
+## H4. v0.5.0 — Performance Engine, Command Brain, Multi-Cursor & Custom Voice APIs
+
+### Key Upgrades
+
+1. **Extreme Performance Engine & Center (`perf/PerformanceEngine.kt`, `PerformanceCenterActivity`)**:
+   - Measures real durations (no synthetic or "zero-latency" claims): startup time, command recognition/routing, execution latency, AI response latency, voice synthesis latency, model loading time, `Process.getElapsedCpuTime()` delta, JVM heap, device RAM, cache hit rate, loaded components (`initOnce`), execution mode (`HYBRID_AUTO`, `LOCAL_FAST`, `LOCAL_AI`, `CLOUD_AI`), and an error ring buffer.
+2. **Local Command Brain & Offline Command Packs (`brain/CommandBrain.kt`, `brain/CommandPackManager.kt`, `CommandBrainActivity`, `CommandHistoryActivity`)**:
+   - Separate SQLite-backed learning engine tracking execution count, average duration, success rate, language, and timestamp for every command; preloads top frequent commands once off the main thread into a bounded RAM cache.
+   - Downloadable, SHA-256-verified Offline Command Packs with HTTP `Range` resume, built-in English/Hindi/Hinglish alias seed pack, backup/rollback, delete, and real storage usage reporting.
+   - Searchable and path-filterable `CommandHistoryActivity`.
+3. **Purpose-Driven Multi-Cursor Engine & Task Orchestrator (`cursor/`, `tasks/TaskOrchestrator.kt`, `MultiCursorMonitorActivity`, `TaskOrchestratorActivity`)**:
+   - Eliminated continuous circling/orbiting and idle redraw loops. Default palette uses Silver (`#E4E4E7`), Blue (`#3B82F6`), Purple (`#8B5CF6`), Cyan (`#06B6D4`), and Green (`#10B981`) — no red/pink/orange default cursor colors (`"Crimson Edge"` replaced with `"Teal Focus"`).
+   - `TaskOrchestrator` runs genuinely independent non-UI tasks in parallel, enforces a `ReentrantLock` mutex on UI/screen-control tasks so they never conflict, deduplicates running work, gates sensitive actions behind explicit approval, and supports cancel & retry.
+   - **Cursor Quality Modes**: `PERFORMANCE`, `BALANCED`, `CINEMATIC` (max 1–5 task-assigned cursors).
+4. **Coding Workspace, Model Benchmarks & Centralized Provider Hub (`DeveloperWorkspaceActivity`, `ModelBenchmarkEngine`, `OnlineModelHubActivity`)**:
+   - **Coding Workspace**: SAF project folder/file picker (`DocumentsContract`), inline editor, unified diff preview (`computeUnifiedDiff`) requiring explicit **Approve & Save** before writing, agent chat tracked in `TaskOrchestrator`, tool history, GitHub API lookup, and copy-only safe command templates.
+   - **Model Benchmark & Recommendations**: Runs real HTTP/LLM probes measuring TTFT, total latency, approx tok/s, tool-calling schema acceptance, and a Kotlin coding check; computes honest category recommendations (`fastestAvailable`, `fastCommand`, `generalChat`, `coding`, `complexAgent`, `longContext`).
+   - **Provider Overview**: Secret-free JSON export to clipboard and Keystore key counts across AI + Voice providers.
+5. **Voice Studio & Custom Voice APIs (`VoiceStudioActivity`, `VoiceProviderManager`, `CustomVoiceApiActivity`)**:
+   - Encrypted multi-profile CRUD for OpenAI-compatible, ElevenLabs, Google Cloud TTS (`LINEAR16`, optional HTTPS proxy endpoint), Fish Audio, and Custom endpoints with masked keys (`••••last4`), live `Test` probe, preview playback, enable/disable, and default switching.
+
+### v0.5.0 Capability & Platform Support Matrix
+
+| Capability | Status | Notes |
+|---|---|---|
+| Real Pipeline Latency Telemetry & `initOnce` | **Implemented** | Measured via `SystemClock.elapsedRealtime()` & `Process.getElapsedCpuTime()` |
+| SQLite Command Learning, Preload & 3-Path Router | **Implemented** | Wired live into `JarvisService` |
+| SHA-256 Offline Command Packs w/ Resume & Rollback | **Implemented** | Includes built-in EN/HI/Hinglish core pack |
+| Non-Circling Task-Bound Multi-Cursor Overlays | **Implemented** | Visual indicators only; Android does not let overlays spoof simultaneous real OS multi-touch |
+| Parallel Non-UI Tasks + UI Mutex Orchestrator | **Implemented** | Includes approval gate, dedup, cancel, retry |
+| SAF Coding Workspace w/ Diff Approval | **Implemented** | Requires explicit approval before writing files |
+| Live Model Benchmark Engine | **Implemented** | Runs real HTTP/LLM probes; no fabricated scores |
+| Multi-Profile Keystore Custom Voice APIs | **Implemented** | Google Cloud TTS production use should restrict keys or route via an HTTPS proxy |
+| Executing Arbitrary Untrusted Shell Commands | **Not Supported / By Design** | Safe copy-only terminal templates provided instead |
+| Simultaneous Hardware Multi-Touch Injection | **Not Supported / OS-Restricted** | Android Accessibility serializes UI gestures; `TaskOrchestrator` enforces UI mutual exclusion |
+
+### Changelog Highlight (`v0.5.0`, `versionCode = 5`)
+
+- Bumped version from `0.4.0` (`versionCode = 4`) to `0.5.0` (`versionCode = 5`) and User-Agent to `AnamolJarvisAI/0.5.0`.
+- Added `PerformanceEngine`, `CommandBrain`, `CommandPackManager`, `TaskOrchestrator`, `ModelBenchmarkEngine`, `VoiceProviderManager`, and 5 new screens (`CommandBrainActivity`, `CommandHistoryActivity`, `MultiCursorMonitorActivity`, `TaskOrchestratorActivity`, `CustomVoiceApiActivity`).
+- Replaced circling cursor animation with purpose-driven task-assigned cursors and non-red default palette.
+- Added comprehensive EN/HI string parity (`strings_v5.xml`) and Robolectric tests (`JarvisV05Test.kt`).
 
 ---
 

@@ -27,7 +27,9 @@ object CallCapabilityInspector {
         } else true
         val hasMic = granted(app, Manifest.permission.RECORD_AUDIO)
 
-        val screeningRole = isRoleHeld(app, RoleManager.ROLE_CALL_SCREENING)
+        val screeningRole = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            isRoleHeld(app, RoleManager.ROLE_CALL_SCREENING)
+        } else false
         val dialerRole = isDefaultDialer(app)
         val batteryOk = runCatching {
             app.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(app.packageName) == true
@@ -139,7 +141,7 @@ object CallCapabilityInspector {
                 return rm.createRequestRoleIntent(roleName)
             }
         }
-        if (roleName == RoleManager.ROLE_DIALER) {
+        if (roleName == ROLE_DIALER_COMPAT) {
             @Suppress("DEPRECATION")
             return Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
                 .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, context.packageName)
@@ -149,4 +151,6 @@ object CallCapabilityInspector {
 
     private fun granted(context: Context, perm: String): Boolean =
         context.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+
+    const val ROLE_DIALER_COMPAT = "android.app.role.ROLE_DIALER"
 }

@@ -38,6 +38,31 @@ enum class CursorActionState(val label: String) {
     ERROR("Action Failed"),
 }
 
+/** Visual rendering quality budget for Single/Multi-Cursor Engine (v0.5.0). */
+enum class CursorQuality(val id: String, val label: String, val trailMultiplier: Float, val particleMultiplier: Float, val drawGlow: Boolean) {
+    PERFORMANCE("performance", "Performance", 0.45f, 0.25f, false),
+    BALANCED("balanced", "Balanced", 0.85f, 0.65f, true),
+    CINEMATIC("cinematic", "Cinematic", 1.15f, 1.0f, true);
+
+    companion object {
+        fun fromId(id: String?): CursorQuality = entries.firstOrNull { it.id == id } ?: BALANCED
+    }
+}
+
+/** Active task assigned to a specific visual cursor (zero fake/random idle cursors). */
+data class CursorTaskDescriptor(
+    val cursorId: String,
+    val colorHex: String,
+    val label: String,
+    val taskId: String,
+    val status: CursorActionState,
+    /** Normalized target coordinate [0f..1f] inside the overlay/viewport. */
+    val targetXNorm: Float = 0.5f,
+    val targetYNorm: Float = 0.45f,
+    val progressPct: Int = 0,
+    val isPrimary: Boolean = false,
+)
+
 /** Performance budget presets shared across Cursor, Orb, and runtime services. */
 enum class PerformanceMode(val id: String, val label: String, val maxParticles: Int, val targetFps: Int, val keepWarmMinutes: Int) {
     BATTERY_SAVER("battery_saver", "Battery Saver", 10, 30, 5),
@@ -70,10 +95,11 @@ enum class CursorSoundEvent(val id: String, val label: String, val freqStartHz: 
 data class CursorConfig(
     val masterEnabled: Boolean = true,
     val style: CursorStyle = CursorStyle.FUTURISTIC_AI,
+    val quality: CursorQuality = CursorQuality.BALANCED,
     val primaryHex: String = "#E4E4E7",
-    val secondaryHex: String = "#71717A",
-    val glowHex: String = "#D4D4D8",
-    val trailHex: String = "#A1A1AA",
+    val secondaryHex: String = "#3B82F6",
+    val glowHex: String = "#06B6D4",
+    val trailHex: String = "#8B5CF6",
     /** 0.6f .. 1.8f scale factor. */
     val sizeScale: Float = 1.0f,
     /** 0.0f .. 1.0f trail length ratio. */
@@ -86,10 +112,11 @@ data class CursorConfig(
     val glowIntensity: Float = 0.75f,
     /** 0.35f .. 1.0f overall opacity. */
     val transparency: Float = 0.95f,
-    /** 1 = authoritative pointer only; 2..6 adds decorative companion visual cursors. */
+    /** Max concurrent task-assigned cursors allowed (1 = single cursor only; 2..5 = parallel task cursors). */
     val visualCursorCount: Int = 3,
     val showActionLabels: Boolean = true,
     val teleportTransitions: Boolean = false,
+    val idleHideMs: Long = 2200L,
     val customImageFile: String = "",
     val externalOverlayEnabled: Boolean = true,
     val soundsEnabled: Boolean = true,
@@ -98,22 +125,23 @@ data class CursorConfig(
     val activeSoundProfileName: String = "Minimal Digital",
 ) {
     fun primaryColor(): Int = OrbConfig.safeParseColor(primaryHex, 0xFFE4E4E7.toInt())
-    fun secondaryColor(): Int = OrbConfig.safeParseColor(secondaryHex, 0xFF71717A.toInt())
-    fun glowColor(): Int = OrbConfig.safeParseColor(glowHex, 0xFFD4D4D8.toInt())
-    fun trailColor(): Int = OrbConfig.safeParseColor(trailHex, 0xFFA1A1AA.toInt())
+    fun secondaryColor(): Int = OrbConfig.safeParseColor(secondaryHex, 0xFF3B82F6.toInt())
+    fun glowColor(): Int = OrbConfig.safeParseColor(glowHex, 0xFF06B6D4.toInt())
+    fun trailColor(): Int = OrbConfig.safeParseColor(trailHex, 0xFF8B5CF6.toInt())
 
     fun normalized(): CursorConfig = copy(
         primaryHex = OrbConfig.normalizeHex(primaryHex, "#E4E4E7"),
-        secondaryHex = OrbConfig.normalizeHex(secondaryHex, "#71717A"),
-        glowHex = OrbConfig.normalizeHex(glowHex, "#D4D4D8"),
-        trailHex = OrbConfig.normalizeHex(trailHex, "#A1A1AA"),
+        secondaryHex = OrbConfig.normalizeHex(secondaryHex, "#3B82F6"),
+        glowHex = OrbConfig.normalizeHex(glowHex, "#06B6D4"),
+        trailHex = OrbConfig.normalizeHex(trailHex, "#8B5CF6"),
         sizeScale = sizeScale.coerceIn(0.6f, 1.8f),
         trailLength = trailLength.coerceIn(0f, 1f),
         animationSpeed = animationSpeed.coerceIn(0.4f, 2.2f),
         particleDensity = particleDensity.coerceIn(0f, 1f),
         glowIntensity = glowIntensity.coerceIn(0f, 1.5f),
         transparency = transparency.coerceIn(0.35f, 1f),
-        visualCursorCount = visualCursorCount.coerceIn(1, 6),
+        visualCursorCount = visualCursorCount.coerceIn(1, 5),
+        idleHideMs = idleHideMs.coerceIn(800L, 10000L),
         soundMasterVolume = soundMasterVolume.coerceIn(0f, 1f),
     )
 
@@ -126,6 +154,7 @@ data class CursorConfig(
         return JSONObject()
             .put("master", masterEnabled)
             .put("style", style.id)
+            .put("quality", quality.id)
             .put("primary", primaryHex)
             .put("secondary", secondaryHex)
             .put("glow", glowHex)
@@ -139,6 +168,7 @@ data class CursorConfig(
             .put("count", visualCursorCount)
             .put("labels", showActionLabels)
             .put("teleport", teleportTransitions)
+            .put("idleHideMs", idleHideMs)
             .put("customImg", customImageFile)
             .put("overlay", externalOverlayEnabled)
             .put("sounds", soundsEnabled)
@@ -148,13 +178,22 @@ data class CursorConfig(
     }
 
     companion object {
+        /** Distinct non-red/non-pink/non-orange palette for parallel task cursors. */
+        val MULTI_CURSOR_PALETTE = listOf(
+            "#E4E4E7", // Primary Silver
+            "#3B82F6", // Blue
+            "#8B5CF6", // Purple
+            "#06B6D4", // Cyan
+            "#10B981", // Green
+        )
+
         val COLOR_PRESETS = listOf(
             Triple("Silver Core", "#E4E4E7", "#71717A"),
-            Triple("Ice Cyan", "#67E8F9", "#0284C7"),
-            Triple("Violet Pulse", "#C4B5FD", "#6366F1"),
-            Triple("Crimson Edge", "#EF4444", "#7F1D1D"),
-            Triple("Emerald Signal", "#6EE7B7", "#059669"),
-            Triple("Stealth Graphite", "#A1A1AA", "#27272A"),
+            Triple("Electric Blue", "#3B82F6", "#1D4ED8"),
+            Triple("Ice Cyan", "#06B6D4", "#0E7490"),
+            Triple("Violet Pulse", "#8B5CF6", "#5B21B6"),
+            Triple("Emerald Signal", "#10B981", "#047857"),
+            Triple("Teal Focus", "#14B8A6", "#0F766E"),
         )
 
         fun fromJson(o: JSONObject?): CursorConfig {
@@ -167,10 +206,11 @@ data class CursorConfig(
             return CursorConfig(
                 masterEnabled = o.optBoolean("master", true),
                 style = CursorStyle.fromId(o.optString("style")),
+                quality = CursorQuality.fromId(o.optString("quality")),
                 primaryHex = o.optString("primary", "#E4E4E7"),
-                secondaryHex = o.optString("secondary", "#71717A"),
-                glowHex = o.optString("glow", "#D4D4D8"),
-                trailHex = o.optString("trail", "#A1A1AA"),
+                secondaryHex = o.optString("secondary", "#3B82F6"),
+                glowHex = o.optString("glow", "#06B6D4"),
+                trailHex = o.optString("trail", "#8B5CF6"),
                 sizeScale = o.optDouble("size", 1.0).toFloat(),
                 trailLength = o.optDouble("trailLen", 0.65).toFloat(),
                 animationSpeed = o.optDouble("speed", 1.25).toFloat(),
@@ -180,6 +220,7 @@ data class CursorConfig(
                 visualCursorCount = o.optInt("count", 3),
                 showActionLabels = o.optBoolean("labels", true),
                 teleportTransitions = o.optBoolean("teleport", false),
+                idleHideMs = o.optLong("idleHideMs", 2200L),
                 customImageFile = o.optString("customImg", ""),
                 externalOverlayEnabled = o.optBoolean("overlay", true),
                 soundsEnabled = o.optBoolean("sounds", true),

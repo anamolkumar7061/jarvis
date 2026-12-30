@@ -23,11 +23,13 @@ import com.anamol.jarvis.R
 import com.anamol.jarvis.cursor.CursorActionState
 import com.anamol.jarvis.cursor.CursorConfig
 import com.anamol.jarvis.cursor.CursorOverlayView
+import com.anamol.jarvis.cursor.CursorQuality
 import com.anamol.jarvis.cursor.CursorSoundEngine
 import com.anamol.jarvis.cursor.CursorSoundEvent
 import com.anamol.jarvis.cursor.CursorSoundProfile
 import com.anamol.jarvis.cursor.CursorStore
 import com.anamol.jarvis.cursor.CursorStyle
+import com.anamol.jarvis.cursor.CursorTaskDescriptor
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
@@ -195,11 +197,33 @@ class CursorStudioActivity : AppCompatActivity() {
 
         // Transparency disclaimer
         root.addView(TextView(this).apply {
-            text = "Note: One authoritative pointer reflects real authorized Accessibility actions. Extra cursors are visual effects only — Android does not permit arbitrary multi-touch spoofing through overlays."
+            text = "Purpose-driven mode: cursors only move toward real task targets and never orbit endlessly. Android does not allow arbitrary multi-touch spoofing through overlays; secondary colored cursors represent concurrent non-UI tasks."
             textSize = 11f
             setTextColor(color(R.color.text_dim))
             setPadding(dp(4), dp(8), dp(4), dp(4))
         })
+
+        // Live Monitor & Parallel Preview
+        val monRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        monRow.addView(tonalBtn("Open Multi-Cursor Monitor") {
+            startActivity(Intent(this, MultiCursorMonitorActivity::class.java))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1.2f).apply { marginEnd = dp(6) }
+        })
+        monRow.addView(outlinedBtn("Test Task Split") {
+            playground.setActiveCursorTasks(listOf(
+                CursorTaskDescriptor("cursor-0", "#E4E4E7", "Primary: Tap", "DEMO-1", CursorActionState.CLICKING, 0.50f, 0.45f, 40, isPrimary = true),
+                CursorTaskDescriptor("cursor-1", "#3B82F6", "Research", "DEMO-2", CursorActionState.PROCESSING, 0.24f, 0.30f, 65),
+                CursorTaskDescriptor("cursor-2", "#8B5CF6", "File Check", "DEMO-3", CursorActionState.PROCESSING, 0.76f, 0.65f, 50),
+            ))
+            playground.postDelayed({ playground.setActiveCursorTasks(emptyList()) }, 2600L)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 0.9f)
+        })
+        root.addView(monRow)
 
         // Master Controls & Save
         val saveRow = LinearLayout(this).apply {
@@ -286,9 +310,22 @@ class CursorStudioActivity : AppCompatActivity() {
         glowHexInput = hexField(colorCard, "Glow HEX", working.glowHex) { working = working.copy(glowHex = it); applyPreview() }
         trailHexInput = hexField(colorCard, "Trail HEX", working.trailHex) { working = working.copy(trailHex = it); applyPreview() }
 
-        // Behavior & Appearance Sliders
-        val sliderCard = sectionCard(root, "Multi-Cursor Behavior & Effects")
-        sliderRow(sliderCard, "Visual cursor count (1 = primary only)", working.visualCursorCount.toFloat(), 1f, 6f, integer = true) {
+        // Behavior, Quality & Appearance Sliders
+        val sliderCard = sectionCard(root, "Quality & Multi-Cursor Behavior")
+        val qGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        CursorQuality.entries.forEach { q ->
+            qGroup.addView(Chip(this).apply {
+                text = q.label
+                isCheckable = true
+                isChecked = working.quality == q
+                setOnClickListener {
+                    working = working.copy(quality = q)
+                    applyPreview()
+                }
+            })
+        }
+        sliderCard.addView(qGroup)
+        sliderRow(sliderCard, "Max concurrent task cursors (1–5)", working.visualCursorCount.toFloat(), 1f, 5f, integer = true) {
             working = working.copy(visualCursorCount = it.toInt()); applyPreview()
         }
         sliderRow(sliderCard, "Cursor size", working.sizeScale, 0.6f, 1.8f) {

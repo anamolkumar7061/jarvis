@@ -164,7 +164,7 @@ class AgentRuntimeManager(context: Context) {
         val req = Request.Builder()
             .url(apiUrl)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "AnamolJarvisAI/0.4.0")
+            .header("User-Agent", "AnamolJarvisAI/0.5.0")
             .build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
@@ -296,7 +296,7 @@ class AgentRuntimeManager(context: Context) {
             "Only HTTPS release downloads are allowed."
         }
         val existing = if (destFile.exists()) destFile.length() else 0L
-        val reqBuilder = Request.Builder().url(url).header("User-Agent", "AnamolJarvisAI/0.4.0")
+        val reqBuilder = Request.Builder().url(url).header("User-Agent", "AnamolJarvisAI/0.5.0")
         if (existing > 0L) {
             reqBuilder.header("Range", "bytes=$existing-")
             log("Resuming download from ${existing / 1024} KB…")

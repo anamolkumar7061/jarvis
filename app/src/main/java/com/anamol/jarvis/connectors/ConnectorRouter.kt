@@ -36,6 +36,8 @@ class ConnectorRouter(
         val lower = text.lowercase(Locale.ROOT)
         val wantSummary = "summarize" in lower || "summary" in lower || "saar" in lower
 
+        val isInfoQuestion = isInformationalQuestion(lower)
+
         // GitHub
         if ("github" in lower && ("repo" in lower || "repositories" in lower || "dikhao" in lower || "list" in lower)) {
             return MatchedIntent("github", "list_repos", summarize = wantSummary)
@@ -60,23 +62,27 @@ class ConnectorRouter(
         }
 
         // Google Drive
-        if (("google drive" in lower || "drive mein" in lower || "on drive" in lower)) {
+        if (!isInfoQuestion && ("google drive" in lower || "drive mein" in lower || "on drive" in lower)) {
             val folderCreate = Regex("""(?:folder|directory)\s+(?:named|called)?\s*["']?([^"']+?)["']?\s*(?:banao|create|make|$)""", RegexOption.IGNORE_CASE).find(text)
                 ?: Regex("""(?:create|make|banao)\s+(?:a\s+)?(?:new\s+)?(?:google drive\s+)?folder\s+(?:named\s+|called\s+)?(.+)""", RegexOption.IGNORE_CASE).find(text)
             if ("banao" in lower || "create" in lower || "make" in lower) {
-                val folderName = folderCreate?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                val folderName = folderCreate?.groupValues?.getOrNull(1)
+                    ?.replace(Regex("""(?i)\s+(?:on|in)\s+(?:google\s+)?drive\b.*$"""), "")
+                    ?.replace(Regex("""(?i)\s+drive\s+mein\b.*$"""), "")
+                    ?.trim(' ', '"', '\'', ':', '-', '.')
+                    .orEmpty()
                 return MatchedIntent("google_drive", "create_folder", if (folderName.isNotEmpty()) mapOf("folderName" to folderName) else emptyMap())
             }
             return MatchedIntent("google_drive", "list_files")
         }
 
         // Notion
-        if ("notion" in lower) {
+        if (!isInfoQuestion && "notion" in lower) {
             val createNotion = Regex("""(?:update|add|create|likho|jodo)\s+(?:task|item|note)?\s*[:\-]?\s*(.+)""", RegexOption.IGNORE_CASE).find(text)
             if ("add" in lower || "create" in lower || "update" in lower || "likho" in lower) {
                 val title = createNotion?.groupValues?.getOrNull(1)
                     ?.replace(Regex("""(?i)\b(in notion|on notion|notion mein|karo)\b"""), "")
-                    ?.trim()
+                    ?.trim(' ', ':', '-', ',', '.')
                     .orEmpty()
                 return MatchedIntent("notion", "create_task_page", if (title.isNotEmpty()) mapOf("title" to title) else emptyMap())
             }
@@ -84,16 +90,19 @@ class ConnectorRouter(
         }
 
         // Todoist
-        if ("todoist" in lower) {
+        if (!isInfoQuestion && "todoist" in lower) {
             if ("add" in lower || "create" in lower || "banao" in lower || "jodo" in lower) {
-                val cleanTask = text.replace(Regex("""(?i)\b(todoist|on|in|mein|par|add|create|task|karo|please|jarvis)\b"""), "").trim()
+                val cleanTask = text
+                    .replace(Regex("""(?i)\b(todoist|on|in|mein|par|add|create|task|karo|please|jarvis)\b"""), "")
+                    .replace(Regex("""\s+"""), " ")
+                    .trim(' ', ':', '-', ',', '.')
                 return MatchedIntent("todoist", "add_task", if (cleanTask.isNotEmpty()) mapOf("content" to cleanTask) else emptyMap())
             }
             return MatchedIntent("todoist", "tasks")
         }
 
         // Telegram
-        if ("telegram" in lower) {
+        if (!isInfoQuestion && "telegram" in lower) {
             if ("send" in lower || "bhejo" in lower || "message" in lower) {
                 return MatchedIntent("telegram_bot", "send_message")
             }
@@ -101,14 +110,14 @@ class ConnectorRouter(
         }
 
         // Slack / Discord
-        if ("slack" in lower) {
+        if (!isInfoQuestion && "slack" in lower) {
             return if ("post" in lower || "send" in lower || "bhejo" in lower) {
                 MatchedIntent("slack", "post_message")
             } else {
                 MatchedIntent("slack", "channels")
             }
         }
-        if ("discord" in lower) {
+        if (!isInfoQuestion && "discord" in lower) {
             return if ("send" in lower || "post" in lower || "bhejo" in lower) {
                 MatchedIntent("discord", "send_channel")
             } else {
@@ -127,18 +136,21 @@ class ConnectorRouter(
             val q = arxivMatch.groupValues[1].replace(Regex("""(?i)\b(papers?|dhundo|search karo|dikhao)\b"""), "").trim()
             if (q.isNotEmpty()) return MatchedIntent("arxiv", "search", mapOf("query" to q))
         }
-        if ("hacker news" in lower || "hackernews" in lower) {
+        if (!isInfoQuestion && ("hacker news" in lower || "hackernews" in lower)) {
             return MatchedIntent("hacker_news", "front_page")
         }
-        if ("home assistant" in lower) {
+        if (!isInfoQuestion && "home assistant" in lower) {
             return MatchedIntent("home_assistant", "states")
         }
 
         // Approved MCP tool call by name or "mcp <tool>"
         if (lower.startsWith("mcp ") || "mcp tool" in lower) {
+            val normalizedLower = lower.replace('_', ' ').replace('-', ' ')
             for (srv in mcp.servers().filter { it.enabled }) {
                 for (tool in srv.tools.filter { it.approved }) {
-                    if (tool.name.lowercase() in lower) {
+                    val toolLower = tool.name.lowercase(Locale.ROOT)
+                    val normalizedTool = toolLower.replace('_', ' ').replace('-', ' ')
+                    if (toolLower in lower || normalizedTool in normalizedLower) {
                         return MatchedIntent("mcp_streamable", tool.name, mcpServerId = srv.id, mcpToolName = tool.name)
                     }
                 }
@@ -156,6 +168,14 @@ class ConnectorRouter(
         }
 
         return null
+    }
+
+    private fun isInformationalQuestion(lower: String): Boolean {
+        val prefixes = listOf(
+            "what is ", "what's ", "what are ", "who made ", "who built ", "who created ",
+            "explain ", "define ", "meaning of ", "tell me about ", "how does ", "why is ",
+        )
+        return prefixes.any { lower.startsWith(it) }
     }
 
     fun executeNaturalLanguage(

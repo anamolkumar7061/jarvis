@@ -64,9 +64,11 @@ object CrashReporter {
 
 class JarvisApp : Application() {
     override fun onCreate() {
+        com.anamol.jarvis.perf.PerformanceEngine.markStartupBegin()
         super.onCreate()
         CrashReporter.install(this)
         applyTheme(Settings(this).themeMode)
+        com.anamol.jarvis.perf.PerformanceEngine.markStartupComplete()
     }
 
     companion object {

@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -30,6 +32,7 @@ import com.anamol.jarvis.connectors.ConnectorTier
 import com.anamol.jarvis.connectors.HttpMethod
 import com.anamol.jarvis.connectors.OpenApiImporter
 import com.google.android.material.button.MaterialButton
+import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -154,6 +157,26 @@ class CustomConnectorActivity : AppCompatActivity() {
         }
         authHeaderIn = ConnectorUiHelpers.inputField(this, "Auth Header Name (default: Authorization)", "Authorization")
         authPrefixIn = ConnectorUiHelpers.inputField(this, "Auth Prefix (default: Bearer )", "Bearer ")
+        authSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            private val defaultHeaders = setOf("", "Authorization", "X-API-Key", "X-Webhook-Secret")
+            private val defaultPrefixes = setOf("", "Bearer ", "Bot ")
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val curHeader = authHeaderIn.text.toString()
+                val curPrefix = authPrefixIn.text.toString()
+                val (newHeader, newPrefix) = when (AuthType.entries[position]) {
+                    AuthType.API_KEY -> "X-API-Key" to ""
+                    AuthType.BEARER_TOKEN, AuthType.OAUTH2_PKCE -> "Authorization" to "Bearer "
+                    AuthType.WEBHOOK_SECRET -> "X-Webhook-Secret" to ""
+                    AuthType.NONE -> "" to ""
+                    AuthType.BOT_TOKEN -> "Authorization" to "Bot "
+                    AuthType.BASIC_AUTH -> "Authorization" to ""
+                    AuthType.CUSTOM_HEADER -> "X-API-Key" to ""
+                }
+                if (curHeader in defaultHeaders) authHeaderIn.setText(newHeader)
+                if (curPrefix in defaultPrefixes) authPrefixIn.setText(newPrefix)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
         credIn = ConnectorUiHelpers.inputField(this, "Test Credential / Token (stored encrypted)")
         localNetCheck = CheckBox(this).apply {
             text = "Allow Local Network / Loopback URL (opt-in LAN service)"
@@ -347,7 +370,11 @@ class CustomConnectorActivity : AppCompatActivity() {
             return
         }
         val allowLan = localNetCheck.isChecked
-        val result = if (trimmed.contains("\"openapi\"") || trimmed.contains("\"swagger\"") || trimmed.contains("\"paths\"")) {
+        val isOpenApiSpec = runCatching {
+            val obj = JSONObject(trimmed)
+            obj.has("openapi") || obj.has("swagger") || (obj.has("paths") && obj.has("info"))
+        }.getOrDefault(false)
+        val result = if (isOpenApiSpec) {
             OpenApiImporter.parse(trimmed, allowLocalNetwork = allowLan).map { store.saveCustomConnector(it) }
         } else {
             store.importManifestJson(trimmed)

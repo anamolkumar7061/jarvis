@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -265,6 +266,29 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.CommandBrainActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.CommandHistoryActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.MultiCursorMonitorActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.TaskOrchestratorActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.CustomVoiceApiActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <receiver
             android:name=".routines.RoutineAlarmReceiver"
             android:exported="false" />
@@ -284,7 +308,8 @@
         <service
             android:name=".call.JarvisCallScreeningService"
             android:exported="true"
-            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            android:permission="android.permission.BIND_SCREENING_SERVICE"
+            tools:targetApi="q">
             <intent-filter>
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>

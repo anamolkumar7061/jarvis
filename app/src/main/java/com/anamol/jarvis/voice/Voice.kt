@@ -74,6 +74,13 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
             }
 
     fun speak(text: String, onDone: () -> Unit = {}) {
+        val speakStartMs = android.os.SystemClock.elapsedRealtime()
+        val trackedDone: () -> Unit = {
+            com.anamol.jarvis.perf.PerformanceEngine.voiceLatency.record(
+                (android.os.SystemClock.elapsedRealtime() - speakStartMs).coerceAtLeast(1L),
+            )
+            onDone()
+        }
         configurationError = null
         speakingWithSystem = false
         speakingWithKokoro = false
@@ -92,14 +99,14 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
                 speakingWithPiper = true
                 measurable = true
                 activeVoiceLabel = primaryEntry.displayName
-                PiperTts.speak(app, primaryEntry.modelId, preparedText, primaryEntry.speakerId, effSpeed, effPitch, effVol, onDone)
+                PiperTts.speak(app, primaryEntry.modelId, preparedText, primaryEntry.speakerId, effSpeed, effPitch, effVol, trackedDone)
             } else if (kokoroReady) {
                 speakingWithKokoro = true
                 measurable = true
                 activeVoiceLabel = "Kokoro"
-                Kokoro.speak(app, preparedText, settings.kokoroSpeaker, effSpeed, onDone)
+                Kokoro.speak(app, preparedText, settings.kokoroSpeaker, effSpeed, trackedDone)
             } else {
-                android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
+                android.os.Handler(android.os.Looper.getMainLooper()).post(trackedDone)
             }
             return
         }
@@ -110,32 +117,34 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
                 speakingWithPiper = true
                 measurable = true
                 activeVoiceLabel = studio.customNameFor(primaryEntry.id) ?: primaryEntry.displayName
-                PiperTts.speak(app, primaryEntry.modelId, preparedText, primaryEntry.speakerId, effSpeed, effPitch, effVol, onDone) {
+                PiperTts.speak(app, primaryEntry.modelId, preparedText, primaryEntry.speakerId, effSpeed, effPitch, effVol, trackedDone) {
                     usedFallback = true
-                    speakBackup(preparedText, langCode, effSpeed, effPitch, effVol, onDone)
+                    speakBackup(preparedText, langCode, effSpeed, effPitch, effVol, trackedDone)
                 }
                 return
             } else {
                 usedFallback = true
-                speakBackup(preparedText, langCode, effSpeed, effPitch, effVol, onDone)
+                speakBackup(preparedText, langCode, effSpeed, effPitch, effVol, trackedDone)
                 return
             }
         }
 
-        val config = cloudConfig()
+        // Handle custom multi-profile Voice API if active
+        val customProfile = if (settings.voiceEngine == "custom_profile") VoiceProviderManager.get(app).defaultProfile() else null
+        val config = customProfile?.toCloudConfig() ?: cloudConfig()
         if (settings.aiMode == AiMode.OFFLINE) {
-            speakLocally(preparedText, langCode, effSpeed, effPitch, effVol, onDone)
+            speakLocally(preparedText, langCode, effSpeed, effPitch, effVol, trackedDone)
         } else if (config != null && Endpoints.secure(config.baseUrl)) {
             usedCloud = true
             measurable = true
-            activeVoiceLabel = primaryEntry?.displayName ?: config.id
-            cloud.speak(config, preparedText, effSpeed, onDone) {
+            activeVoiceLabel = customProfile?.name ?: primaryEntry?.displayName ?: config.id
+            cloud.speak(config, preparedText, effSpeed, trackedDone) {
                 usedFallback = true
-                speakLocally(preparedText, langCode, effSpeed, effPitch, effVol, onDone)
+                speakLocally(preparedText, langCode, effSpeed, effPitch, effVol, trackedDone)
             }
         } else {
             if (config != null) configurationError = "Update the voice server address to use HTTPS."
-            speakLocally(preparedText, langCode, effSpeed, effPitch, effVol, onDone)
+            speakLocally(preparedText, langCode, effSpeed, effPitch, effVol, trackedDone)
         }
     }
 
@@ -255,6 +264,20 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
 
     private fun speakLocally(text: String, langCode: String, speed: Float, pitch: Float, volume: Float, onDone: () -> Unit) {
         if (offlineOnly) { speak(text, onDone); return }
+        // Prefer installed offline Sherpa-ONNX Piper Hindi model for Hindi utterances before Device TTS.
+        val preferredPiper = VoiceCatalog.findById(studio.defaultVoiceId)
+            ?.takeIf { it.engine == VoiceEngineType.PIPER_SHERPA && PiperTts.isInstalled(app, it.modelId) }
+            ?: VoiceCatalog.ALL_VOICES.firstOrNull { it.engine == VoiceEngineType.PIPER_SHERPA && PiperTts.isInstalled(app, it.modelId) }
+        if (langCode.startsWith("hi") && preferredPiper != null && settings.voiceEngine != "system") {
+            speakingWithPiper = true
+            measurable = true
+            activeVoiceLabel = studio.customNameFor(preferredPiper.id) ?: preferredPiper.displayName
+            PiperTts.speak(app, preferredPiper.modelId, text, preferredPiper.speakerId, speed, pitch, volume, onDone) {
+                usedFallback = true
+                speakWithSystem(text, langCode, speed, pitch, volume, onDone)
+            }
+            return
+        }
         if (kokoroReady && settings.voiceEngine != "system") {
             measurable = true
             speakingWithKokoro = true

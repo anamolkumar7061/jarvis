@@ -98,6 +98,14 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
                             play(pcm.inputStream(), clipRate ?: rate, ticket, c)
                             null
                         }
+                    } else if (config.id == "google_cloud") {
+                        val pcm = googleCloudTtsAudio(response.body?.string().orEmpty())
+                        if (pcm.isEmpty()) "${name(config)} returned no audio."
+                        else {
+                            if (!waitingForAudio.compareAndSet(true, false) || !AudioOut.isCurrent(ticket)) return@execute
+                            play(pcm.inputStream(), rate, ticket, c)
+                            null
+                        }
                     } else if (response.body?.source()?.request(2) != true) {
                         "${name(config)} returned no audio."
                     } else {
@@ -143,15 +151,45 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
         player.finish()
     }
 
+    /** Performs a lightweight live synthesis check against [config] and returns elapsed ms or error. */
+    fun testConnection(config: CloudVoiceConfig, sampleText: String = "OK"): Result<Long> = runCatching {
+        val (req, _) = request(config, sampleText, 1.0f)
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(problem(config, resp.code, resp.body?.string().orEmpty()))
+            }
+            (android.os.SystemClock.elapsedRealtime() - t0).coerceAtLeast(1L)
+        }
+    }
+
     /** Builds the provider's request for raw 16-bit mono PCM. Returns the request and its sample rate. */
-    private fun request(c: CloudVoiceConfig, text: String, speed: Float): Pair<Request, Int> {
-        val preset = com.anamol.jarvis.CLOUD_VOICES.first { it.id == c.id }
+    internal fun request(c: CloudVoiceConfig, text: String, speed: Float): Pair<Request, Int> {
+        val preset = com.anamol.jarvis.CLOUD_VOICES.firstOrNull { it.id == c.id }
+        val allowAnyUrl = preset == null || preset.editableUrl
         require(com.anamol.jarvis.ai.Endpoints.secure(c.baseUrl) &&
-            (preset.editableUrl || com.anamol.jarvis.ai.Endpoints.sameOrigin(c.baseUrl, preset.defaultBaseUrl))) {
+            (allowAnyUrl || com.anamol.jarvis.ai.Endpoints.sameOrigin(c.baseUrl, preset!!.defaultBaseUrl))) {
             "Use a trusted HTTPS voice endpoint."
         }
         val json = "application/json".toMediaType()
         return when (c.id) {
+            "google_cloud" -> {
+                val lang = Regex("""^[a-z]{2}-[A-Z]{2}""").find(c.voice)?.value ?: "hi-IN"
+                val body = JSONObject()
+                    .put("input", JSONObject().put("text", text))
+                    .put("voice", JSONObject()
+                        .put("languageCode", lang)
+                        .put("name", c.voice.ifBlank { "hi-IN-Standard-B" }))
+                    .put("audioConfig", JSONObject()
+                        .put("audioEncoding", "LINEAR16")
+                        .put("sampleRateHertz", 24000)
+                        .put("speakingRate", speed.coerceIn(0.25f, 4.0f).toDouble()))
+                Request.Builder()
+                    .url("${c.baseUrl.trimEnd('/')}/text:synthesize")
+                    .header("x-goog-api-key", c.apiKey)
+                    .post(body.toString().toRequestBody(json))
+                    .build() to 24000
+            }
             "gemini" -> {
                 val body = JSONObject()
                     .put("contents", org.json.JSONArray().put(JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", text)))))
@@ -248,6 +286,16 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
             }
             return out.toByteArray() to rate
         }
+        /** Decodes Google Cloud TTS JSON `audioContent` (LINEAR16, stripping 44-byte WAV header if present). */
+        fun googleCloudTtsAudio(body: String): ByteArray {
+            val b64 = runCatching { JSONObject(body).optString("audioContent") }.getOrNull().orEmpty()
+            if (b64.isBlank()) return ByteArray(0)
+            val raw = runCatching { android.util.Base64.decode(b64, android.util.Base64.DEFAULT) }.getOrNull() ?: return ByteArray(0)
+            return if (raw.size > 44 && raw[0] == 'R'.code.toByte() && raw[1] == 'I'.code.toByte() &&
+                raw[2] == 'F'.code.toByte() && raw[3] == 'F'.code.toByte()
+            ) raw.copyOfRange(44, raw.size) else raw
+        }
+
         private const val TAG = "CloudVoice"
         /** How gpt-4o voices are asked to sound. */
         const val JARVIS_STYLE = "Speak like a calm, composed British butler: warm, clear and concise, with a hint of dry wit."

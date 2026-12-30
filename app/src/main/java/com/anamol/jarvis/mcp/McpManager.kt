@@ -11,6 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -66,6 +67,7 @@ class McpManager(
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val rpcCounter = AtomicInteger(1)
+    private val sessionIds = ConcurrentHashMap<String, String>()
 
     @Synchronized
     fun servers(): List<McpServerConfig> {
@@ -97,6 +99,7 @@ class McpManager(
 
     @Synchronized
     fun deleteServer(id: String) {
+        sessionIds.remove(id)
         writeServers(servers().filterNot { it.id == id })
     }
 
@@ -130,13 +133,19 @@ class McpManager(
                     .put("clientInfo", JSONObject().put("name", "AnamolJarvisAI").put("version", "0.4.0")),
             )
         val sessionHeader = sendJsonRpc(srv, initPayload).second
+        if (!sessionHeader.isNullOrBlank()) {
+            sessionIds[srv.id] = sessionHeader
+        }
 
         val listPayload = JSONObject()
             .put("jsonrpc", "2.0")
             .put("id", rpcCounter.getAndIncrement())
             .put("method", "tools/list")
             .put("params", JSONObject())
-        val listResp = sendJsonRpc(srv, listPayload, sessionHeader).first
+        val (listResp, listSession) = sendJsonRpc(srv, listPayload, sessionHeader ?: sessionIds[srv.id])
+        if (!listSession.isNullOrBlank()) {
+            sessionIds[srv.id] = listSession
+        }
 
         val resultObj = listResp.optJSONObject("result")
             ?: error(listResp.optJSONObject("error")?.optString("message") ?: "Invalid MCP tools/list response.")
@@ -191,7 +200,10 @@ class McpManager(
                     .put("arguments", arguments),
             )
 
-        val respObj = sendJsonRpc(srv, payload).first
+        val (respObj, nextSession) = sendJsonRpc(srv, payload, sessionIds[srv.id])
+        if (!nextSession.isNullOrBlank()) {
+            sessionIds[srv.id] = nextSession
+        }
         if (respObj.has("error")) {
             val err = respObj.optJSONObject("error")?.optString("message") ?: "MCP error"
             error(ConnectorSecurity.redact(err, listOf(srv.authToken)))
@@ -301,6 +313,8 @@ class McpManager(
         fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
     }
 }

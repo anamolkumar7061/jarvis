@@ -337,12 +337,15 @@ class ConnectorExecutor(
 
     private fun jsonEscape(s: String): String = buildString(s.length) {
         for (c in s) {
-            when (c) {
-                '\\' -> append("\\\\")
-                '"' -> append("\\\"")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
+            when {
+                c == '\\' -> append("\\\\")
+                c == '"' -> append("\\\"")
+                c == '\b' -> append("\\b")
+                c == '\u000C' -> append("\\f")
+                c == '\n' -> append("\\n")
+                c == '\r' -> append("\\r")
+                c == '\t' -> append("\\t")
+                c.code < 0x20 -> append("\\u%04x".format(c.code))
                 else -> append(c)
             }
         }
@@ -414,6 +417,8 @@ class ConnectorExecutor(
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
     }
 }

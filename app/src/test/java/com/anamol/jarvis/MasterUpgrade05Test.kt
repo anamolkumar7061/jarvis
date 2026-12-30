@@ -56,7 +56,7 @@ class MasterUpgrade05Test {
                 soundMasterVolume = 2.0f,
                 primaryHex = "#38BDF8",
             ).normalized()
-            assertEquals(6, cfg.visualCursorCount)
+            assertEquals(5, cfg.visualCursorCount)
             assertEquals(1.8f, cfg.sizeScale, 0.001f)
             assertEquals(0.35f, cfg.transparency, 0.001f)
             assertEquals(1.0f, cfg.soundMasterVolume, 0.001f)
@@ -64,7 +64,7 @@ class MasterUpgrade05Test {
             val restored = CursorConfig.fromJson(cfg.toJson())
             assertEquals(style, restored.style)
             assertEquals("#38BDF8", restored.primaryHex)
-            assertEquals(6, restored.visualCursorCount)
+            assertEquals(5, restored.visualCursorCount)
         }
 
         val ctx = RuntimeEnvironment.getApplication()

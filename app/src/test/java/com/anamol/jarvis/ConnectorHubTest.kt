@@ -209,7 +209,7 @@ class ConnectorHubTest {
                 manifest,
                 manifest.actions.first(),
                 account,
-                mapOf("repo" to "my org", "title" to "Fix \"quote\" bug"),
+                mapOf("repo" to "my org", "title" to "Fix \"quote\"\b\u0007\u000C bug"),
             )
             assertTrue("Expected execution success, got: ${res.summary}", res.success)
             assertEquals("Issue \"#42\" created", res.extractedData)
@@ -221,7 +221,9 @@ class ConnectorHubTest {
             assertEquals("Bearer tok_test_abc", okReq.getHeader("Authorization"))
             assertTrue(okReq.path!!.contains("filter=bug"))
             val bodyJson = JSONObject(okReq.body.readUtf8())
-            assertEquals("Fix \"quote\" bug", bodyJson.getString("title"))
+            assertEquals("Fix \"quote\"\b\u0007\u000C bug", bodyJson.getString("title"))
+            assertFalse(ConnectorExecutor.defaultHttpClient().followRedirects)
+            assertFalse(ConnectorExecutor.defaultHttpClient().followSslRedirects)
         } finally {
             server.shutdown()
         }
@@ -388,6 +390,20 @@ class ConnectorHubTest {
             val ok = mgr.callTool(saved.id, "search_docs")
             assertTrue(ok.isSuccess)
             assertEquals("Result from MCP tool", ok.getOrThrow())
+
+            // Verify Mcp-Session-Id was forwarded on both tools/list and tools/call
+            server.takeRequest() // initialize
+            val listReq = server.takeRequest()
+            assertEquals("sess_99", listReq.getHeader("Mcp-Session-Id"))
+            val callReq = server.takeRequest()
+            assertEquals("sess_99", callReq.getHeader("Mcp-Session-Id"))
+            assertFalse(McpManager.defaultHttpClient().followRedirects)
+            assertFalse(McpManager.defaultHttpClient().followSslRedirects)
+
+            // Verify voice-normalized MCP tool matching ("search docs" -> "search_docs")
+            val router = ConnectorRouter(ctx(), mcp = mgr)
+            val mcpMatch = router.matchIntent("mcp search docs")
+            assertEquals("search_docs", mcpMatch?.mcpToolName)
         } finally {
             server.shutdown()
         }
@@ -474,6 +490,18 @@ class ConnectorHubTest {
             val declined = router.executeNaturalLanguage("Add buy milk task in Todoist", asker = { "no" })
             assertTrue(declined.handled)
             assertTrue(declined.message.contains("cancelled", ignoreCase = true))
+
+            // Informational questions must not hijack chat
+            assertEquals(null, router.matchIntent("what is Notion?"))
+            assertEquals(null, router.matchIntent("explain Slack"))
+            assertEquals(null, router.matchIntent("who made Telegram?"))
+            assertEquals(null, router.matchIntent("what is Home Assistant?"))
+
+            // Punctuation & trailing phrase cleanup
+            val todoMatch = router.matchIntent("Add task on Todoist: buy milk")
+            assertEquals("buy milk", todoMatch?.params?.get("content"))
+            val driveMatch = router.matchIntent("Create a folder called Photos on Google Drive")
+            assertEquals("Photos", driveMatch?.params?.get("folderName"))
         } finally {
             server.shutdown()
         }

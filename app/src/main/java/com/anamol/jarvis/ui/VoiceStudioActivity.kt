@@ -1,5 +1,6 @@
 package com.anamol.jarvis.ui
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Editable
@@ -18,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.widget.doAfterTextChanged
 import com.anamol.jarvis.R
+import com.anamol.jarvis.Settings
 import com.anamol.jarvis.voice.PiperTts
 import com.anamol.jarvis.voice.Speaker
 import com.anamol.jarvis.voice.SpeakingMode
@@ -25,6 +27,7 @@ import com.anamol.jarvis.voice.VoiceCatalog
 import com.anamol.jarvis.voice.VoiceDownloadManager
 import com.anamol.jarvis.voice.VoiceEntry
 import com.anamol.jarvis.voice.VoiceGender
+import com.anamol.jarvis.voice.VoiceProviderManager
 import com.anamol.jarvis.voice.VoiceStudioPrefs
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -104,6 +107,11 @@ class VoiceStudioActivity : AppCompatActivity() {
             textSize = 22f
             setTextColor(color(R.color.text))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) }
+        })
+        topBar.addView(outlinedBtn("Custom APIs") {
+            startActivity(Intent(this, CustomVoiceApiActivity::class.java))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
         })
         topBar.addView(TextView(this).apply {
             text = "HINDI · EN"
@@ -201,12 +209,26 @@ class VoiceStudioActivity : AppCompatActivity() {
         }
         b.addView(previewInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
 
+        val activeEngine = Settings(this).voiceEngine
+        val customDef = VoiceProviderManager.get(this).defaultProfile()
+        val engineHonesty = when {
+            activeEngine == "custom_profile" && customDef != null -> "ACTIVE ENGINE: Custom API (${customDef.name}) · Uses network"
+            activeEngine == "kokoro" || activeEngine == "device" -> "ACTIVE ENGINE: ${activeEngine.uppercase()} · Offline (no cloud calls)"
+            else -> "ACTIVE ENGINE: Cloud (${activeEngine.uppercase()}) · Falls back offline on failure"
+        }
+        b.addView(TextView(this).apply {
+            text = engineHonesty
+            typeface = mono
+            textSize = 10f
+            setTextColor(color(if (activeEngine == "kokoro" || activeEngine == "device") R.color.ok else R.color.accent_silver))
+            setPadding(dp(2), dp(6), dp(2), 0)
+        })
         previewStatus = TextView(this).apply {
             text = "Test any voice before downloading. Sample playback uses device TTS until a model is downloaded."
             typeface = mono
             textSize = 10f
             setTextColor(color(R.color.accent_silver))
-            setPadding(dp(2), dp(8), dp(2), dp(8))
+            setPadding(dp(2), dp(4), dp(2), dp(8))
         }
         b.addView(previewStatus)
 
@@ -697,12 +719,17 @@ class VoiceStudioActivity : AppCompatActivity() {
             doAfterTextChanged { studio.pronunciationRules = it.toString() }
         })
 
+        b.addView(outlinedBtn("Manage Custom Voice APIs") {
+            startActivity(Intent(this@VoiceStudioActivity, CustomVoiceApiActivity::class.java))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+        })
         b.addView(outlinedBtn("Reset Voice Studio to Default") {
             studio.resetToDefaults()
             Toast.makeText(this@VoiceStudioActivity, "Voice Studio reset to Hindi deep command default", Toast.LENGTH_SHORT).show()
             renderTab()
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         })
         content.addView(c)
     }

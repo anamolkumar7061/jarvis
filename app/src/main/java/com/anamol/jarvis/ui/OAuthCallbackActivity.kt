@@ -37,7 +37,17 @@ class OAuthCallbackActivity : AppCompatActivity() {
         setContentView(root)
         root.padForSystemBars()
 
-        val uri = intent?.data
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(callbackIntent: Intent?) {
+        val uri = callbackIntent?.data
         if (uri == null) {
             Toast.makeText(this, "No OAuth callback data received.", Toast.LENGTH_SHORT).show()
             finish()
@@ -47,6 +57,7 @@ class OAuthCallbackActivity : AppCompatActivity() {
         io.execute {
             val result = OAuthPkceManager.handleRedirectUri(this, uri)
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { acct ->
                     Toast.makeText(this, "Connected ${acct.connectorId} (${acct.label})", Toast.LENGTH_LONG).show()
                     startActivity(

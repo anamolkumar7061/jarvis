@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_talk">बोलें</string>
+    <string name="shortcut_tasks">कार्य</string>
+    <string name="shortcut_browser">ब्राउज़र</string>
+    <string name="shortcut_device">डिवाइस</string>
+
+    <string name="personality_title">व्यक्तित्व</string>
+    <string name="personality_sub">नाम, भाषा, शैली, अभिवादन और प्रॉम्प्ट</string>
+    <string name="device_intel_title">डिवाइस जानकारी</string>
+    <string name="device_intel_sub">बैटरी, स्टोरेज, RAM, नेटवर्क और नियंत्रण</string>
+    <string name="app_manager_title">स्मार्ट ऐप प्रबंधक</string>
+    <string name="app_manager_sub">ऐप्स, शॉर्टकट और आवाज़ उपनाम खोजें</string>
+    <string name="browser_intel_title">ब्राउज़र इंटेलिजेंस</string>
+    <string name="browser_intel_sub">वेब खोज, सारांश और पृष्ठों की तुलना</string>
+    <string name="notif_center_title">सूचना केंद्र</string>
+    <string name="notif_center_sub">कार्य, ऑटोमेशन, प्रदाता और चेतावनियां</string>
+    <string name="diagnostic_logs_title">डायग्नोस्टिक लॉग</string>
+    <string name="diagnostic_logs_sub">सुरक्षित घटनाएं — गोपनीय कुंजियां कभी दर्ज नहीं होतीं</string>
+    <string name="export_memory">JSON निर्यात</string>
+    <string name="import_memory">JSON आयात</string>
+    <string name="clear_logs">लॉग साफ़ करें</string>
+    <string name="clear_notifications">सूचनाएं साफ़ करें</string>
+    <string name="automation_live_badge">स्क्रीन एक्सेस सक्रिय</string>
+    <string name="temp_context_badge">अस्थायी सत्र संदर्भ Jarvis रीस्टार्ट होने पर साफ़ हो जाता है। स्थायी स्थानीय यादें नीचे दी गई हैं।</string>
+</resources>

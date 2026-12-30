@@ -264,7 +264,11 @@ class ConnectorDetailActivity : AppCompatActivity() {
                     setTextColor(ConnectorUiHelpers.c(context, R.color.text))
                     minimumHeight = ConnectorUiHelpers.dp(context, 48)
                     setOnCheckedChangeListener { _, checked ->
-                        val next = active.grantedScopes.toMutableSet()
+                        val currentScopes = store.accountsFor(manifest.id)
+                            .firstOrNull { it.id == active.id }
+                            ?.grantedScopes
+                            ?: active.grantedScopes
+                        val next = currentScopes.toMutableSet()
                         if (checked) next.add(scope) else next.remove(scope)
                         store.updateScopes(active.id, next)
                     }
@@ -498,7 +502,9 @@ class ConnectorDetailActivity : AppCompatActivity() {
                 val acct = (existing ?: ConnectorAccount(connectorId = manifest.id, label = lbl, grantedScopes = manifest.scopes.toSet()))
                     .copy(
                         label = lbl,
-                        primarySecret = if (manifest.authType == AuthType.OAUTH2_PKCE && sec2.isNotBlank()) sec2 else sec1,
+                        primarySecret = if (manifest.authType == AuthType.OAUTH2_PKCE) {
+                            sec2.ifBlank { existing?.primarySecret.orEmpty() }
+                        } else sec1,
                         secondarySecret = sec2,
                         oauthClientId = if (manifest.authType == AuthType.OAUTH2_PKCE) sec1 else existing?.oauthClientId.orEmpty(),
                         baseUrlOverride = base,

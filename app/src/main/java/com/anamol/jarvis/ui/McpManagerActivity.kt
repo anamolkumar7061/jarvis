@@ -223,7 +223,6 @@ class McpManagerActivity : AppCompatActivity() {
                         setTextColor(ConnectorUiHelpers.c(context, R.color.text))
                         setOnCheckedChangeListener { _, checked ->
                             mcp.setToolApproved(srv.id, tool.name, checked)
-                            render()
                         }
                     })
                     tRow.addView(ConnectorUiHelpers.outlinedBtn(this, "Run") {

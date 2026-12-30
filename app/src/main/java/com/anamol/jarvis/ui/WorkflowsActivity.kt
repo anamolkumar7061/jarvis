@@ -287,7 +287,7 @@ class WorkflowsActivity : AppCompatActivity() {
             minimumHeight = ConnectorUiHelpers.dp(context, 48)
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, TriggerType.entries.map { it.label })
         }
-        val phraseIn = ConnectorUiHelpers.inputField(this, "Voice Trigger Phrase / Interval mins (e.g. 60)", "60")
+        val phraseIn = ConnectorUiHelpers.inputField(this, "Voice phrase or interval mins (default 60)", "")
         val connSpinner = Spinner(this).apply {
             minimumHeight = ConnectorUiHelpers.dp(context, 48)
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, availableConnectors.map { "${it.name} -> ${it.actions.first().name}" })
@@ -320,8 +320,12 @@ class WorkflowsActivity : AppCompatActivity() {
                     Toast.makeText(this, "Enter a workflow name", Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
+                if (availableConnectors.isEmpty()) {
+                    Toast.makeText(this, "No connectors with actions are available.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 val trig = TriggerType.entries[triggerSpinner.selectedItemPosition]
-                val conn = availableConnectors[connSpinner.selectedItemPosition]
+                val conn = availableConnectors[connSpinner.selectedItemPosition.coerceIn(0, availableConnectors.lastIndex)]
                 val act = conn.actions.first()
                 val cond = WorkflowCondition(ConditionType.entries[condSpinner.selectedItemPosition], condValIn.text.toString().trim())
                 val steps = buildList {

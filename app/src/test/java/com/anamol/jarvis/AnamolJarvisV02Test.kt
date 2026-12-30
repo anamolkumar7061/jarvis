@@ -46,7 +46,7 @@ class AnamolJarvisV02Test {
     fun packageIdentityIsUpdatedToAnamolJarvisV02() {
         assertEquals("com.anamol.jarvis", ctx.packageName)
         val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-        assertEquals("0.4.0", info.versionName)
+        assertEquals("0.5.0", info.versionName)
         assertEquals("Anamol Jarvis AI", ctx.getString(R.string.app_name))
     }
 

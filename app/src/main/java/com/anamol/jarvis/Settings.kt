@@ -519,6 +519,12 @@ val CLOUD_VOICES = listOf(
         voiceHint = R.string.fish_voice_hint,
     ),
     CloudVoicePreset(
+        "google_cloud", "Google Cloud TTS", "standard", "hi-IN-Standard-B", "https://texttospeech.googleapis.com/v1",
+        keyHint = R.string.google_cloud_tts_key_hint,
+        voiceHint = R.string.google_cloud_tts_voice_hint,
+        editableUrl = true,
+    ),
+    CloudVoicePreset(
         "custom", "Custom", "tts-1", "alloy", "https://192.168.1.10:8880/v1",
         keyHint = R.string.custom_voice_key_hint,
         voiceHint = R.string.custom_voice_voice_hint,

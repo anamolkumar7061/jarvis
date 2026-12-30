@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmd_brain_title">Local Command Brain</string>
+    <string name="cmd_brain_sub">Learned frequent commands, offline packs &amp; hybrid routing</string>
+    <string name="cmd_history_title">Command History</string>
+    <string name="cmd_history_sub">Searchable log of local, offline AI &amp; cloud executions</string>
+    <string name="multi_cursor_monitor_title">Multi-Cursor Monitor</string>
+    <string name="multi_cursor_monitor_sub">Active task-bound cursors, status &amp; non-UI concurrency</string>
+    <string name="task_orchestrator_title">Task Orchestrator</string>
+    <string name="task_orchestrator_sub">Live queue, UI mutex safety, approval gates &amp; retry</string>
+    <string name="custom_voice_api_title">Custom Voice APIs</string>
+    <string name="custom_voice_api_sub">Encrypted multi-profile OpenAI, ElevenLabs, Google TTS &amp; Fish</string>
+    <string name="google_cloud_tts_key_hint">Enter your Google Cloud Text-to-Speech API key (restricted or via your HTTPS proxy backend). Stored encrypted in Android Keystore.</string>
+    <string name="google_cloud_tts_voice_hint">e.g. hi-IN-Standard-B, en-IN-Wavenet-D</string>
+</resources>

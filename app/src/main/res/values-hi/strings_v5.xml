@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmd_brain_title">लोकल कमांड ब्रेन</string>
+    <string name="cmd_brain_sub">सीखे गए कमांड, ऑफ़लाइन पैक और हाइब्रिड रूटिंग</string>
+    <string name="cmd_history_title">कमांड हिस्ट्री</string>
+    <string name="cmd_history_sub">लोकल, ऑफ़लाइन AI और क्लाउड निष्पादन का खोजने योग्य लॉग</string>
+    <string name="multi_cursor_monitor_title">मल्टी-कर्सर मॉनिटर</string>
+    <string name="multi_cursor_monitor_sub">सक्रिय टास्क कर्सर, स्थिति और समानांतर कार्य</string>
+    <string name="task_orchestrator_title">टास्क ऑर्केस्ट्रेटर</string>
+    <string name="task_orchestrator_sub">लाइव कतार, UI सुरक्षा लॉक, अनुमति और पुनः प्रयास</string>
+    <string name="custom_voice_api_title">कस्टम वॉइस API</string>
+    <string name="custom_voice_api_sub">एन्क्रिप्टेड OpenAI, ElevenLabs, Google TTS और Fish प्रोफ़ाइल</string>
+    <string name="google_cloud_tts_key_hint">अपनी Google Cloud Text-to-Speech API कुंजी दर्ज करें (प्रतिबंधित या अपने HTTPS प्रॉक्सी बैकएंड से)। Android Keystore में एन्क्रिप्टेड रहती है।</string>
+    <string name="google_cloud_tts_voice_hint">उदा. hi-IN-Standard-B, en-IN-Wavenet-D</string>
+</resources>

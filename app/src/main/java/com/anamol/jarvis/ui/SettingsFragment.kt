@@ -146,8 +146,22 @@ class SettingsFragment : Fragment() {
                 Entry(R.drawable.ic_offline, R.string.offline_center, R.string.offline_intro, { settings.aiMode.name }) {
                     startActivity(Intent(ctx, OfflineActivity::class.java))
                 },
+                Entry(R.drawable.ic_bolt, R.string.cmd_brain_title, R.string.cmd_brain_sub, {
+                    val brain = com.anamol.jarvis.brain.CommandBrain.get(ctx)
+                    "${brain.preloadCount} hot · ${brain.activeAliasCount()} alias"
+                }) {
+                    startActivity(Intent(ctx, CommandBrainActivity::class.java))
+                },
+                Entry(R.drawable.ic_history, R.string.cmd_history_title, R.string.cmd_history_sub) {
+                    startActivity(Intent(ctx, CommandHistoryActivity::class.java))
+                },
                 Entry(R.drawable.ic_voice, R.string.cat_voice, R.string.cat_voice_sub, { "Studio" }) {
                     startActivity(Intent(ctx, VoiceStudioActivity::class.java))
+                },
+                Entry(R.drawable.ic_voice, R.string.custom_voice_api_title, R.string.custom_voice_api_sub, {
+                    "${com.anamol.jarvis.voice.VoiceProviderManager.get(ctx).allProfiles().size} prof"
+                }) {
+                    startActivity(Intent(ctx, CustomVoiceApiActivity::class.java))
                 },
                 Entry(R.drawable.ic_wave, R.string.cat_wake, R.string.cat_wake_sub, { if (settings.wakeWordEnabled) "ON" else "OFF" }) {
                     openCategory(SettingsCategoryActivity.CAT_WAKE)
@@ -165,6 +179,18 @@ class SettingsFragment : Fragment() {
                     if (cfg.masterEnabled) cfg.style.displayName else "OFF"
                 }) {
                     startActivity(Intent(ctx, CursorStudioActivity::class.java))
+                },
+                Entry(R.drawable.ic_touch, R.string.multi_cursor_monitor_title, R.string.multi_cursor_monitor_sub, {
+                    val active = com.anamol.jarvis.tasks.TaskOrchestrator.activeCursorDescriptors().size
+                    if (active > 0) "$active active" else "Idle"
+                }) {
+                    startActivity(Intent(ctx, MultiCursorMonitorActivity::class.java))
+                },
+                Entry(R.drawable.ic_bolt, R.string.task_orchestrator_title, R.string.task_orchestrator_sub, {
+                    val total = com.anamol.jarvis.tasks.TaskOrchestrator.snapshot().size
+                    if (total > 0) "$total tasks" else "Ready"
+                }) {
+                    startActivity(Intent(ctx, TaskOrchestratorActivity::class.java))
                 },
                 Entry(R.drawable.ic_search, R.string.screen_intel_title, R.string.screen_intel_sub) {
                     startActivity(Intent(ctx, ScreenIntelActivity::class.java))
@@ -216,7 +242,7 @@ class SettingsFragment : Fragment() {
                 Entry(R.drawable.ic_star_outline, R.string.cat_appearance, R.string.cat_appearance_sub, {
                     settings.themeMode.replaceFirstChar(Char::uppercase)
                 }) { openCategory(SettingsCategoryActivity.CAT_APPEARANCE) },
-                Entry(R.drawable.ic_home, R.string.cat_about, R.string.cat_about_sub, { "v0.4.0" }) {
+                Entry(R.drawable.ic_home, R.string.cat_about, R.string.cat_about_sub, { "v0.5.0" }) {
                     openCategory(SettingsCategoryActivity.CAT_ABOUT)
                 },
             ),

@@ -47,12 +47,17 @@ import com.anamol.jarvis.persona.DailyGreeting
 import com.anamol.jarvis.persona.GreetingStore
 import com.anamol.jarvis.persona.Persona
 import com.anamol.jarvis.persona.ReplyLanguage
+import com.anamol.jarvis.brain.CommandBrain
+import com.anamol.jarvis.brain.RoutingPath
+import com.anamol.jarvis.perf.PerformanceEngine
 import com.anamol.jarvis.runtime.EmbeddedRuntime
 import com.anamol.jarvis.tasks.Interrupt
 import com.anamol.jarvis.tasks.TaskHistory
 import com.anamol.jarvis.tasks.TaskBoard
 import com.anamol.jarvis.tasks.TaskControl
+import com.anamol.jarvis.tasks.TaskOrchestrator
 import com.anamol.jarvis.tasks.TaskType
+import java.util.concurrent.ConcurrentHashMap
 import com.anamol.jarvis.routines.Routine
 import com.anamol.jarvis.routines.RoutineRun
 import com.anamol.jarvis.routines.RoutineStore
@@ -114,6 +119,8 @@ class JarvisService : Service() {
     private val board = TaskBoard(now = { SystemClock.elapsedRealtime() })
     private val history by lazy { TaskHistory(this) }
     private val idCounter = AtomicInteger(0)
+    private val orchestratedIds = ConcurrentHashMap<Int, String>()
+    private val taskStartElapsedMs = ConcurrentHashMap<Int, Long>()
 
     /** Only one task at a time may drive the screen. A task that replaces another waits briefly for it to let go. */
     private val uiLock = ReentrantLock(true)
@@ -175,7 +182,12 @@ class JarvisService : Service() {
     }
 
     private fun endPrivateWork(keepConversation: Boolean = false) {
-        board.running().forEach { board.cancel(it.id); history.finish(it.id, "Cancelled") }
+        board.running().forEach {
+            board.cancel(it.id)
+            history.finish(it.id, "Cancelled")
+            orchestratedIds.remove(it.id)?.let { oid -> TaskOrchestrator.cancel(oid) }
+            taskStartElapsedMs.remove(it.id)
+        }
         cancelForeground()
         dropStreamer()
         google.cancel()
@@ -208,6 +220,13 @@ class JarvisService : Service() {
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
         runCatching { setupRuntime() }.onFailure { Log.w(TAG, "runtime setup skipped", it) }
         runCatching { com.anamol.jarvis.call.JarvisPhoneCallManager.get(this).startTelephonyMonitor() }
+        worker.execute {
+            runCatching {
+                PerformanceEngine.initOnce("command_brain_preload") {
+                    CommandBrain.get(this).preloadFrequentCommands(40)
+                }
+            }
+        }
         google = CommandListener(this)
         privacyPrefs.registerOnSharedPreferenceChangeListener(modeChanged)
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -834,8 +853,21 @@ class JarvisService : Service() {
             null -> Unit
         }
         // A bare name must not intercept built-in commands such as "offline mode" or "forget my note".
+        val routeStartMs = SystemClock.elapsedRealtime()
         val memoryIntent = if (explicitRoutine) null else MemoryIntentParser.parse(task)
-        val parsed = if (!explicitRoutine && memoryIntent == null) FastCommandRouter.parse(task) else null
+        val brainDecision = if (!explicitRoutine && memoryIntent == null) {
+            runCatching {
+                CommandBrain.get(this).route(
+                    rawCommand = task,
+                    localAiReady = runtime.isSupported() && runtime.hasModel(),
+                    cloudOnline = settings.aiMode != AiMode.OFFLINE && settings.primary() != null,
+                )
+            }.getOrNull()
+        } else null
+        val parsed = if (!explicitRoutine && memoryIntent == null) {
+            brainDecision?.fastCommand ?: FastCommandRouter.parse(task)
+        } else null
+        PerformanceEngine.recognitionLatency.record((SystemClock.elapsedRealtime() - routeStartMs).coerceAtLeast(0L))
         // "Search for X" right after "open YouTube" searches YouTube; in another app Jarvis opened, phone control searches it.
         val searchInApp = parsed is FastCommand.WebSearch && searchesAppInFront(parsed, task)
         val fast = when {
@@ -882,6 +914,8 @@ class JarvisService : Service() {
         decision.cancel?.let { replaced ->
             board.cancel(replaced.id)
             history.finish(replaced.id, "Cancelled")
+            orchestratedIds.remove(replaced.id)?.let { oid -> TaskOrchestrator.cancel(oid) }
+            taskStartElapsedMs.remove(replaced.id)
             activeSession?.cancel()
             activeSession = null
             cancelAck()
@@ -889,6 +923,30 @@ class JarvisService : Service() {
         }
         val id = idCounter.incrementAndGet()
         board.start(id, task, type)
+        taskStartElapsedMs[id] = routeStartMs
+        val orchPath = when {
+            fast != null || memoryIntent != null || routineRequest -> RoutingPath.LOCAL_FAST
+            brainDecision?.path == RoutingPath.LOCAL_AI -> RoutingPath.LOCAL_AI
+            settings.aiMode == AiMode.OFFLINE -> RoutingPath.LOCAL_AI
+            else -> RoutingPath.CLOUD_AI
+        }
+        val orchAgent = when {
+            matchedWorkflow != null -> "Workflow"
+            matchedConnector != null -> "Connector"
+            routineRequest -> "Routine"
+            fast != null || memoryIntent != null -> "Fast Path"
+            type == TaskType.PHONE -> "UI Agent"
+            else -> "Assistant"
+        }
+        runCatching {
+            val ot = TaskOrchestrator.registerExternal(
+                instruction = task,
+                executionPath = orchPath,
+                assignedAgent = orchAgent,
+                requiresUiLock = type == TaskType.PHONE,
+            )
+            orchestratedIds[id] = ot.taskId
+        }
         val keep = !routineRequest && !locked && settings.aiMode != AiMode.OFFLINE && memoryIntent == null &&
             fast !is FastCommand.TypeText && fast !is FastCommand.Dial && fast !is FastCommand.CallContact &&
             fast !is FastCommand.CallBackLastCaller && fast !is FastCommand.CallFromHistory
@@ -999,6 +1057,12 @@ class JarvisService : Service() {
     }
 
     private fun summarizeConnectorPayload(query: String, wrappedPayload: String, id: Int): String {
+        val fallback = wrappedPayload
+            .removePrefix("<external_connector_data ")
+            .substringAfter(">\n", wrappedPayload)
+            .removeSuffix("\n</external_connector_data>")
+            .take(500)
+        if (settings.aiMode == AiMode.OFFLINE || locked) return fallback
         val models = aiRouter.plan(query, TaskKind.CHAT)
         for (profile in models) {
             if (isStale(id) || destroyed) break
@@ -1014,11 +1078,7 @@ class JarvisService : Service() {
             }.getOrNull()
             if (!text.isNullOrBlank()) return text
         }
-        return wrappedPayload
-            .removePrefix("<external_connector_data ")
-            .substringAfter(">\n", wrappedPayload)
-            .removeSuffix("\n</external_connector_data>")
-            .take(500)
+        return fallback
     }
 
     private fun runRoutine(task: String, id: Int, run: RoutineRun?, resuming: Boolean) {
@@ -1123,10 +1183,41 @@ class JarvisService : Service() {
         val tracked = board.get(id)
         board.finish(id, result0.success, result0.summary)
         paused = false
+        val startMs = taskStartElapsedMs.remove(id)
+        val elapsedMs = if (startMs != null) (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(0L) else 0L
+        PerformanceEngine.executionLatency.record(elapsedMs)
+        if (via == "model") PerformanceEngine.aiResponseLatency.record(elapsedMs)
+        val brainPath = when (via) {
+            "instant", "routine" -> RoutingPath.LOCAL_FAST
+            "connector", "workflow" -> RoutingPath.CLOUD_AI
+            else -> if (settings.aiMode == AiMode.OFFLINE) RoutingPath.LOCAL_AI else RoutingPath.CLOUD_AI
+        }
+        orchestratedIds.remove(id)?.let { oid ->
+            TaskOrchestrator.completeExternal(
+                taskId = oid,
+                success = result0.success,
+                result = result0.summary,
+                error = if (result0.success) "" else result0.summary,
+            )
+        }
+        worker.execute {
+            runCatching {
+                CommandBrain.get(this).recordExecution(
+                    rawCommand = task,
+                    path = brainPath,
+                    durationMs = elapsedMs,
+                    success = result0.success,
+                    resultSummary = result0.summary,
+                    executionMethod = via,
+                )
+            }
+        }
         if (!result0.success && via == "model") history.step(id, result0.summary)
         val modelLabel = when (via) {
             "instant" -> "On-device (instant)"
             "routine" -> "Routine"
+            "connector" -> "Connector Hub"
+            "workflow" -> "Workflow"
             else -> activeModel
         }
         history.finish(id, if (result0.success) "Completed" else "Failed", modelName = modelLabel, errorText = if (result0.success) null else result0.summary)
