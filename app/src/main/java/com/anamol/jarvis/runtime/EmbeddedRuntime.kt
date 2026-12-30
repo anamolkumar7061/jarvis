@@ -305,6 +305,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         private const val START_WAIT_MS = 45_000L
         private const val CHECK_EVERY_MS = 15_000L
 
+        @android.annotation.SuppressLint("StaticFieldLeak") // Holds applicationContext only
         @Volatile private var instance: EmbeddedRuntime? = null
 
         fun get(context: Context): EmbeddedRuntime =

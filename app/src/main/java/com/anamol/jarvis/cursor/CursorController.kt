@@ -7,12 +7,13 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import com.anamol.jarvis.cursor.intelligence.CursorMovementCommandContract
 import com.anamol.jarvis.tasks.TaskOrchestrator
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Persists Multi-Cursor preferences & sound profiles.
+ * Persists Multi-Cursor preferences, movement profiles & sound profiles.
  */
 class CursorStore(context: Context) {
     private val app = context.applicationContext
@@ -42,6 +43,42 @@ class CursorStore(context: Context) {
         prefs.edit().putString(KEY_SOUND_PROFILES, CursorSoundProfile.listToJson(updated)).apply()
     }
 
+    fun movementProfiles(): List<CursorMovementProfile> =
+        CursorMovementProfile.listFromJson(prefs.getString(KEY_MOVEMENT_PROFILES, null))
+
+    fun saveMovementProfile(profile: CursorMovementProfile) {
+        val clean = profile.normalized()
+        val updated = movementProfiles().filterNot { it.name.equals(clean.name, ignoreCase = true) } + clean
+        prefs.edit().putString(KEY_MOVEMENT_PROFILES, CursorMovementProfile.listToJson(updated)).apply()
+    }
+
+    fun deleteMovementProfile(name: String): Boolean {
+        if (CursorMovementProfile.BUILT_INS.any { it.name.equals(name, ignoreCase = true) }) return false
+        val updated = movementProfiles().filterNot { it.name.equals(name, ignoreCase = true) }
+        prefs.edit().putString(KEY_MOVEMENT_PROFILES, CursorMovementProfile.listToJson(updated)).apply()
+        return true
+    }
+
+    /** Applies a [CursorMovementProfile] onto [base] config without losing unrelated visual/audio settings. */
+    fun applyMovementProfile(profile: CursorMovementProfile, base: CursorConfig = load()): CursorConfig {
+        val clean = profile.normalized()
+        val next = base.copy(
+            activeMovementProfileName = clean.name,
+            pathStyle = clean.pathStyle,
+            movementMode = clean.pathStyle.baseMode,
+            speedPreset = clean.speedPreset,
+            trailLength = clean.trailLength,
+            effectIntensity = clean.animationIntensity,
+            soundsEnabled = clean.soundEnabled,
+            soundStyle = clean.soundStyle,
+            showFocusRing = clean.hoverEffectsEnabled,
+            showClickPulse = clean.clickFeedbackEnabled,
+            showRipple = clean.clickFeedbackEnabled,
+        ).normalized()
+        save(next)
+        return next
+    }
+
     /** Copies a user-picked cursor image via Android Photo Picker into private storage. */
     fun importCustomCursorImage(uri: Uri): String? = runCatching {
         val dest = File(customCursorDir, "cursor_${System.currentTimeMillis()}.png")
@@ -55,18 +92,44 @@ class CursorStore(context: Context) {
         dest.name
     }.getOrNull()
 
+    fun exportProfileJson(config: CursorConfig = load()): String = JSONObject()
+        .put("schema", "jarvis_cursor_profile_v1")
+        .put("exportedAtMs", System.currentTimeMillis())
+        .put("performanceMode", performanceMode.id)
+        .put("config", config.normalized().toJson())
+        .toString(2)
+
+    fun importProfileJson(raw: String): CursorConfig? = runCatching {
+        val obj = JSONObject(raw)
+        val cfgObj = obj.optJSONObject("config") ?: obj
+        val parsed = CursorConfig.fromJson(cfgObj)
+        obj.optString("performanceMode").takeIf { it.isNotBlank() }?.let {
+            performanceMode = PerformanceMode.fromId(it)
+        }
+        save(parsed)
+        parsed
+    }.getOrNull()
+
+    fun resetToDefaults(): CursorConfig {
+        val def = CursorConfig()
+        performanceMode = PerformanceMode.BALANCED
+        save(def)
+        return def
+    }
+
     companion object {
         const val PREFS_NAME = "cursor_studio"
         private const val KEY_CONFIG = "config"
         private const val KEY_PERF_MODE = "perf_mode"
         private const val KEY_SOUND_PROFILES = "sound_profiles"
+        private const val KEY_MOVEMENT_PROFILES = "movement_profiles"
     }
 }
 
 /**
- * Component #2 — Cursor Overlay Controller.
- * Built on [CursorManager] so every overlay attach, move, fade-out, removal, interrupt,
- * and reconnect follows the strict 13-state FSM with zero lingering cursors or orphaned views.
+ * Component #2 — Cursor Overlay Controller (PART B upgraded).
+ * Built on [CursorManager] so every overlay attach, smart path move, fade-out, removal,
+ * interrupt, word nav, and reconnect follows the strict 13-state FSM with zero lingering overlays.
  *
  * Uses `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE | FLAG_LAYOUT_IN_SCREEN` so it NEVER blocks
  * user touch input or bypasses Android touch security.
@@ -96,6 +159,10 @@ class CursorOverlayController(private val service: AccessibilityService) {
         onRemoveOverlay = {
             main.post { removeViewImmediate() }
         },
+        onStopAudio = {
+            sounds.cancelTransientSounds()
+        },
+        context = service,
     )
 
     init {
@@ -131,6 +198,17 @@ class CursorOverlayController(private val service: AccessibilityService) {
         }
     }
 
+    /** Executes a PART A [CursorMovementCommandContract] through the PART B Pathfinder & Sound Engine. */
+    fun executeContract(contract: CursorMovementCommandContract) {
+        showAction(
+            x = contract.targetX,
+            y = contract.targetY,
+            state = contract.actionState,
+            label = contract.label,
+            click = contract.actionState == CursorActionState.CLICKING || contract.actionState == CursorActionState.DOUBLE_CLICKING,
+        )
+    }
+
     fun showAction(
         x: Float,
         y: Float,
@@ -138,6 +216,8 @@ class CursorOverlayController(private val service: AccessibilityService) {
         label: String = state.label,
         click: Boolean = false,
         interactionType: CursorInteractionType? = null,
+        scrollDirection: String = "down",
+        completeAndHideAfter: Boolean = false,
     ) {
         main.post {
             val cfg = store.load()
@@ -147,44 +227,73 @@ class CursorOverlayController(private val service: AccessibilityService) {
             v.config = cfg
             v.performanceMode = store.performanceMode
             manager.position.updateViewport(v.width.takeIf { it > 0 } ?: 720, v.height.takeIf { it > 0 } ?: 1280)
-            if (!wasAttached) {
+            if (!wasAttached || manager.state.lifecycle.isTerminal) {
                 manager.startTask("action-${System.currentTimeMillis() % 10000}")
                 sounds.play(CursorSoundEvent.SPAWN, cfg)
             }
+            val profile = store.movementProfiles().firstOrNull { it.name.equals(cfg.activeMovementProfileName, ignoreCase = true) }
             val clampedX = manager.movement.clampX(x, manager.position.viewportWidth.toFloat())
             val clampedY = manager.movement.clampY(y, manager.position.viewportHeight.toFloat())
-            val cmd = manager.requestMove(clampedX, clampedY, cfg, state, label)
+            val cmd = manager.requestMove(clampedX, clampedY, cfg, state, label, profile = profile)
             val dur = cmd?.durationMs ?: cfg.effectiveMoveDurationMs()
 
-            if (click) {
-                v.triggerClick(clampedX, clampedY, doubleClick = state == CursorActionState.DOUBLE_CLICKING, label = label)
-                val ev = when {
-                    interactionType != null -> manager.interaction.soundFor(interactionType)
-                    state == CursorActionState.DOUBLE_CLICKING -> CursorSoundEvent.DOUBLE_CLICK
-                    state == CursorActionState.LONG_PRESSING -> CursorSoundEvent.LONG_PRESS
-                    else -> CursorSoundEvent.CLICK
-                }
-                sounds.play(ev, cfg)
-            } else {
-                v.moveTo(clampedX, clampedY, state, label, durationMs = dur, mode = cfg.movementMode)
-                val ev = when (state) {
-                    CursorActionState.TYPING -> CursorSoundEvent.TYPING
-                    CursorActionState.WORD_NAV -> CursorSoundEvent.WORD_NAV
-                    CursorActionState.SELECTING -> CursorSoundEvent.TEXT_SELECTION
-                    CursorActionState.SCROLLING -> CursorSoundEvent.SCROLL
-                    CursorActionState.DRAGGING -> CursorSoundEvent.DRAG_MOVE
-                    CursorActionState.COMPLETED -> CursorSoundEvent.TASK_COMPLETE
-                    CursorActionState.ERROR -> CursorSoundEvent.ERROR
-                    else -> CursorSoundEvent.MOVE
-                }
-                sounds.play(ev, cfg)
+            // Synchronize sound & visual strictly with actual outcome: ERROR never plays click sound/animation!
+            if (state == CursorActionState.ERROR) {
+                v.moveTo(clampedX, clampedY, CursorActionState.ERROR, label.ifBlank { "Action Failed" }, durationMs = dur, plannedPath = cmd?.path)
+                v.setState(CursorActionState.ERROR, label.ifBlank { "Action Failed" })
+                sounds.play(CursorSoundEvent.ERROR, cfg)
+                manager.position.updatePrimaryPosition(clampedX, clampedY)
+                manager.failTask(manager.state.activeTaskId, label.ifBlank { "Action failed" }, cfg)
+                return@post
             }
+
+            when {
+                click || state == CursorActionState.DOUBLE_CLICKING -> {
+                    v.triggerClick(
+                        clampedX,
+                        clampedY,
+                        doubleClick = state == CursorActionState.DOUBLE_CLICKING,
+                        label = label,
+                        plannedPath = cmd?.path,
+                    )
+                    val ev = when {
+                        interactionType != null -> manager.interaction.soundFor(interactionType)
+                        state == CursorActionState.DOUBLE_CLICKING -> CursorSoundEvent.DOUBLE_CLICK
+                        state == CursorActionState.LONG_PRESSING -> CursorSoundEvent.LONG_PRESS
+                        else -> CursorSoundEvent.CLICK
+                    }
+                    sounds.play(ev, cfg)
+                }
+                state == CursorActionState.LONG_PRESSING -> {
+                    v.triggerLongPress(clampedX, clampedY, label)
+                    sounds.play(CursorSoundEvent.LONG_PRESS, cfg)
+                }
+                state == CursorActionState.SCROLLING -> {
+                    v.triggerScroll(clampedX, clampedY, scrollDirection, label)
+                    sounds.play(CursorSoundEvent.SCROLL, cfg)
+                }
+                state == CursorActionState.TYPING -> {
+                    v.triggerTyping(clampedX, clampedY, label)
+                    sounds.play(CursorSoundEvent.TYPING, cfg)
+                }
+                else -> {
+                    v.moveTo(clampedX, clampedY, state, label, durationMs = dur, mode = cfg.movementMode, plannedPath = cmd?.path)
+                    val ev = when (state) {
+                        CursorActionState.HOVERING -> CursorSoundEvent.HOVER
+                        CursorActionState.WORD_NAV -> CursorSoundEvent.WORD_NAV
+                        CursorActionState.SELECTING -> CursorSoundEvent.TEXT_SELECTION
+                        CursorActionState.DRAGGING -> CursorSoundEvent.DRAG_MOVE
+                        CursorActionState.COMPLETED -> CursorSoundEvent.TASK_COMPLETE
+                        else -> CursorSoundEvent.MOVE
+                    }
+                    sounds.play(ev, cfg)
+                }
+            }
+
             manager.position.updatePrimaryPosition(clampedX, clampedY)
 
-            if (state == CursorActionState.COMPLETED) {
+            if (state == CursorActionState.COMPLETED || completeAndHideAfter) {
                 manager.completeTask(manager.state.activeTaskId, cfg)
-            } else if (state == CursorActionState.ERROR) {
-                manager.failTask(manager.state.activeTaskId, label.ifBlank { "Action failed" }, cfg)
             } else {
                 manager.lifecycle.scheduleIdleHide(cfg.idleHideMs, cfg.fadeOutMs)
             }
@@ -192,7 +301,11 @@ class CursorOverlayController(private val service: AccessibilityService) {
     }
 
     /** Steps the overlay cursor smoothly across resolved word bounds, then fades & hides cleanly. */
-    fun navigateWords(words: List<CursorWordBounds>, onComplete: (() -> Unit)? = null) {
+    fun navigateWords(
+        words: List<CursorWordBounds>,
+        mode: TextNavMode = TextNavMode.WORD,
+        onComplete: (() -> Unit)? = null,
+    ) {
         if (words.isEmpty()) {
             onComplete?.invoke()
             return
@@ -208,10 +321,15 @@ class CursorOverlayController(private val service: AccessibilityService) {
             v.config = cfg
             v.performanceMode = store.performanceMode
             manager.startTask("word-nav")
-            val stepMs = cfg.effectiveWordNavMs()
+            val stepMs = cfg.effectiveWordNavMs(mode)
             var index = 0
             val runner = object : Runnable {
                 override fun run() {
+                    if (manager.state.lifecycle.isTerminal || manager.state.lifecycle == CursorLifecycleState.IDLE) {
+                        v.setHighlightBox(null)
+                        wordNavRunnable = null
+                        return
+                    }
                     if (index >= words.size) {
                         v.setHighlightBox(null)
                         manager.completeTask("word-nav", cfg)
@@ -225,15 +343,15 @@ class CursorOverlayController(private val service: AccessibilityService) {
                     v.moveTo(
                         wb.centerX,
                         wb.centerY,
-                        CursorActionState.WORD_NAV,
+                        if (mode == TextNavMode.WORD || mode == TextNavMode.CHARACTER) CursorActionState.WORD_NAV else CursorActionState.SELECTING,
                         wb.word.take(18),
                         durationMs = stepMs,
-                        mode = CursorMovementMode.WORD_STEP,
+                        mode = if (mode == TextNavMode.DIRECT) CursorMovementMode.INSTANT else CursorMovementMode.WORD_STEP,
                     )
                     manager.position.setActiveWordBounds(wb)
                     manager.position.updatePrimaryPosition(wb.centerX, wb.centerY)
-                    sounds.play(CursorSoundEvent.WORD_NAV, cfg)
-                    main.postDelayed(this, stepMs.coerceAtLeast(32L))
+                    sounds.play(if (mode == TextNavMode.SENTENCE || mode == TextNavMode.PARAGRAPH) CursorSoundEvent.TEXT_SELECTION else CursorSoundEvent.WORD_NAV, cfg)
+                    main.postDelayed(this, stepMs.coerceAtLeast(24L))
                 }
             }
             wordNavRunnable = runner
@@ -241,10 +359,21 @@ class CursorOverlayController(private val service: AccessibilityService) {
         }
     }
 
+    /** Stops word navigation immediately if text layout changes or task cancels. */
+    fun cancelWordNavigation() {
+        main.post {
+            cancelWordNav()
+            view?.setHighlightBox(null)
+        }
+    }
+
     fun completeTask(taskId: String = "") {
         main.post {
+            cancelWordNav()
             val cfg = store.load()
             if (view == null && manager.state.lifecycle == CursorLifecycleState.IDLE) return@post
+            view?.setHighlightBox(null)
+            view?.setDragAnchor(null, null)
             view?.setState(CursorActionState.COMPLETED, "Task Completed")
             sounds.play(CursorSoundEvent.TASK_COMPLETE, cfg)
             manager.completeTask(taskId.ifBlank { manager.state.activeTaskId }, cfg)
@@ -253,8 +382,11 @@ class CursorOverlayController(private val service: AccessibilityService) {
 
     fun failTask(taskId: String = "", reason: String = "Action Failed") {
         main.post {
+            cancelWordNav()
             val cfg = store.load()
             if (view == null && manager.state.lifecycle == CursorLifecycleState.IDLE) return@post
+            view?.setHighlightBox(null)
+            view?.setDragAnchor(null, null)
             view?.setState(CursorActionState.ERROR, reason.take(28))
             sounds.play(CursorSoundEvent.ERROR, cfg)
             manager.failTask(taskId.ifBlank { manager.state.activeTaskId }, reason, cfg)
@@ -271,6 +403,19 @@ class CursorOverlayController(private val service: AccessibilityService) {
         }
     }
 
+    fun emergencyStopAll(reason: String = "Emergency Stop All"): Int {
+        val taskStops = TaskOrchestrator.emergencyStopAll()
+        val mgrStops = manager.emergencyStopAll(reason)
+        main.post {
+            cancelWordNav()
+            sounds.stopAll()
+            val cfg = store.load()
+            if (cfg.soundsEnabled && !cfg.soundMuted) sounds.play(CursorSoundEvent.CANCELLED, cfg)
+            removeViewImmediate()
+        }
+        return taskStops + mgrStops
+    }
+
     fun onAccessibilityInterrupt() {
         main.post {
             cancelWordNav()
@@ -282,6 +427,8 @@ class CursorOverlayController(private val service: AccessibilityService) {
 
     fun onReconnected() {
         main.post {
+            cancelWordNav()
+            sounds.stopAll()
             removeViewImmediate()
             manager.recover("Accessibility reconnected")
         }
@@ -352,7 +499,13 @@ class CursorOverlayController(private val service: AccessibilityService) {
 
     companion object {
         @Volatile
-        var activeController: CursorOverlayController? = null
+        private var activeControllerRef: java.lang.ref.WeakReference<CursorOverlayController>? = null
+
+        var activeController: CursorOverlayController?
+            get() = activeControllerRef?.get()
+            set(value) {
+                activeControllerRef = if (value == null) null else java.lang.ref.WeakReference(value)
+            }
 
         fun currentDiagnostics(context: Context): CursorDiagnosticsSnapshot {
             activeController?.let { return it.diagnostics() }

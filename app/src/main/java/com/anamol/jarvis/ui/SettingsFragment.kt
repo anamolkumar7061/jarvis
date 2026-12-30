@@ -196,6 +196,18 @@ class SettingsFragment : Fragment() {
                 }) {
                     startActivity(Intent(ctx, MultiCursorMonitorActivity::class.java))
                 },
+                Entry(R.drawable.ic_settings, R.string.cursor_settings_title, R.string.cursor_settings_sub, { "A–K" }) {
+                    startActivity(Intent(ctx, CursorSettingsActivity::class.java))
+                },
+                Entry(R.drawable.ic_bolt, R.string.cursor_lab_title, R.string.cursor_lab_sub) {
+                    startActivity(Intent(ctx, CursorTestingLabActivity::class.java))
+                },
+                Entry(R.drawable.ic_play, R.string.cursor_recording_title, R.string.cursor_recording_sub) {
+                    startActivity(Intent(ctx, CursorRecordingReplayActivity::class.java))
+                },
+                Entry(R.drawable.ic_history, R.string.cursor_history_title, R.string.cursor_history_sub) {
+                    startActivity(Intent(ctx, CursorTaskHistoryActivity::class.java))
+                },
                 Entry(R.drawable.ic_bolt, R.string.task_orchestrator_title, R.string.task_orchestrator_sub, {
                     val total = com.anamol.jarvis.tasks.TaskOrchestrator.snapshot().size
                     if (total > 0) "$total tasks" else "Ready"

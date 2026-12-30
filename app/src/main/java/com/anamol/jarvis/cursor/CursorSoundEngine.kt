@@ -12,15 +12,18 @@ import android.os.Build
 import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Component #7 — Cursor Sound Engine.
- * Supports all 20 cursor sound events across 3 distinct synthesized palettes (Minimal, Digital,
- * Mechanical), separate mute toggle, AudioFocusRequest (API 26+), single-active-track `stopAll()`
- * cancellation, per-event rate limiting, and custom SAF audio files.
+ * Component #7 — Cursor Sound Engine (PART B upgraded).
+ * Supports all 20 cursor sound events × 3 acoustic palettes + Custom SAF imports, per-action
+ * sound slot assignments (`01 (Default)`, `02 (Crisp)`, `03 (Warm)`), event priority gating,
+ * epoch-based stale-cue rejection (no delayed cues after cancel/completion), per-event throttling,
+ * single-track overlap prevention, and Android AudioFocusRequest management.
  */
 class CursorSoundEngine(context: Context) {
     private val app = context.applicationContext
@@ -31,6 +34,9 @@ class CursorSoundEngine(context: Context) {
     private val lastPlayedMs = mutableMapOf<CursorSoundEvent, Long>()
     private val activeTrack = AtomicReference<AudioTrack?>(null)
     private val activePlayer = AtomicReference<MediaPlayer?>(null)
+    private val activeEpoch = AtomicLong(1L)
+    private val activeEventPriority = AtomicInteger(-1)
+    private val lastHighPriorityAtMs = AtomicLong(0L)
 
     @Volatile
     var lastError: String = ""
@@ -41,12 +47,10 @@ class CursorSoundEngine(context: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 
-    private val focusRequest: AudioFocusRequest? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(audioAttrs)
-            .setWillPauseWhenDucked(false)
-            .build()
-    } else null
+    private val focusRequest: AudioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(audioAttrs)
+        .setWillPauseWhenDucked(false)
+        .build()
 
     val customSoundDir: File
         get() = File(app.filesDir, "cursor_sounds").apply { mkdirs() }
@@ -71,23 +75,52 @@ class CursorSoundEngine(context: Context) {
         File(customSoundDir, "${event.id}.sound").delete()
     }
 
-    /** Plays [event] asynchronously if enabled, unmuted, and not rate-limited. */
+    /** Advances audio epoch so any queued low-priority playback from a finished/cancelled task is dropped. */
+    fun cancelTransientSounds() {
+        activeEpoch.incrementAndGet()
+        if (activeEventPriority.get() < 4) {
+            stopActivePlaybackOnly()
+        }
+    }
+
+    /** Plays [event] asynchronously if enabled, unmuted, prioritized, and not rate-limited. */
     fun play(
         event: CursorSoundEvent,
         config: CursorConfig,
         forcePreview: Boolean = false,
         styleOverride: CursorSoundStyle? = null,
+        profileOverride: CursorSoundProfile? = null,
     ) {
-        if (!forcePreview && (!config.soundsEnabled || config.soundMuted)) return
-        val volume = if (forcePreview) {
-            config.soundMasterVolume.coerceAtLeast(0.35f) *
-                (config.soundVolumes[event.id] ?: 0.8f).coerceAtLeast(0.5f)
-        } else {
-            config.volumeFor(event)
+        val muted = config.soundMuted || (!config.soundsEnabled && !forcePreview)
+        if (!forcePreview && muted) return
+
+        val effectiveVolume = when {
+            forcePreview -> {
+                val base = profileOverride?.volumes?.get(event.id) ?: config.soundVolumes[event.id] ?: 0.8f
+                (profileOverride?.masterVolume ?: config.soundMasterVolume).coerceAtLeast(0.35f) *
+                    base.coerceAtLeast(0.5f)
+            }
+            profileOverride != null -> {
+                (profileOverride.volumes[event.id] ?: 0.75f).coerceIn(0f, 1f) *
+                    profileOverride.masterVolume.coerceIn(0f, 1f)
+            }
+            else -> config.volumeFor(event)
         }
-        if (volume <= 0.01f) return
+        if (effectiveVolume <= 0.01f) return
 
         val now = SystemClock.uptimeMillis()
+
+        // Priority guard: never let rapid low-priority move/scroll sounds interrupt click/complete/error sounds.
+        if (!forcePreview && event.priority <= 1) {
+            val highElapsed = now - lastHighPriorityAtMs.get()
+            if (highElapsed in 0..140L || activeEventPriority.get() >= 3) {
+                return
+            }
+        }
+        if (event.priority >= 3) {
+            lastHighPriorityAtMs.set(now)
+        }
+
         val minGapMs = when (event) {
             CursorSoundEvent.MOVE, CursorSoundEvent.SCROLL, CursorSoundEvent.DRAG_MOVE -> 140L
             CursorSoundEvent.TYPING, CursorSoundEvent.WORD_NAV -> 65L
@@ -99,21 +132,37 @@ class CursorSoundEngine(context: Context) {
             lastPlayedMs[event] = now
         }
 
-        val style = styleOverride ?: config.soundStyle
+        val style = styleOverride ?: profileOverride?.style ?: config.soundStyle
+        val variantIdx = when {
+            profileOverride != null -> variantFromString(profileOverride.assignments[event.id])
+            else -> config.assignmentVariantIndex(event)
+        }
+        val queuedEpoch = activeEpoch.get()
+
         runCatching {
             executor.execute {
+                // Drop stale non-terminal sounds queued before task cancellation/completion.
+                if (!forcePreview && queuedEpoch != activeEpoch.get() && event.priority < 4) {
+                    return@execute
+                }
                 val custom = File(customSoundDir, "${event.id}.sound")
                 if (custom.exists() && custom.length() > 0L) {
-                    playCustomFile(custom, volume)
+                    playCustomFile(custom, effectiveVolume, event.priority)
                 } else {
-                    playSynthesized(event, style, volume)
+                    playSynthesized(event, style, effectiveVolume, variantIdx)
                 }
             }
         }.onFailure { lastError = it.message.orEmpty() }
     }
 
-    /** Immediately stops any ongoing sound playback (called on Stop/Cancel/Destroy). */
+    /** Immediately stops any ongoing sound playback and drops queued stale sounds. */
     fun stopAll() {
+        activeEpoch.incrementAndGet()
+        stopActivePlaybackOnly()
+    }
+
+    private fun stopActivePlaybackOnly() {
+        activeEventPriority.set(-1)
         activeTrack.getAndSet(null)?.let { track ->
             runCatching {
                 track.pause()
@@ -132,21 +181,16 @@ class CursorSoundEngine(context: Context) {
     }
 
     private fun requestFocus() {
-        val req = focusRequest ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching { audioManager?.requestAudioFocus(req) }
-        }
+        runCatching { audioManager?.requestAudioFocus(focusRequest) }
     }
 
     private fun abandonFocus() {
-        val req = focusRequest ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching { audioManager?.abandonAudioFocusRequest(req) }
-        }
+        runCatching { audioManager?.abandonAudioFocusRequest(focusRequest) }
     }
 
-    private fun playCustomFile(file: File, volume: Float) {
-        stopAll()
+    private fun playCustomFile(file: File, volume: Float, priority: Int) {
+        stopActivePlaybackOnly()
+        activeEventPriority.set(priority)
         requestFocus()
         runCatching {
             val mp = MediaPlayer().apply {
@@ -155,11 +199,17 @@ class CursorSoundEngine(context: Context) {
                 setVolume(volume, volume)
                 isLooping = false
                 setOnCompletionListener { player ->
-                    if (activePlayer.compareAndSet(player, null)) abandonFocus()
+                    if (activePlayer.compareAndSet(player, null)) {
+                        activeEventPriority.set(-1)
+                        abandonFocus()
+                    }
                     runCatching { player.release() }
                 }
                 setOnErrorListener { player, _, _ ->
-                    if (activePlayer.compareAndSet(player, null)) abandonFocus()
+                    if (activePlayer.compareAndSet(player, null)) {
+                        activeEventPriority.set(-1)
+                        abandonFocus()
+                    }
                     runCatching { player.release() }
                     true
                 }
@@ -169,17 +219,24 @@ class CursorSoundEngine(context: Context) {
             activePlayer.set(mp)
         }.onFailure {
             lastError = it.message.orEmpty()
+            activeEventPriority.set(-1)
             abandonFocus()
         }
     }
 
-    private fun playSynthesized(event: CursorSoundEvent, style: CursorSoundStyle, volume: Float) {
-        stopAll()
+    private fun playSynthesized(
+        event: CursorSoundEvent,
+        style: CursorSoundStyle,
+        volume: Float,
+        variantIndex: Int,
+    ) {
+        stopActivePlaybackOnly()
+        activeEventPriority.set(event.priority)
         requestFocus()
         var track: AudioTrack? = null
         try {
             val sampleRate = 22050
-            val samples = synthesizePcm(event, sampleRate, volume, style)
+            val samples = synthesizePcm(event, sampleRate, volume, style, variantIndex)
             val byteSize = samples.size * 2
             track = AudioTrack.Builder()
                 .setAudioAttributes(audioAttrs)
@@ -203,6 +260,7 @@ class CursorSoundEngine(context: Context) {
             lastError = t.message.orEmpty()
         } finally {
             if (track != null && activeTrack.compareAndSet(track, null)) {
+                activeEventPriority.set(-1)
                 runCatching { track.stop() }
                 runCatching { track.release() }
                 abandonFocus()
@@ -216,23 +274,36 @@ class CursorSoundEngine(context: Context) {
     }
 
     companion object {
+        private fun variantFromString(raw: String?): Int = when {
+            raw == null -> 0
+            raw.startsWith("02") -> 1
+            raw.startsWith("03") -> 2
+            else -> 0
+        }
+
         /**
          * Pure JVM PCM waveform generator (testable without Android audio hardware).
-         * Supports all 20 events × 3 sound styles ([CursorSoundStyle]).
+         * Supports all 20 events × 3 sound styles × 3 assignment variants (0, 1, 2).
          */
         fun synthesizePcm(
             event: CursorSoundEvent,
             sampleRate: Int = 22050,
             volume: Float = 0.5f,
             style: CursorSoundStyle = CursorSoundStyle.MINIMAL,
+            variantIndex: Int = 0,
         ): ShortArray {
             val count = ((sampleRate * event.durationMs) / 1000).coerceAtLeast(16)
             val out = ShortArray(count)
             val amp = volume.coerceIn(0f, 1f) * 0.35f * Short.MAX_VALUE
             var phase = 0.0
 
-            val pitchMul = style.pitchMul
-            val harmonic = style.harmonicGain
+            val variantPitch = when (variantIndex) {
+                1 -> 1.18
+                2 -> 0.84
+                else -> 1.0
+            }
+            val pitchMul = style.pitchMul * variantPitch
+            val harmonic = (style.harmonicGain + variantIndex * 0.06).coerceAtMost(0.65)
 
             for (i in 0 until count) {
                 val t = i.toDouble() / count
@@ -252,7 +323,6 @@ class CursorSoundEngine(context: Context) {
                         sin(t * PI) * boost
                     }
                     CursorSoundEvent.PERMISSION_REQUIRED -> {
-                        // Two subtle reminder pulses
                         if (t in 0.42..0.58) 0.0 else sin(((if (t < 0.42) t / 0.42 else (t - 0.58) / 0.42).coerceIn(0.0, 1.0)) * PI)
                     }
                     CursorSoundEvent.LONG_PRESS -> {
@@ -278,7 +348,6 @@ class CursorSoundEngine(context: Context) {
                         sin(phase) + harmonic * sin(phase * 2.0)
                 }
 
-                // Mechanical style adds a subtle tactile click transient in the first 12% of samples.
                 val transient = if (style == CursorSoundStyle.MECHANICAL && t < 0.12) {
                     (1.0 - t / 0.12) * 0.25 * sin(phase * 4.0)
                 } else 0.0

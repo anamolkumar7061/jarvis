@@ -305,7 +305,7 @@ class ActivityFragment : Fragment() {
 
     private fun formatDuration(ms: Long): String = when {
         ms < 1000L -> "${ms}ms"
-        ms < 60_000L -> String.format("%.1fs", ms / 1000.0)
+        ms < 60_000L -> String.format(java.util.Locale.US, "%.1fs", ms / 1000.0)
         else -> "${ms / 60_000L}m ${(ms % 60_000L) / 1000L}s"
     }
 

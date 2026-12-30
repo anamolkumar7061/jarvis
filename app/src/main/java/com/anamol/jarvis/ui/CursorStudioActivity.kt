@@ -23,9 +23,13 @@ import com.anamol.jarvis.R
 import com.anamol.jarvis.cursor.CursorActionState
 import com.anamol.jarvis.cursor.CursorConfig
 import com.anamol.jarvis.cursor.CursorMovementMode
+import com.anamol.jarvis.cursor.CursorMovementProfile
+import com.anamol.jarvis.cursor.CursorMovementProfileType
 import com.anamol.jarvis.cursor.CursorOverlayView
-import com.anamol.jarvis.cursor.CursorPositionTracker
+import com.anamol.jarvis.cursor.CursorPathStyle
 import com.anamol.jarvis.cursor.CursorQuality
+import com.anamol.jarvis.cursor.CursorShape
+import com.anamol.jarvis.cursor.CursorSizePreset
 import com.anamol.jarvis.cursor.CursorSoundEngine
 import com.anamol.jarvis.cursor.CursorSoundEvent
 import com.anamol.jarvis.cursor.CursorSoundProfile
@@ -33,6 +37,8 @@ import com.anamol.jarvis.cursor.CursorSpeedPreset
 import com.anamol.jarvis.cursor.CursorStore
 import com.anamol.jarvis.cursor.CursorStyle
 import com.anamol.jarvis.cursor.CursorTaskDescriptor
+import com.anamol.jarvis.cursor.TextNavMode
+import com.anamol.jarvis.cursor.intelligence.WordNavigationEngine
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
@@ -40,10 +46,10 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 
 /**
- * JARVIS MULTI-CURSOR STUDIO & Cursor Sound Studio.
- * Interactive playground, 11 cursor styles, custom uploaded cursor image, visual companion count
- * (with explicit authoritative-pointer note), custom HEX colors, appearance sliders, non-blocking
- * Accessibility overlay toggle, and original synthesized PCM Sound Studio.
+ * JARVIS MULTI-CURSOR STUDIO & Cursor Sound Studio (v0.6.1 + Part B).
+ * Interactive playground, 6 shapes + 11 cursor styles, 5 size presets, custom uploaded cursor
+ * image, 7 movement profiles + custom profile saving, 8 path styles, 5-mode word navigation,
+ * visual companion count, custom HEX colors, effect sliders, and synthesized PCM Sound Studio.
  */
 class CursorStudioActivity : AppCompatActivity() {
 
@@ -52,12 +58,18 @@ class CursorStudioActivity : AppCompatActivity() {
     private lateinit var working: CursorConfig
     private lateinit var playground: CursorOverlayView
     private var pendingSoundUpload: CursorSoundEvent? = null
+    private val wordNavEngine = WordNavigationEngine()
 
     private lateinit var primaryHexInput: EditText
     private lateinit var secondaryHexInput: EditText
     private lateinit var glowHexInput: EditText
     private lateinit var trailHexInput: EditText
     private lateinit var soundProfileContainer: LinearLayout
+    private lateinit var movementProfileContainer: LinearLayout
+    private val styleChips = mutableMapOf<CursorStyle, Chip>()
+    private val pathStyleChips = mutableMapOf<CursorPathStyle, Chip>()
+    private val modeChips = mutableMapOf<CursorMovementMode, Chip>()
+    private val speedPresetChips = mutableMapOf<CursorSpeedPreset, Chip>()
     private var suppressHex = false
 
     private val cursorImagePicker = registerForActivityResult(
@@ -197,26 +209,98 @@ class CursorStudioActivity : AppCompatActivity() {
         stateBar.addView(tonalBtn("Words") {
             val w = playground.width.takeIf { it > 0 }?.toFloat() ?: 640f
             val h = playground.height.takeIf { it > 0 }?.toFloat() ?: 220f
-            val words = CursorPositionTracker.estimateWordBounds("Hello Jarvis How Are You Today", 24f, h * 0.25f, w - 24f, h * 0.75f, approxCharsPerLine = 22)
-            val stepMs = working.effectiveWordNavMs()
+            val mode = working.textNavMode
+            val words = wordNavEngine.computeSpans(
+                "Hello Jarvis! How are you today? Ready.",
+                24f, h * 0.25f, w - 24f, h * 0.78f,
+                mode = mode,
+                approxCharsPerLine = 22,
+            )
+            val stepMs = working.effectiveWordNavMs(mode)
             words.forEachIndexed { idx, wb ->
                 playground.postDelayed({
                     playground.setHighlightBox(wb)
-                    playground.moveTo(wb.centerX, wb.centerY, CursorActionState.WORD_NAV, wb.word, durationMs = stepMs, mode = CursorMovementMode.WORD_STEP)
+                    playground.moveTo(
+                        wb.centerX,
+                        wb.centerY,
+                        if (mode == TextNavMode.WORD || mode == TextNavMode.CHARACTER) CursorActionState.WORD_NAV else CursorActionState.SELECTING,
+                        wb.word.take(18),
+                        durationMs = stepMs,
+                        mode = if (mode == TextNavMode.DIRECT) CursorMovementMode.INSTANT else CursorMovementMode.WORD_STEP,
+                    )
                     soundEngine.play(CursorSoundEvent.WORD_NAV, working)
-                }, idx * stepMs.coerceAtLeast(35L))
+                }, idx * stepMs.coerceAtLeast(30L))
             }
             playground.postDelayed({
                 playground.setHighlightBox(null)
                 playground.setState(CursorActionState.COMPLETED, "Words Done")
                 soundEngine.play(CursorSoundEvent.TASK_COMPLETE, working)
-            }, words.size * stepMs.coerceAtLeast(35L) + 120L)
+            }, words.size * stepMs.coerceAtLeast(30L) + 120L)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
             textSize = 11f
             setPadding(0, 0, 0, 0)
         })
         playBox.addView(stateBar)
+
+        // Second Playground Demo Bar: Long Press, Drag & Scroll + 5 Text Navigation Modes
+        val extraBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(10), 0, dp(10), dp(8))
+        }
+        listOf(
+            "Long Press" to {
+                playground.triggerLongPress(playground.width * 0.5f, playground.height * 0.45f, "Long Pressing…")
+                soundEngine.play(CursorSoundEvent.LONG_PRESS, working)
+            },
+            "Drag" to {
+                val sx = playground.width * 0.28f
+                val sy = playground.height * 0.42f
+                val ex = playground.width * 0.74f
+                val ey = playground.height * 0.58f
+                playground.setDragAnchor(sx, sy)
+                playground.moveTo(sx, sy, CursorActionState.DRAGGING, "Drag Start", durationMs = 60L)
+                soundEngine.play(CursorSoundEvent.DRAG_START, working)
+                playground.postDelayed({
+                    playground.moveTo(ex, ey, CursorActionState.DRAGGING, "Dragging…", durationMs = 240L)
+                }, 80L)
+                playground.postDelayed({
+                    playground.releaseDrag(ex, ey)
+                    soundEngine.play(CursorSoundEvent.DRAG_RELEASE, working)
+                }, 380L)
+                Unit
+            },
+            "Scroll" to {
+                playground.triggerScroll(playground.width * 0.5f, playground.height * 0.5f, "down", "Scrolling…")
+                soundEngine.play(CursorSoundEvent.SCROLL, working)
+            },
+        ).forEachIndexed { idx, (title, action) ->
+            extraBar.addView(outlinedBtn(title, action).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (idx < 2) marginEnd = dp(4) }
+                textSize = 11f
+                setPadding(0, 0, 0, 0)
+            })
+        }
+        playBox.addView(extraBar)
+
+        val textNavChips = ChipGroup(this).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+            setPadding(dp(10), 0, dp(10), dp(10))
+        }
+        TextNavMode.entries.forEach { mode ->
+            textNavChips.addView(Chip(this).apply {
+                text = mode.label
+                isCheckable = true
+                isChecked = working.textNavMode == mode
+                setOnClickListener {
+                    working = working.copy(textNavMode = mode)
+                    applyPreview()
+                }
+            })
+        }
+        playBox.addView(textNavChips)
+
         playCard.addView(playBox)
         root.addView(playCard)
 
@@ -257,11 +341,32 @@ class CursorStudioActivity : AppCompatActivity() {
         }
         toolsRow.addView(tonalBtn("Sound Preview (20)") {
             startActivity(Intent(this, CursorSoundPreviewActivity::class.java))
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) } })
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1.15f).apply { marginEnd = dp(6) } })
         toolsRow.addView(outlinedBtn("Diagnostics") {
             startActivity(Intent(this, CursorDiagnosticsActivity::class.java))
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 0.95f).apply { marginEnd = dp(6) } })
+        toolsRow.addView(outlinedBtn("Memory") {
+            startActivity(Intent(this, CursorMemoryActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 0.8f) })
         root.addView(toolsRow)
+
+        val partCRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        partCRow.addView(tonalBtn("Settings A–K") {
+            startActivity(Intent(this, CursorSettingsActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        partCRow.addView(outlinedBtn("Testing Lab") {
+            startActivity(Intent(this, CursorTestingLabActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        partCRow.addView(outlinedBtn("Rec & Replay") {
+            startActivity(Intent(this, CursorRecordingReplayActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        partCRow.addView(outlinedBtn("History") {
+            startActivity(Intent(this, CursorTaskHistoryActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 0.9f) })
+        root.addView(partCRow)
 
         // Master Controls & Save
         val saveRow = LinearLayout(this).apply {
@@ -301,6 +406,12 @@ class CursorStudioActivity : AppCompatActivity() {
         switches.addView(toggle("Show tap ripple ring", working.showRipple) {
             working = working.copy(showRipple = it); applyPreview()
         })
+        switches.addView(toggle("Show click pulse feedback", working.showClickPulse) {
+            working = working.copy(showClickPulse = it); applyPreview()
+        })
+        switches.addView(toggle("Smooth fade-out transition", working.showFadeTransition) {
+            working = working.copy(showFadeTransition = it); applyPreview()
+        })
         switches.addView(toggle("Show pointer shadow", working.showShadow) {
             working = working.copy(showShadow = it); applyPreview()
         })
@@ -316,11 +427,42 @@ class CursorStudioActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) }
         })
 
-        // 11 Cursor Styles
-        val styleCard = sectionCard(root, "Cursor Style (11)")
+        // 6 Cursor Shapes + 11 Cursor Styles
+        val styleCard = sectionCard(root, "Cursor Shape (6) & Style (11)")
+        styleCard.addView(TextView(this).apply {
+            text = "SHAPE PRESET"
+            textSize = 10.5f
+            setTextColor(color(R.color.text_dim))
+            setPadding(0, 0, 0, dp(4))
+        })
+        val shapeGroup = ChipGroup(this).apply { isSingleSelection = true }
+        CursorShape.entries.forEach { sh ->
+            shapeGroup.addView(Chip(this).apply {
+                text = sh.label
+                isCheckable = true
+                isChecked = working.shape == sh
+                setOnClickListener {
+                    if (sh == CursorShape.CUSTOM_IMAGE && working.customImageFile.isBlank()) {
+                        cursorImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    } else {
+                        working = working.copy(shape = sh, style = sh.defaultStyle)
+                        styleChips[sh.defaultStyle]?.isChecked = true
+                        applyPreview()
+                    }
+                }
+            })
+        }
+        styleCard.addView(shapeGroup)
+
+        styleCard.addView(TextView(this).apply {
+            text = "VISUAL STYLE (11)"
+            textSize = 10.5f
+            setTextColor(color(R.color.text_dim))
+            setPadding(0, dp(8), 0, dp(4))
+        })
         val styleGroup = ChipGroup(this).apply { isSingleSelection = true }
         CursorStyle.entries.forEach { st ->
-            styleGroup.addView(Chip(this).apply {
+            val chip = Chip(this).apply {
                 text = st.displayName
                 isCheckable = true
                 isChecked = working.style == st
@@ -332,9 +474,33 @@ class CursorStudioActivity : AppCompatActivity() {
                         applyPreview()
                     }
                 }
-            })
+            }
+            styleChips[st] = chip
+            styleGroup.addView(chip)
         }
         styleCard.addView(styleGroup)
+
+        styleCard.addView(TextView(this).apply {
+            text = "SIZE PRESET (5)"
+            textSize = 10.5f
+            setTextColor(color(R.color.text_dim))
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        val sizeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        CursorSizePreset.entries.forEach { sp ->
+            sizeGroup.addView(Chip(this).apply {
+                text = sp.label
+                isCheckable = true
+                isChecked = working.sizePreset == sp
+                setOnClickListener {
+                    val nextScale = if (sp == CursorSizePreset.CUSTOM) working.sizeScale else sp.scale
+                    working = working.copy(sizePreset = sp, sizeScale = nextScale)
+                    applyPreview()
+                }
+            })
+        }
+        styleCard.addView(sizeGroup)
+
         styleCard.addView(tonalBtn("Upload Custom Cursor Image") {
             cursorImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }.apply {
@@ -378,14 +544,17 @@ class CursorStudioActivity : AppCompatActivity() {
         sliderRow(sliderCard, "Max concurrent task cursors (1–5)", working.visualCursorCount.toFloat(), 1f, 5f, integer = true) {
             working = working.copy(visualCursorCount = it.toInt()); applyPreview()
         }
-        sliderRow(sliderCard, "Cursor size", working.sizeScale, 0.6f, 1.8f) {
-            working = working.copy(sizeScale = it); applyPreview()
+        sliderRow(sliderCard, "Cursor size", working.sizeScale, 0.55f, 1.8f) {
+            working = working.copy(sizePreset = CursorSizePreset.CUSTOM, sizeScale = it); applyPreview()
         }
         sliderRow(sliderCard, "Trail length", working.trailLength, 0f, 1f) {
             working = working.copy(trailLength = it); applyPreview()
         }
         sliderRow(sliderCard, "Animation speed", working.animationSpeed, 0.4f, 2.2f) {
             working = working.copy(animationSpeed = it); applyPreview()
+        }
+        sliderRow(sliderCard, "Effect intensity", working.effectIntensity, 0f, 1.5f) {
+            working = working.copy(effectIntensity = it); applyPreview()
         }
         sliderRow(sliderCard, "Particle density", working.particleDensity, 0f, 1f) {
             working = working.copy(particleDensity = it); applyPreview()
@@ -397,11 +566,42 @@ class CursorStudioActivity : AppCompatActivity() {
             working = working.copy(transparency = it); applyPreview()
         }
 
+        // Movement Profiles (7+) & 8 Smart Path Styles (PART B)
+        val profCard = sectionCard(root, "Movement Profiles (7+) & Smart Pathfinding")
+        movementProfileContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        profCard.addView(movementProfileContainer)
+        renderMovementProfiles()
+        profCard.addView(tonalBtn("Save Current Movement Profile") { promptSaveMovementProfile() }.apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) }
+        })
+        profCard.addView(TextView(this).apply {
+            text = "SMART PATH BEHAVIOR (8)"
+            textSize = 10.5f
+            setTextColor(color(R.color.text_dim))
+            setPadding(0, dp(10), 0, dp(4))
+        })
+        val pathGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        CursorPathStyle.entries.forEach { ps ->
+            val chip = Chip(this).apply {
+                text = ps.label
+                isCheckable = true
+                isChecked = working.pathStyle == ps
+                setOnClickListener {
+                    working = working.copy(pathStyle = ps, movementMode = ps.baseMode)
+                    modeChips[ps.baseMode]?.isChecked = true
+                    applyPreview()
+                }
+            }
+            pathStyleChips[ps] = chip
+            pathGroup.addView(chip)
+        }
+        profCard.addView(pathGroup)
+
         // Speed Controller & Movement Modes (v0.6.1)
-        val speedCard = sectionCard(root, "Speed Controller & Movement Modes")
+        val speedCard = sectionCard(root, "Speed Controller & Timing")
         val speedPresetGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
         CursorSpeedPreset.entries.forEach { preset ->
-            speedPresetGroup.addView(Chip(this).apply {
+            val chip = Chip(this).apply {
                 text = preset.label
                 isCheckable = true
                 isChecked = working.speedPreset == preset
@@ -413,12 +613,14 @@ class CursorStudioActivity : AppCompatActivity() {
                     )
                     applyPreview()
                 }
-            })
+            }
+            speedPresetChips[preset] = chip
+            speedPresetGroup.addView(chip)
         }
         speedCard.addView(speedPresetGroup)
         val modeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
         CursorMovementMode.entries.forEach { mode ->
-            modeGroup.addView(Chip(this).apply {
+            val chip = Chip(this).apply {
                 text = mode.label
                 isCheckable = true
                 isChecked = working.movementMode == mode
@@ -426,14 +628,22 @@ class CursorStudioActivity : AppCompatActivity() {
                     working = working.copy(movementMode = mode)
                     applyPreview()
                 }
-            })
+            }
+            modeChips[mode] = chip
+            modeGroup.addView(chip)
         }
         speedCard.addView(modeGroup)
         sliderRow(speedCard, "Custom move duration (ms)", working.moveDurationMs.toFloat(), 16f, 1200f, integer = true) {
             working = working.copy(speedPreset = CursorSpeedPreset.CUSTOM, moveDurationMs = it.toLong()); applyPreview()
         }
         sliderRow(speedCard, "Word navigation speed (ms)", working.wordNavDurationMs.toFloat(), 16f, 1000f, integer = true) {
-            working = working.copy(speedPreset = CursorSpeedPreset.CUSTOM, wordNavDurationMs = it.toLong()); applyPreview()
+            val updatedSpeeds = working.textModeSpeedsMs.toMutableMap().apply { put(working.textNavMode.id, it.toLong()) }
+            working = working.copy(
+                speedPreset = CursorSpeedPreset.CUSTOM,
+                wordNavDurationMs = it.toLong(),
+                textModeSpeedsMs = updatedSpeeds,
+            )
+            applyPreview()
         }
         sliderRow(speedCard, "Completion hold before hide (ms)", working.completionHoldMs.toFloat(), 0f, 1500f, integer = true) {
             working = working.copy(completionHoldMs = it.toLong()); applyPreview()
@@ -529,6 +739,68 @@ class CursorStudioActivity : AppCompatActivity() {
         suppressHex = false
     }
 
+    private fun promptSaveMovementProfile() {
+        val input = EditText(this).apply { hint = "Movement profile name" }
+        AlertDialog.Builder(this)
+            .setTitle("Save Movement Profile")
+            .setView(input)
+            .setPositiveButton(getString(R.string.save)) { _, _ ->
+                val name = input.text.toString().trim().ifBlank { "My Profile" }
+                val profile = CursorMovementProfile(
+                    name = name,
+                    type = CursorMovementProfileType.CUSTOM,
+                    pathStyle = working.pathStyle,
+                    speedPreset = working.speedPreset,
+                    trailLength = working.trailLength,
+                    animationIntensity = working.effectIntensity,
+                    clickFeedbackEnabled = working.showClickPulse,
+                    soundEnabled = working.soundsEnabled,
+                    soundStyle = working.soundStyle,
+                    hoverEffectsEnabled = working.showFocusRing,
+                )
+                store.saveMovementProfile(profile)
+                working = working.copy(activeMovementProfileName = profile.normalized().name)
+                store.save(working)
+                renderMovementProfiles()
+                toast("Saved movement profile \"$name\"")
+            }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+    }
+
+    private fun renderMovementProfiles() {
+        movementProfileContainer.removeAllViews()
+        val builtInNames = CursorMovementProfile.BUILT_INS.map { it.name.lowercase() }.toSet()
+        val chips = ChipGroup(this)
+        store.movementProfiles().forEach { prof ->
+            val isCustom = prof.name.lowercase() !in builtInNames
+            chips.addView(Chip(this).apply {
+                text = if (isCustom) "${prof.name} ×" else prof.name
+                isCheckable = true
+                isChecked = prof.name.equals(working.activeMovementProfileName, ignoreCase = true)
+                setOnClickListener {
+                    working = store.applyMovementProfile(prof, working)
+                    pathStyleChips[working.pathStyle]?.isChecked = true
+                    modeChips[working.movementMode]?.isChecked = true
+                    speedPresetChips[working.speedPreset]?.isChecked = true
+                    applyPreview()
+                    renderMovementProfiles()
+                    toast("Applied ${prof.name}")
+                }
+                if (isCustom) {
+                    setOnLongClickListener {
+                        if (store.deleteMovementProfile(prof.name)) {
+                            renderMovementProfiles()
+                            toast("Deleted ${prof.name}")
+                        }
+                        true
+                    }
+                }
+            })
+        }
+        movementProfileContainer.addView(chips)
+    }
+
     private fun promptSaveSoundProfile() {
         val input = EditText(this).apply { hint = "Profile name (e.g. Cyber Soft)" }
         AlertDialog.Builder(this)
@@ -536,7 +808,16 @@ class CursorStudioActivity : AppCompatActivity() {
             .setView(input)
             .setPositiveButton(getString(R.string.save)) { _, _ ->
                 val name = input.text.toString().trim().ifBlank { "Custom Sound" }
-                store.saveSoundProfile(CursorSoundProfile(name, working.soundMasterVolume, working.soundVolumes))
+                store.saveSoundProfile(
+                    CursorSoundProfile(
+                        name = name,
+                        masterVolume = working.soundMasterVolume,
+                        volumes = working.soundVolumes,
+                        style = working.soundStyle,
+                        category = working.soundCategory,
+                        assignments = working.soundAssignments,
+                    ),
+                )
                 working = working.copy(activeSoundProfileName = name)
                 store.save(working)
                 renderSoundProfiles()
@@ -558,6 +839,9 @@ class CursorStudioActivity : AppCompatActivity() {
                     working = working.copy(
                         soundMasterVolume = prof.masterVolume,
                         soundVolumes = prof.volumes,
+                        soundStyle = prof.style,
+                        soundCategory = prof.category,
+                        soundAssignments = prof.assignments,
                         activeSoundProfileName = prof.name,
                     )
                     store.save(working)
@@ -624,7 +908,7 @@ class CursorStudioActivity : AppCompatActivity() {
     ) {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val tv = TextView(this).apply {
-            text = if (integer) value.toInt().toString() else String.format("%.2f", value)
+            text = if (integer) value.toInt().toString() else String.format(java.util.Locale.US, "%.2f", value)
             typeface = ResourcesCompat.getFont(this@CursorStudioActivity, R.font.jetbrains_mono)
             textSize = 11f
             setTextColor(color(R.color.accent_silver))
@@ -643,7 +927,7 @@ class CursorStudioActivity : AppCompatActivity() {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                     val v = if (integer) min + p else min + (p / 100f) * (max - min)
-                    tv.text = if (integer) v.toInt().toString() else String.format("%.2f", v)
+                    tv.text = if (integer) v.toInt().toString() else String.format(java.util.Locale.US, "%.2f", v)
                     if (fromUser) onChange(v)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) = Unit

@@ -106,13 +106,16 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
                             play(pcm.inputStream(), rate, ticket, c)
                             null
                         }
-                    } else if (response.body?.source()?.request(2) != true) {
-                        "${name(config)} returned no audio."
                     } else {
-                        // One complete 16-bit PCM sample is buffered. The rest can arrive at playback speed.
-                        if (!waitingForAudio.compareAndSet(true, false) || !AudioOut.isCurrent(ticket)) return@execute
-                        play(response.body!!.byteStream(), rate, ticket, c)
-                        null
+                        val body = response.body
+                        if (body?.source()?.request(2) != true) {
+                            "${name(config)} returned no audio."
+                        } else {
+                            // One complete 16-bit PCM sample is buffered. The rest can arrive at playback speed.
+                            if (!waitingForAudio.compareAndSet(true, false) || !AudioOut.isCurrent(ticket)) return@execute
+                            play(body.byteStream(), rate, ticket, c)
+                            null
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -168,7 +171,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
         val preset = com.anamol.jarvis.CLOUD_VOICES.firstOrNull { it.id == c.id }
         val allowAnyUrl = preset == null || preset.editableUrl
         require(com.anamol.jarvis.ai.Endpoints.secure(c.baseUrl) &&
-            (allowAnyUrl || com.anamol.jarvis.ai.Endpoints.sameOrigin(c.baseUrl, preset!!.defaultBaseUrl))) {
+            (allowAnyUrl || (preset != null && com.anamol.jarvis.ai.Endpoints.sameOrigin(c.baseUrl, preset.defaultBaseUrl)))) {
             "Use a trusted HTTPS voice endpoint."
         }
         val json = "application/json".toMediaType()

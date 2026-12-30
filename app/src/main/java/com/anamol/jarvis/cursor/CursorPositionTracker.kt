@@ -60,7 +60,7 @@ class CursorPositionTracker {
         val spans = extractWordSpans(text)
         if (spans.isEmpty()) return emptyList()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && rect.width() > 0 && rect.height() > 0) {
+        if (rect.width() > 0 && rect.height() > 0) {
             val extra = Bundle().apply {
                 putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, 0)
                 putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, text.length.coerceAtMost(512))

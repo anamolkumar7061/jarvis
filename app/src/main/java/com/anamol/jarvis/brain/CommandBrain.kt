@@ -400,6 +400,7 @@ class CommandBrain private constructor(context: Context) {
         private const val TABLE_HISTORY = "command_history"
         private const val MAX_HISTORY = 500
 
+        @android.annotation.SuppressLint("StaticFieldLeak") // Holds applicationContext only
         @Volatile private var instance: CommandBrain? = null
 
         fun get(context: Context): CommandBrain =

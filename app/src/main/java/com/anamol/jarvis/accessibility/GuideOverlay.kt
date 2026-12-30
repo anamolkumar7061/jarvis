@@ -46,18 +46,20 @@ internal class GuideOverlay(private val service: AccessibilityService) {
             root.removeAllViews()
             root.addView(object : View(service) {
                 private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+                private val drawBox = RectF()
+                private val origin = IntArray(2)
                 override fun onDraw(canvas: Canvas) {
-                    val box = RectF(target ?: return)
-                    val origin = IntArray(2)
+                    val boxRect = target ?: return
+                    drawBox.set(boxRect)
                     getLocationOnScreen(origin)
-                    box.offset(-origin[0].toFloat(), -origin[1].toFloat())
-                    box.inset(2 * density, 2 * density)
+                    drawBox.offset(-origin[0].toFloat(), -origin[1].toFloat())
+                    drawBox.inset(2 * density, 2 * density)
                     pen.color = Color.BLACK
                     pen.strokeWidth = 6 * density
-                    canvas.drawRoundRect(box, 8 * density, 8 * density, pen)
+                    canvas.drawRoundRect(drawBox, 8 * density, 8 * density, pen)
                     pen.color = Color.CYAN
                     pen.strokeWidth = 3 * density
-                    canvas.drawRoundRect(box, 8 * density, 8 * density, pen)
+                    canvas.drawRoundRect(drawBox, 8 * density, 8 * density, pen)
                 }
             })
             val gap = (16 * density).toInt()
@@ -76,15 +78,18 @@ internal class GuideOverlay(private val service: AccessibilityService) {
     }
 
     fun hide() {
-        main.post {
-            layer?.let { if (it.isAttachedToWindow) wm.removeViewImmediate(it) }
-            layer = null
-            instruction = 0
-        }
+        main.post { hideNow() }
+    }
+
+    private fun hideNow() {
+        layer?.let { if (it.isAttachedToWindow) runCatching { wm.removeViewImmediate(it) } }
+        layer = null
+        instruction = 0
     }
 
     fun close() {
         closed = true
-        hide()
+        main.removeCallbacksAndMessages(null)
+        if (Looper.myLooper() == Looper.getMainLooper()) hideNow() else main.post { hideNow() }
     }
 }

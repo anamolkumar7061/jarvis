@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.anamol.jarvis.R
 import com.anamol.jarvis.cursor.CursorConfig
+import com.anamol.jarvis.cursor.CursorSoundCategory
 import com.anamol.jarvis.cursor.CursorSoundEngine
 import com.anamol.jarvis.cursor.CursorSoundEvent
 import com.anamol.jarvis.cursor.CursorSoundStyle
@@ -26,8 +27,9 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.Locale
 
 /**
- * Dedicated Cursor Sound Preview & Management screen (v0.6.1).
- * Lists all 20 cursor sound events, 3 sound styles, separate mute toggle, master & per-event
+ * Dedicated Cursor Sound Preview & Management screen (v0.6.1 + Part B).
+ * Lists all 20 cursor sound events, 4 sound categories + 3 synth styles, saved sound profiles,
+ * per-event sound slot assignment (01/02/03), separate mute toggle, master & per-event
  * volume sliders, preview button, and SAF custom sound import / reset.
  */
 class CursorSoundPreviewActivity : AppCompatActivity() {
@@ -85,7 +87,7 @@ class CursorSoundPreviewActivity : AppCompatActivity() {
             setTextColor(color(R.color.text))
         })
         titleCol.addView(TextView(this).apply {
-            text = "${CursorSoundEvent.entries.size} events × ${CursorSoundStyle.entries.size} synthesized styles"
+            text = "${CursorSoundEvent.entries.size} events × ${CursorSoundCategory.entries.size} categories × 3 sound slots"
             textSize = 12f
             setTextColor(color(R.color.text_dim))
         })
@@ -107,8 +109,35 @@ class CursorSoundPreviewActivity : AppCompatActivity() {
                 store.save(working)
             }
         })
+
+        ctrl.addView(TextView(this).apply {
+            text = "SOUND CATEGORY"
+            typeface = display
+            textSize = 11f
+            letterSpacing = 0.1f
+            setTextColor(color(R.color.text_dim))
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        val catGroup = ChipGroup(this).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+        }
+        CursorSoundCategory.entries.forEach { cat ->
+            catGroup.addView(Chip(this).apply {
+                text = cat.label
+                isCheckable = true
+                isChecked = working.soundCategory == cat
+                setOnClickListener {
+                    working = working.copy(soundCategory = cat, soundStyle = cat.synthStyle)
+                    store.save(working)
+                    soundEngine.play(CursorSoundEvent.CLICK, working, forcePreview = true, styleOverride = cat.synthStyle)
+                }
+            })
+        }
+        ctrl.addView(catGroup)
+
         val styleLabel = TextView(this).apply {
-            text = "SOUND STYLE"
+            text = "SYNTH PALETTE"
             typeface = display
             textSize = 11f
             letterSpacing = 0.1f
@@ -133,6 +162,37 @@ class CursorSoundPreviewActivity : AppCompatActivity() {
             })
         }
         ctrl.addView(styleGroup)
+
+        ctrl.addView(TextView(this).apply {
+            text = "SOUND PROFILES"
+            typeface = display
+            textSize = 11f
+            letterSpacing = 0.1f
+            setTextColor(color(R.color.text_dim))
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        val profGroup = ChipGroup(this).apply { isSingleSelection = true }
+        store.soundProfiles().forEach { prof ->
+            profGroup.addView(Chip(this).apply {
+                text = prof.name
+                isCheckable = true
+                isChecked = working.activeSoundProfileName == prof.name
+                setOnClickListener {
+                    working = working.copy(
+                        soundMasterVolume = prof.masterVolume,
+                        soundVolumes = prof.volumes,
+                        soundStyle = prof.style,
+                        soundCategory = prof.category,
+                        soundAssignments = prof.assignments,
+                        activeSoundProfileName = prof.name,
+                    )
+                    store.save(working)
+                    soundEngine.play(CursorSoundEvent.TASK_COMPLETE, working, forcePreview = true, profileOverride = prof)
+                    renderEvents()
+                }
+            })
+        }
+        ctrl.addView(profGroup)
 
         val volHead = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -170,7 +230,7 @@ class CursorSoundPreviewActivity : AppCompatActivity() {
         root.addView(ctrlCard)
 
         root.addView(TextView(this).apply {
-            text = "ALL 20 SOUND EVENTS"
+            text = "ALL 20 SOUND EVENTS & PER-ACTION SLOTS"
             typeface = display
             textSize = 11f
             letterSpacing = 0.12f
@@ -189,8 +249,10 @@ class CursorSoundPreviewActivity : AppCompatActivity() {
     private fun renderEvents() {
         listContainer.removeAllViews()
         val mono = ResourcesCompat.getFont(this, R.font.jetbrains_mono)
+        val variants = CursorSoundEvent.ASSIGNMENT_VARIANTS
         CursorSoundEvent.entries.forEach { ev ->
             val hasCustom = soundEngine.hasCustomSound(ev)
+            val currentSlot = working.soundAssignments[ev.id] ?: variants.first()
             val c = card().apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) } }
             val b = body(c)
 
@@ -208,16 +270,29 @@ class CursorSoundPreviewActivity : AppCompatActivity() {
                 setTextColor(color(R.color.text))
             })
             labelCol.addView(TextView(this).apply {
-                text = "${ev.id} · ${ev.durationMs}ms · ${ev.freqStartHz.toInt()}→${ev.freqEndHz.toInt()} Hz"
+                text = "${ev.id} · p${ev.priority} · ${ev.durationMs}ms · $currentSlot"
                 typeface = mono
                 textSize = 10f
                 setTextColor(color(R.color.text_dim))
             })
             topRow.addView(labelCol)
+            topRow.addView(outlinedBtn(currentSlot.take(2)) {
+                val nextIdx = (variants.indexOf(currentSlot) + 1) % variants.size
+                val nextSlot = variants[nextIdx]
+                val updated = working.soundAssignments.toMutableMap().apply { put(ev.id, nextSlot) }
+                working = working.copy(soundAssignments = updated)
+                store.save(working)
+                soundEngine.play(ev, working, forcePreview = true)
+                renderEvents()
+            }.apply {
+                contentDescription = "Cycle sound slot for ${ev.label}"
+                layoutParams = LinearLayout.LayoutParams(dp(50), dp(48)).apply { marginEnd = dp(4) }
+                setPadding(0, 0, 0, 0)
+            })
             topRow.addView(tonalBtn("Play") {
                 soundEngine.play(ev, working, forcePreview = true)
             }.apply {
-                layoutParams = LinearLayout.LayoutParams(dp(64), dp(48)).apply { marginEnd = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(dp(60), dp(48)).apply { marginEnd = dp(4) }
                 setPadding(0, 0, 0, 0)
             })
             topRow.addView(outlinedBtn(if (hasCustom) "Reset" else "Import") {
@@ -229,7 +304,7 @@ class CursorSoundPreviewActivity : AppCompatActivity() {
                     audioPicker.launch(arrayOf("audio/*"))
                 }
             }.apply {
-                layoutParams = LinearLayout.LayoutParams(dp(72), dp(48))
+                layoutParams = LinearLayout.LayoutParams(dp(70), dp(48))
                 setPadding(0, 0, 0, 0)
             })
             b.addView(topRow)

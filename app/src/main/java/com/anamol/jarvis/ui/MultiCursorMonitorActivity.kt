@@ -14,6 +14,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.anamol.jarvis.R
 import com.anamol.jarvis.cursor.CursorConfig
+import com.anamol.jarvis.cursor.CursorOverlayController
+import com.anamol.jarvis.cursor.CursorShape
 import com.anamol.jarvis.cursor.CursorStore
 import com.anamol.jarvis.orb.OrbConfig
 import com.anamol.jarvis.tasks.OrchestratedStatus
@@ -95,6 +97,31 @@ class MultiCursorMonitorActivity : AppCompatActivity() {
             startActivity(Intent(this, CursorDiagnosticsActivity::class.java))
         }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
         sumBody.addView(extraRow)
+
+        val partCRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        partCRow.addView(tonalBtn("Settings A–K") {
+            startActivity(Intent(this, CursorSettingsActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        partCRow.addView(outlinedBtn("Testing Lab") {
+            startActivity(Intent(this, CursorTestingLabActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        partCRow.addView(outlinedBtn("History") {
+            startActivity(Intent(this, CursorTaskHistoryActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+        sumBody.addView(partCRow)
+
+        sumBody.addView(outlinedBtn("Emergency Stop All") {
+            val stopped = CursorOverlayController.activeController?.emergencyStopAll("Monitor Emergency Stop")
+                ?: TaskOrchestrator.emergencyStopAll()
+            android.widget.Toast.makeText(this, "Emergency Stop All ($stopped stopped)", android.widget.Toast.LENGTH_SHORT).show()
+            render()
+        }.apply {
+            setTextColor(color(R.color.danger))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) }
+        })
         root.addView(sumCard)
 
         root.addView(sectionHeader("Assigned Palette"))
@@ -149,11 +176,15 @@ class MultiCursorMonitorActivity : AppCompatActivity() {
         val tasks = TaskOrchestrator.snapshot()
         val active = tasks.filter { it.status == OrchestratedStatus.RUNNING || it.status == OrchestratedStatus.QUEUED }
 
+        val multiMgr = CursorOverlayController.activeController?.manager?.multi
+        val locksCount = multiMgr?.activeLocks()?.size ?: 0
+        val handoffCount = multiMgr?.handoffHistory()?.size ?: 0
+
         summaryText.text = buildString {
             append("Master Overlay: ${if (cfg.masterEnabled && cfg.externalOverlayEnabled) "Enabled" else "Disabled"}\n")
-            append("Quality Mode:   ${cfg.quality.label}\n")
+            append("Quality Mode:   ${cfg.quality.label} · Conflicts: ${if (cfg.conflictDetectionEnabled) "Guarded" else "Off"}\n")
             append("Max Cursors:    ${cfg.visualCursorCount} task-bound pointers\n")
-            append("Active Now:     ${active.size} running/queued")
+            append("Active Now:     ${active.size} running/queued · Locks: $locksCount · Handoffs: $handoffCount")
         }
 
         cursorList.removeAllViews()
@@ -192,9 +223,6 @@ class MultiCursorMonitorActivity : AppCompatActivity() {
                 setTextColor(color(R.color.text_dim))
             })
             row.addView(col)
-            if (t.status == OrchestratedStatus.RUNNING || t.status == OrchestratedStatus.QUEUED) {
-                row.addView(outlinedBtn("Cancel") { TaskOrchestrator.cancel(t.taskId) })
-            }
             b.addView(row)
             b.addView(TextView(this).apply {
                 text = "${t.taskId} · ${t.status.label} · ${t.executionPath.label} · ${t.durationMs} ms · ${t.progressPct}%"
@@ -203,6 +231,43 @@ class MultiCursorMonitorActivity : AppCompatActivity() {
                 setTextColor(color(if (t.status == OrchestratedStatus.FAILED) R.color.danger else R.color.accent_silver))
                 setPadding(0, dp(6), 0, 0)
             })
+            if (t.status == OrchestratedStatus.RUNNING || t.status == OrchestratedStatus.QUEUED || t.status == OrchestratedStatus.PAUSED) {
+                val ctrlRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+                }
+                if (t.status == OrchestratedStatus.PAUSED) {
+                    ctrlRow.addView(tonalBtn("Resume") {
+                        TaskOrchestrator.resume(t.taskId)
+                        CursorOverlayController.activeController?.manager?.multi?.resumeTask(t.taskId)
+                        render()
+                    }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+                } else {
+                    ctrlRow.addView(tonalBtn("Pause") {
+                        TaskOrchestrator.pause(t.taskId)
+                        CursorOverlayController.activeController?.manager?.multi?.pauseTask(t.taskId)
+                        render()
+                    }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+                }
+                ctrlRow.addView(outlinedBtn("Handoff") {
+                    val nextAgent = if (t.assignedAgent == "Research Agent") "File Agent" else "Research Agent"
+                    val nextColor = if (nextAgent == "File Agent") "#E4E4E7" else "#8B5CF6"
+                    TaskOrchestrator.handoff(t.taskId, nextAgent, nextColor)
+                    CursorOverlayController.activeController?.manager?.multi?.handoffTask(
+                        taskId = t.taskId,
+                        toAgentName = nextAgent,
+                        toCursorColorHex = nextColor,
+                        toShape = CursorShape.RING,
+                    )
+                    render()
+                }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+                ctrlRow.addView(outlinedBtn("Cancel") {
+                    TaskOrchestrator.cancel(t.taskId)
+                    CursorOverlayController.activeController?.manager?.multi?.cancelTask(t.taskId)
+                    render()
+                }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+                b.addView(ctrlRow)
+            }
             cursorList.addView(c)
         }
     }

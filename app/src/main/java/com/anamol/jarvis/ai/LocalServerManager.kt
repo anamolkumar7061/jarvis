@@ -34,6 +34,7 @@ class LocalServerManager(context: Context, private val settings: Settings) {
     }
 
     /** Asks Termux to run the start script. The script itself refuses to start a second server. */
+    @android.annotation.SuppressLint("SdCardPath") // Termux RunCommandService requires Termux's own package path
     fun requestStart(): StartResult {
         val result = when {
             !settings.localServerAutoStart -> StartResult.DISABLED

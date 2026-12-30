@@ -308,4 +308,12 @@
     <string name="disable_orb_animations">ऑर्ब एनीमेशन बंद करें (बैटरी बचाएं)</string>
     <string name="saved_orbs_title">सहेजे गए कस्टम ऑर्ब</string>
     <string name="no_saved_orbs">अभी कोई सहेजा गया ऑर्ब प्रीसेट नहीं है।</string>
+    <string name="cursor_settings_title">कर्सर सेटिंग्स (A–K)</string>
+    <string name="cursor_settings_sub">दिखावट, गति, साउंड पैक, मल्टी-कर्सर, मेमोरी, रीप्ले और रिकवरी</string>
+    <string name="cursor_lab_title">कर्सर टेस्टिंग लैब</string>
+    <string name="cursor_lab_sub">लाइव टेलीमेट्री सैंडबॉक्स और 9 इंटरैक्टिव इंजन टेस्ट</string>
+    <string name="cursor_recording_title">कर्सर रिकॉर्डिंग और रीप्ले</string>
+    <string name="cursor_recording_sub">उपयोगकर्ता-नियंत्रित फ्लो कैप्चर, गोपनीयता रीडैक्शन और सुरक्षित सिमेंटिक रीप्ले</string>
+    <string name="cursor_history_title">कर्सर कार्य इतिहास</string>
+    <string name="cursor_history_sub">कार्य टाइमलाइन, क्रिया संख्या, विफलताएं, रिकवरी और JSON निर्यात</string>
 </resources>

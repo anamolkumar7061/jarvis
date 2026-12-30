@@ -13,12 +13,13 @@ data class CursorMoveCommand(
     val state: CursorActionState,
     val label: String,
     val token: Long,
+    val path: CursorPlannedPath? = null,
 )
 
 /**
- * Component #3 — Cursor Movement Engine.
- * Handles cubic easing interpolation, viewport boundary clamping, normalized↔pixel conversion,
- * adaptive distance-scaled durations, FIFO move queue, duplicate rejection, and cancellation tokens.
+ * Component #3 — Cursor Movement Engine (PART B upgraded).
+ * Handles easing curves, smart Bezier pathfinding ([CursorPathfinder]), viewport boundary clamping,
+ * normalized↔pixel conversion, distance-scaled durations, FIFO move queue, dedup, and cancel tokens.
  */
 class CursorMovementEngine {
 
@@ -54,7 +55,36 @@ class CursorMovementEngine {
         return (px / size).coerceIn(0f, 1f)
     }
 
-    /** Computes duration scaled gently by distance for ADAPTIVE mode, or fixed mode duration otherwise. */
+    /** Plans a boundary-clamped smart movement path factoring target size, UI context, and profile. */
+    fun planPath(
+        fromX: Float,
+        fromY: Float,
+        toX: Float,
+        toY: Float,
+        viewportW: Float,
+        viewportH: Float,
+        config: CursorConfig,
+        profile: CursorMovementProfile? = null,
+        targetWidthPx: Float = 120f,
+        targetHeightPx: Float = 64f,
+        hasDialogOrPopup: Boolean = false,
+        pathStyleOverride: CursorPathStyle? = null,
+    ): CursorPlannedPath = CursorPathfinder.plan(
+        startX = fromX,
+        startY = fromY,
+        rawTargetX = toX,
+        rawTargetY = toY,
+        viewportW = viewportW,
+        viewportH = viewportH,
+        pathStyle = pathStyleOverride ?: config.pathStyle,
+        profile = profile,
+        targetWidthPx = targetWidthPx,
+        targetHeightPx = targetHeightPx,
+        hasDialogOrPopup = hasDialogOrPopup,
+        baseDurationMs = config.effectiveMoveDurationMs(),
+    )
+
+    /** Computes duration scaled gently by distance for ADAPTIVE/profile modes, or fixed mode duration. */
     fun computeDurationMs(
         fromX: Float,
         fromY: Float,
@@ -72,7 +102,7 @@ class CursorMovementEngine {
             CursorMovementMode.PRECISION -> (base * 1.25f).toLong().coerceIn(80L, 1200L)
             CursorMovementMode.ADAPTIVE -> {
                 val factor = (dist / 420f).coerceIn(0.45f, 1.85f)
-                (base * factor).toLong().coerceIn(28L, 900L)
+                (base * factor * config.pathStyle.durationMultiplier).toLong().coerceIn(20L, 900L)
             }
             else -> base.coerceIn(16L, 1200L)
         }
@@ -84,27 +114,17 @@ class CursorMovementEngine {
         return when (mode) {
             CursorMovementMode.INSTANT -> 1f
             CursorMovementMode.LINEAR -> t
-            CursorMovementMode.FAST_EASE -> 1f - (1f - t).pow(3f) // cubic out
+            CursorMovementMode.FAST_EASE -> 1f - (1f - t).pow(3f)
             CursorMovementMode.SMOOTH_BEZIER -> {
-                // Smoothstep / cubic ease-in-out
                 if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).pow(3f) * 0.5f
             }
-            CursorMovementMode.PRECISION -> {
-                // Quintic out for crisp slow settle on targets
-                1f - (1f - t).pow(5f)
-            }
-            CursorMovementMode.WORD_STEP -> {
-                // Quick snap with soft landing
-                1f - (1f - t).pow(4f)
-            }
-            CursorMovementMode.ADAPTIVE -> {
-                // Balanced cubic out-in
-                1f - (1f - t).pow(3f)
-            }
+            CursorMovementMode.PRECISION -> 1f - (1f - t).pow(5f)
+            CursorMovementMode.WORD_STEP -> 1f - (1f - t).pow(4f)
+            CursorMovementMode.ADAPTIVE -> 1f - (1f - t).pow(3f)
         }
     }
 
-    /** Interpolates between start and target using [mode]'s easing curve. */
+    /** Interpolates between start and target using [mode]'s easing curve (or [plannedPath] if provided). */
     fun interpolate(
         startX: Float,
         startY: Float,
@@ -112,7 +132,13 @@ class CursorMovementEngine {
         targetY: Float,
         progress: Float,
         mode: CursorMovementMode,
+        plannedPath: CursorPlannedPath? = null,
+        viewportW: Float = 1080f,
+        viewportH: Float = 2400f,
     ): Pair<Float, Float> {
+        if (plannedPath != null) {
+            return CursorPathfinder.evaluate(plannedPath, progress, viewportW, viewportH)
+        }
         val e = ease(progress, mode)
         return (startX + (targetX - startX) * e) to (startY + (targetY - startY) * e)
     }
@@ -132,6 +158,7 @@ class CursorMovementEngine {
         state: CursorActionState,
         label: String,
         dedupEpsilonPx: Float = 2f,
+        plannedPath: CursorPlannedPath? = null,
     ): CursorMoveCommand? {
         val cx = clampX(rawX, viewportW)
         val cy = clampY(rawY, viewportH)
@@ -148,8 +175,8 @@ class CursorMovementEngine {
             state = state,
             label = label,
             token = tokenGen.getAndIncrement(),
+            path = plannedPath,
         )
-        // Bound queue size to prevent unbounded backlog on rapid drags/events.
         while (queue.size >= MAX_QUEUE) queue.removeFirst()
         queue.addLast(cmd)
         lastEnqueuedX = cx

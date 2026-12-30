@@ -19,9 +19,12 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Upgraded Multi-Cursor renderer (v0.6.1).
- * Uses [CursorMovementEngine] for eased curve interpolation and [CursorAnimationEngine] for
- * smooth spawn/fade-out lifecycle, word highlight boxes, drag tethers, and zero idle frame loops.
+ * Upgraded Multi-Cursor renderer (v0.6.1 + PART B).
+ * Uses [CursorMovementEngine] + [CursorPathfinder] for smooth accelerated/decelerated Bezier
+ * interpolation, [CursorAnimationEngine] for zero-loop lifecycle fades, distinct interaction
+ * animations (Single Click pulse, Double Click dual ring, Long Press progress arc, Scroll chevron,
+ * Typing keystroke bar, Drag tether, Text Selection highlight, Hover ring), 6 Shapes + 11 Styles,
+ * per-cursor multi-cursor identities, and hardware-accelerated zero-idle-loop rendering.
  */
 class CursorOverlayView @JvmOverloads constructor(
     context: Context,
@@ -55,7 +58,7 @@ class CursorOverlayView @JvmOverloads constructor(
     private val perfController = CursorPerformanceController()
 
     private class TrailPoint(var x: Float = 0f, var y: Float = 0f, var alpha: Float = 0f, var color: Int = Color.WHITE)
-    private class ClickRing(var x: Float = 0f, var y: Float = 0f, var progress: Float = 2f, var color: Int = Color.WHITE)
+    private class ClickRing(var x: Float = 0f, var y: Float = 0f, var progress: Float = 2f, var color: Int = Color.WHITE, var delaySec: Float = 0f)
     private class Particle(var x: Float = 0f, var y: Float = 0f, var vx: Float = 0f, var vy: Float = 0f, var life: Float = 0f, var color: Int = Color.WHITE)
     private class TaskCursorState(
         var x: Float,
@@ -64,7 +67,13 @@ class CursorOverlayView @JvmOverloads constructor(
         var targetY: Float,
         var color: Int,
         var label: String,
+        var agentName: String = "",
+        var shape: CursorShape = CursorShape.CLASSIC_POINTER,
+        var style: CursorStyle = CursorStyle.FUTURISTIC_AI,
         var status: CursorActionState,
+        var sizeScale: Float = 1.0f,
+        var visible: Boolean = true,
+        var progressPct: Int = 0,
         var merging: Boolean = false,
     )
 
@@ -77,16 +86,22 @@ class CursorOverlayView @JvmOverloads constructor(
     private var moveElapsedMs = 0L
     private var moveDurationMs = 200L
     private var moveMode: CursorMovementMode = CursorMovementMode.ADAPTIVE
+    private var activePlannedPath: CursorPlannedPath? = null
     private var isMoving = false
 
     private var teleportFlash = 0f
+    private var clickPulse = 0f
+    private var longPressTimer = 0f
+    private var scrollTimer = 0f
+    private var scrollDir = "down"
+    private var typingTimer = 0f
     private var pulsePhase = 0f
     private var lastFrameMs = SystemClock.uptimeMillis()
 
     // Task-driven secondary cursors (keyed by cursorId). NEVER continuously orbit!
     private val taskCursors = LinkedHashMap<String, TaskCursorState>()
 
-    // Pre-allocated ring buffers.
+    // Pre-allocated ring buffers (zero per-frame heap allocations).
     private val trail = Array(MAX_TRAIL) { TrailPoint() }
     private var trailHead = 0
     private val rings = Array(MAX_RINGS) { ClickRing() }
@@ -122,7 +137,7 @@ class CursorOverlayView @JvmOverloads constructor(
 
     private fun reloadCustomBitmap() {
         val fileName = config.customImageFile
-        if (config.style != CursorStyle.CUSTOM || fileName.isBlank()) {
+        if ((config.style != CursorStyle.CUSTOM && config.shape != CursorShape.CUSTOM_IMAGE) || fileName.isBlank()) {
             loadedCustomFile = ""
             customBitmap = null
             return
@@ -144,19 +159,36 @@ class CursorOverlayView @JvmOverloads constructor(
 
     fun setDragAnchor(x: Float?, y: Float?) {
         animator.setDragAnchor(x, y)
+        if (x != null && y != null && config.showRipple) {
+            spawnRing(x, y, config.secondaryColor())
+        }
         invalidate()
     }
 
+    fun releaseDrag(x: Float = primaryX, y: Float = primaryY) {
+        animator.setDragAnchor(null, null)
+        if (config.showRipple) spawnRing(x, y, config.glowColor())
+        spawnBurst(x, y, 8, config.glowColor())
+        setState(CursorActionState.COMPLETED, "Drag Released")
+    }
+
     fun startFadeOut(durationMs: Long) {
-        animator.startFadeOut(durationMs)
+        val effectiveFade = if (config.showFadeTransition) durationMs else 50L
+        animator.startFadeOut(effectiveFade)
         invalidate()
     }
 
     fun resetEffects() {
         isMoving = false
+        activePlannedPath = null
+        clickPulse = 0f
+        longPressTimer = 0f
+        scrollTimer = 0f
+        typingTimer = 0f
+        teleportFlash = 0f
         taskCursors.clear()
         trail.forEach { it.alpha = 0f }
-        rings.forEach { it.progress = 2f }
+        rings.forEach { it.progress = 2f; it.delaySec = 0f }
         particles.forEach { it.life = 0f }
         animator.resetImmediate()
         actionState = CursorActionState.IDLE
@@ -178,16 +210,39 @@ class CursorOverlayView @JvmOverloads constructor(
             val tx = movementEngine.clampX(d.targetXNorm * w, w)
             val ty = movementEngine.clampY(d.targetYNorm * h, h)
             val col = OrbConfig.safeParseColor(d.colorHex, 0xFF3B82F6.toInt())
+            val resolvedShape = d.shape ?: CursorShape.CLASSIC_POINTER
+            val resolvedStyle = d.style ?: resolvedShape.defaultStyle
             val existing = taskCursors[d.cursorId]
             if (existing == null) {
-                taskCursors[d.cursorId] = TaskCursorState(primaryX, primaryY, tx, ty, col, d.label, d.status, merging = false)
+                taskCursors[d.cursorId] = TaskCursorState(
+                    x = primaryX,
+                    y = primaryY,
+                    targetX = tx,
+                    targetY = ty,
+                    color = col,
+                    label = d.label,
+                    agentName = d.agentName,
+                    shape = resolvedShape,
+                    style = resolvedStyle,
+                    status = d.status,
+                    sizeScale = d.sizeScale.coerceIn(0.55f, 1.8f),
+                    visible = d.visible,
+                    progressPct = d.progressPct,
+                    merging = d.status == CursorActionState.COMPLETED || d.status == CursorActionState.CANCELLED,
+                )
             } else {
                 existing.targetX = tx
                 existing.targetY = ty
                 existing.color = col
                 existing.label = d.label
+                existing.agentName = d.agentName
+                existing.shape = resolvedShape
+                existing.style = resolvedStyle
                 existing.status = d.status
-                existing.merging = false
+                existing.sizeScale = d.sizeScale.coerceIn(0.55f, 1.8f)
+                existing.visible = d.visible
+                existing.progressPct = d.progressPct
+                existing.merging = d.status == CursorActionState.COMPLETED || d.status == CursorActionState.CANCELLED
             }
         }
 
@@ -200,17 +255,18 @@ class CursorOverlayView @JvmOverloads constructor(
         }
 
         tasks.firstOrNull { it.isPrimary }?.let { primary ->
+            val pLabel = if (primary.progressPct in 1..99) "${primary.label} (${primary.progressPct}%)" else primary.label
             moveTo(
                 movementEngine.clampX(primary.targetXNorm * w, w),
                 movementEngine.clampY(primary.targetYNorm * h, h),
                 primary.status,
-                primary.label,
+                pLabel,
             )
         }
         invalidate()
     }
 
-    /** Moves the authoritative pointer purposefully along [mode]'s easing curve toward ([x], [y]). */
+    /** Moves the authoritative pointer purposefully along [plannedPath] / [mode]'s easing curve toward ([x], [y]). */
     fun moveTo(
         x: Float,
         y: Float,
@@ -218,6 +274,7 @@ class CursorOverlayView @JvmOverloads constructor(
         label: String = state.label,
         durationMs: Long = config.effectiveMoveDurationMs(),
         mode: CursorMovementMode = config.movementMode,
+        plannedPath: CursorPlannedPath? = null,
     ) {
         val w = width.takeIf { it > 0 }?.toFloat() ?: 720f
         val h = height.takeIf { it > 0 }?.toFloat() ?: 1280f
@@ -229,11 +286,12 @@ class CursorOverlayView @JvmOverloads constructor(
         lastFrameMs = SystemClock.uptimeMillis()
 
         if ((config.teleportTransitions || mode == CursorMovementMode.INSTANT) && hypot(cx - primaryX, cy - primaryY) > 120f) {
-            spawnRing(primaryX, primaryY, config.glowColor())
+            if (config.showRipple) spawnRing(primaryX, primaryY, config.glowColor())
             primaryX = cx
             primaryY = cy
             targetX = cx
             targetY = cy
+            activePlannedPath = null
             isMoving = false
             teleportFlash = 1f
             spawnBurst(cx, cy, 6, config.primaryColor())
@@ -245,22 +303,71 @@ class CursorOverlayView @JvmOverloads constructor(
             moveElapsedMs = 0L
             moveDurationMs = durationMs.coerceIn(16L, 1200L)
             moveMode = mode
+            activePlannedPath = plannedPath
             isMoving = hypot(cx - primaryX, cy - primaryY) > 0.5f
         }
         invalidate()
     }
 
-    fun triggerClick(x: Float = targetX, y: Float = targetY, doubleClick: Boolean = false, label: String = "") {
+    fun triggerClick(
+        x: Float = targetX,
+        y: Float = targetY,
+        doubleClick: Boolean = false,
+        label: String = "",
+        plannedPath: CursorPlannedPath? = null,
+    ) {
         val w = width.takeIf { it > 0 }?.toFloat() ?: 720f
         val h = height.takeIf { it > 0 }?.toFloat() ?: 1280f
         val cx = movementEngine.clampX(x, w)
         val cy = movementEngine.clampY(y, h)
-        moveTo(cx, cy, if (doubleClick) CursorActionState.DOUBLE_CLICKING else CursorActionState.CLICKING, label.ifBlank { actionState.label }, durationMs = (config.effectiveMoveDurationMs() * 0.65f).toLong().coerceAtLeast(16L))
+        moveTo(
+            cx,
+            cy,
+            if (doubleClick) CursorActionState.DOUBLE_CLICKING else CursorActionState.CLICKING,
+            label.ifBlank { actionState.label },
+            durationMs = (config.effectiveMoveDurationMs() * 0.65f).toLong().coerceAtLeast(16L),
+            plannedPath = plannedPath,
+        )
+        if (config.showClickPulse) clickPulse = 1f
         if (config.showRipple) {
-            spawnRing(cx, cy, config.primaryColor())
-            if (doubleClick) spawnRing(cx, cy, config.glowColor())
+            spawnRing(cx, cy, config.primaryColor(), delaySec = 0f)
+            if (doubleClick) {
+                spawnRing(cx, cy, config.glowColor(), delaySec = 0.14f)
+            }
         }
-        spawnBurst(cx, cy, if (doubleClick) 12 else 8, config.primaryColor())
+        spawnBurst(cx, cy, ((if (doubleClick) 12 else 7) * config.effectIntensity).toInt(), config.primaryColor())
+        invalidate()
+    }
+
+    fun triggerLongPress(x: Float = targetX, y: Float = targetY, label: String = "Long Press") {
+        val w = width.takeIf { it > 0 }?.toFloat() ?: 720f
+        val h = height.takeIf { it > 0 }?.toFloat() ?: 1280f
+        val cx = movementEngine.clampX(x, w)
+        val cy = movementEngine.clampY(y, h)
+        moveTo(cx, cy, CursorActionState.LONG_PRESSING, label)
+        longPressTimer = 1f
+        if (config.showRipple) spawnRing(cx, cy, config.secondaryColor())
+        invalidate()
+    }
+
+    fun triggerScroll(x: Float = targetX, y: Float = targetY, direction: String = "down", label: String = "Scrolling…") {
+        val w = width.takeIf { it > 0 }?.toFloat() ?: 720f
+        val h = height.takeIf { it > 0 }?.toFloat() ?: 1280f
+        val cx = movementEngine.clampX(x, w)
+        val cy = movementEngine.clampY(y, h)
+        scrollDir = direction
+        scrollTimer = 1f
+        moveTo(cx, cy, CursorActionState.SCROLLING, label)
+        invalidate()
+    }
+
+    fun triggerTyping(x: Float = targetX, y: Float = targetY, label: String = "Typing…") {
+        val w = width.takeIf { it > 0 }?.toFloat() ?: 720f
+        val h = height.takeIf { it > 0 }?.toFloat() ?: 1280f
+        val cx = movementEngine.clampX(x, w)
+        val cy = movementEngine.clampY(y, h)
+        typingTimer = 1f
+        moveTo(cx, cy, CursorActionState.TYPING, label)
         invalidate()
     }
 
@@ -269,24 +376,25 @@ class CursorOverlayView @JvmOverloads constructor(
         actionLabel = label
         if (state != CursorActionState.IDLE) animator.onKeepVisible()
         if (state == CursorActionState.COMPLETED) {
+            if (config.showClickPulse) clickPulse = 0.7f
             if (config.showRipple) spawnRing(primaryX, primaryY, 0xFF10B981.toInt())
-            spawnBurst(primaryX, primaryY, 10, 0xFF10B981.toInt())
+            spawnBurst(primaryX, primaryY, (10 * config.effectIntensity).toInt(), 0xFF10B981.toInt())
         } else if (state == CursorActionState.ERROR) {
             if (config.showRipple) spawnRing(primaryX, primaryY, 0xFF64748B.toInt())
         }
         invalidate()
     }
 
-    private fun spawnRing(x: Float, y: Float, color: Int) {
+    private fun spawnRing(x: Float, y: Float, color: Int, delaySec: Float = 0f) {
         val r = rings[ringHead]
-        r.x = x; r.y = y; r.progress = 0f; r.color = color
+        r.x = x; r.y = y; r.progress = 0f; r.color = color; r.delaySec = delaySec
         ringHead = (ringHead + 1) % MAX_RINGS
     }
 
     private fun spawnBurst(x: Float, y: Float, requested: Int, color: Int) {
         val maxAllowed = perfController.particleBudget(config, performanceMode)
-        val count = requested.coerceAtMost(maxAllowed / 2 + 2)
-        if (config.particleDensity <= 0.05f || count <= 0 || maxAllowed <= 0) return
+        val count = requested.coerceIn(0, maxAllowed / 2 + 2)
+        if (config.particleDensity <= 0.05f || config.effectIntensity <= 0.05f || count <= 0 || maxAllowed <= 0) return
         for (i in 0 until count) {
             val angle = (i * 2.0 * PI / count) + (SystemClock.uptimeMillis() % 100) * 0.05
             val speed = 60f + (i % 4) * 32f
@@ -327,13 +435,24 @@ class CursorOverlayView @JvmOverloads constructor(
         if (isMoving) {
             moveElapsedMs += dtMs
             val progress = (moveElapsedMs.toFloat() / moveDurationMs.toFloat()).coerceIn(0f, 1f)
-            val (nx, ny) = movementEngine.interpolate(moveStartX, moveStartY, targetX, targetY, progress, moveMode)
+            val (nx, ny) = movementEngine.interpolate(
+                moveStartX,
+                moveStartY,
+                targetX,
+                targetY,
+                progress,
+                moveMode,
+                plannedPath = activePlannedPath,
+                viewportW = width.toFloat(),
+                viewportH = height.toFloat(),
+            )
             primaryX = nx
             primaryY = ny
             if (progress >= 1f) {
                 primaryX = targetX
                 primaryY = targetY
                 isMoving = false
+                activePlannedPath = null
             } else {
                 activeEffects = true
             }
@@ -344,7 +463,7 @@ class CursorOverlayView @JvmOverloads constructor(
         if (effectiveAlpha <= 0.005f && !keepAliveInPlayground && taskCursors.isEmpty()) return
 
         val moved = hypot(primaryX - prevX, primaryY - prevY)
-        val effectiveTrailLen = perfController.trailScale(config, performanceMode)
+        val effectiveTrailLen = perfController.trailScale(config, performanceMode) * config.effectIntensity.coerceAtMost(1.25f)
         if (moved > 1.5f && effectiveTrailLen > 0.02f) {
             val tp = trail[trailHead]
             tp.x = primaryX; tp.y = primaryY; tp.alpha = 1f; tp.color = config.trailColor()
@@ -358,25 +477,42 @@ class CursorOverlayView @JvmOverloads constructor(
             teleportFlash = (teleportFlash - dt * 3.5f).coerceAtLeast(0f)
             if (teleportFlash > 0.01f) activeEffects = true
         }
+        if (clickPulse > 0f) {
+            clickPulse = (clickPulse - dt * 4.5f).coerceAtLeast(0f)
+            if (clickPulse > 0.01f) activeEffects = true
+        }
+        if (longPressTimer > 0f) {
+            longPressTimer = (longPressTimer - dt * 1.45f).coerceAtLeast(0f)
+            if (longPressTimer > 0.01f) activeEffects = true
+        }
+        if (scrollTimer > 0f) {
+            scrollTimer = (scrollTimer - dt * 2.2f).coerceAtLeast(0f)
+            if (scrollTimer > 0.01f) activeEffects = true
+        }
+        if (typingTimer > 0f) {
+            typingTimer = (typingTimer - dt * 2.5f).coerceAtLeast(0f)
+            if (typingTimer > 0.01f) activeEffects = true
+        }
 
         val alphaMul = (config.transparency * effectiveAlpha * 255f).toInt().coerceIn(0, 255)
         val primary = config.primaryColor()
         val secondary = config.secondaryColor()
         val glow = config.glowColor()
         val density = resources.displayMetrics.density
-        val baseSize = 18f * density * config.sizeScale * animator.scale
+        val pulseScale = 1f - clickPulse * 0.16f
+        val baseSize = 18f * density * config.sizeScale * animator.scale * pulseScale
 
-        // 0. Optional word-navigation highlight box
+        // 0. Word / Text-Selection highlight box
         animator.highlightBox?.let { wb ->
             pillRect.set(wb.left - 4f, wb.top - 2f, wb.right + 4f, wb.bottom + 2f)
-            fillPaint.color = withAlpha(glow, (45f * effectiveAlpha).toInt())
+            fillPaint.color = withAlpha(glow, (45f * effectiveAlpha * config.effectIntensity).toInt().coerceIn(0, 120))
             canvas.drawRoundRect(pillRect, 6f * density, 6f * density, fillPaint)
             strokePaint.strokeWidth = 1.6f * density
             strokePaint.color = withAlpha(glow, (190f * effectiveAlpha).toInt())
             canvas.drawRoundRect(pillRect, 6f * density, 6f * density, strokePaint)
         }
 
-        // 0b. Optional drag tether line
+        // 0b. Drag tether line
         val dragX = animator.dragAnchorX
         val dragY = animator.dragAnchorY
         if (dragX != null && dragY != null) {
@@ -387,26 +523,59 @@ class CursorOverlayView @JvmOverloads constructor(
             canvas.drawCircle(dragX, dragY, 4f * density, fillPaint)
         }
 
-        // 1. Trails
+        // 1. Motion trails
         val trailFade = (1.8f / effectiveTrailLen.coerceAtLeast(0.18f)) * dt
         for (i in 0 until MAX_TRAIL) {
             val tp = trail[i]
             if (tp.alpha <= 0.01f) continue
             activeEffects = true
             tp.alpha = (tp.alpha - trailFade).coerceAtLeast(0f)
-            fillPaint.color = withAlpha(tp.color, (tp.alpha * 110f * config.transparency * effectiveAlpha).toInt())
+            fillPaint.color = withAlpha(tp.color, (tp.alpha * 110f * config.transparency * effectiveAlpha * config.effectIntensity).toInt().coerceIn(0, 180))
             canvas.drawCircle(tp.x, tp.y, (baseSize * 0.20f) * tp.alpha + 1.4f, fillPaint)
         }
 
-        // 2. Click / target rings
+        // 2. Click / Double-click / Target rings
         strokePaint.strokeWidth = (2.4f * density).coerceAtLeast(1.6f)
         for (r in rings) {
             if (r.progress >= 1f) continue
             activeEffects = true
+            if (r.delaySec > 0f) {
+                r.delaySec = (r.delaySec - dt).coerceAtLeast(0f)
+                continue
+            }
             r.progress = (r.progress + dt * 2.6f * config.animationSpeed).coerceAtMost(1f)
             val rad = baseSize * (0.45f + r.progress * 2.0f)
-            strokePaint.color = withAlpha(r.color, ((1f - r.progress) * 205f * config.transparency * effectiveAlpha).toInt())
+            strokePaint.color = withAlpha(r.color, ((1f - r.progress) * 205f * config.transparency * effectiveAlpha * config.effectIntensity).toInt().coerceIn(0, 230))
             canvas.drawCircle(r.x, r.y, rad, strokePaint)
+        }
+
+        // 2b. Long Press progress arc (0..360 deg)
+        if (longPressTimer > 0f) {
+            val sweep = (1f - longPressTimer) * 360f
+            val rad = baseSize * 1.1f
+            pillRect.set(primaryX - rad, primaryY - rad, primaryX + rad, primaryY + rad)
+            strokePaint.strokeWidth = 2.6f * density
+            strokePaint.color = withAlpha(glow, (220f * effectiveAlpha).toInt())
+            canvas.drawArc(pillRect, -90f, sweep, false, strokePaint)
+        }
+
+        // 2c. Scroll directional chevron indicator
+        if (scrollTimer > 0f) {
+            val offset = (1f - scrollTimer) * 18f * density
+            val arrowY = if (scrollDir == "up") primaryY - baseSize - offset else primaryY + baseSize + offset
+            val dirSign = if (scrollDir == "up") -1f else 1f
+            strokePaint.strokeWidth = 2.2f * density
+            strokePaint.color = withAlpha(glow, (220f * scrollTimer * effectiveAlpha).toInt())
+            canvas.drawLine(primaryX - 7f * density, arrowY - 5f * density * dirSign, primaryX, arrowY, strokePaint)
+            canvas.drawLine(primaryX + 7f * density, arrowY - 5f * density * dirSign, primaryX, arrowY, strokePaint)
+        }
+
+        // 2d. Typing keystroke caret indicator
+        if (typingTimer > 0f) {
+            strokePaint.strokeWidth = 2.2f * density
+            strokePaint.color = withAlpha(primary, (230f * typingTimer * effectiveAlpha).toInt())
+            val barY = primaryY + baseSize * 0.9f
+            canvas.drawLine(primaryX - 8f * density, barY, primaryX + 8f * density, barY, strokePaint)
         }
 
         // 3. Particle bursts
@@ -422,7 +591,7 @@ class CursorOverlayView @JvmOverloads constructor(
             canvas.drawCircle(p.x, p.y, (2.2f * density * p.life).coerceAtLeast(1f), fillPaint)
         }
 
-        // 4. Task-assigned Multi-Cursor pointers (independent targets, merge back when done)
+        // 4. Task-assigned Multi-Cursor pointers (independent targets & identity, merge cleanly when done)
         val iter = taskCursors.entries.iterator()
         while (iter.hasNext()) {
             val st = iter.next().value
@@ -437,7 +606,7 @@ class CursorOverlayView @JvmOverloads constructor(
             st.y += (st.targetY - st.y) * factor
             val cMoved = hypot(st.x - cxPrev, st.y - cyPrev)
             val cRem = hypot(st.targetX - st.x, st.targetY - st.y)
-            if (cMoved > 1.8f && effectiveTrailLen > 0.05f) {
+            if (cMoved > 1.8f && effectiveTrailLen > 0.05f && st.visible) {
                 val tp = trail[trailHead]
                 tp.x = st.x; tp.y = st.y; tp.alpha = 0.85f; tp.color = st.color
                 trailHead = (trailHead + 1) % MAX_TRAIL
@@ -447,13 +616,30 @@ class CursorOverlayView @JvmOverloads constructor(
                 continue
             }
             if (cRem > 1.0f || st.merging) activeEffects = true
+            if (!st.visible) continue
+            val cSize = baseSize * 0.82f * st.sizeScale
             if (config.quality.drawGlow && config.glowIntensity > 0.05f) {
                 fillPaint.color = withAlpha(st.color, (48f * config.glowIntensity * config.transparency * effectiveAlpha).toInt().coerceIn(0, 110))
-                canvas.drawCircle(st.x, st.y, baseSize * 0.72f, fillPaint)
+                canvas.drawCircle(st.x, st.y, cSize * 0.78f, fillPaint)
             }
-            drawPointer(canvas, st.x, st.y, baseSize * 0.82f, st.color, st.color, st.color, (alphaMul * 0.92f).toInt(), authoritative = false)
+            val cAlpha = if (st.status == CursorActionState.WAITING) (alphaMul * 0.58f).toInt() else (alphaMul * 0.92f).toInt()
+            drawPointer(
+                canvas,
+                st.x,
+                st.y,
+                cSize,
+                st.color,
+                st.color,
+                st.color,
+                cAlpha,
+                authoritative = false,
+                shapeOverride = st.shape,
+                styleOverride = st.style,
+            )
             if (config.showActionLabels && st.label.isNotBlank() && !st.merging) {
-                drawPill(canvas, st.x + baseSize * 0.55f, st.y + baseSize * 0.45f, st.label.take(26), st.color, density, config.transparency * effectiveAlpha * 0.92f)
+                val prefix = if (st.agentName.isNotBlank() && !st.label.startsWith(st.agentName)) "${st.agentName}: " else ""
+                val secLabel = if (st.progressPct in 1..99) "$prefix${st.label} ${st.progressPct}%" else "$prefix${st.label}"
+                drawPill(canvas, st.x + cSize * 0.55f, st.y + cSize * 0.45f, secLabel.take(28), st.color, density, config.transparency * effectiveAlpha * 0.92f)
             }
         }
 
@@ -464,7 +650,7 @@ class CursorOverlayView @JvmOverloads constructor(
         }
         if (config.showFocusRing && actionState != CursorActionState.IDLE) {
             strokePaint.strokeWidth = 1.4f * density
-            strokePaint.color = withAlpha(glow, (125f * effectiveAlpha).toInt())
+            strokePaint.color = withAlpha(glow, (125f * effectiveAlpha * config.effectIntensity).toInt().coerceIn(0, 220))
             canvas.drawCircle(primaryX, primaryY, baseSize * 0.78f, strokePaint)
         }
         if (config.showPulseOnActive && actionState != CursorActionState.IDLE && isMoving) {
@@ -476,17 +662,17 @@ class CursorOverlayView @JvmOverloads constructor(
             activeEffects = true
         }
         if (config.quality.drawGlow && config.glowIntensity > 0.05f) {
-            fillPaint.color = withAlpha(glow, (55f * config.glowIntensity * config.transparency * effectiveAlpha).toInt().coerceIn(0, 120))
+            fillPaint.color = withAlpha(glow, (55f * config.glowIntensity * config.effectIntensity * config.transparency * effectiveAlpha).toInt().coerceIn(0, 140))
             canvas.drawCircle(primaryX, primaryY, baseSize * (0.95f + teleportFlash * 0.55f), fillPaint)
         }
         drawPointer(canvas, primaryX, primaryY, baseSize, primary, glow, secondary, alphaMul, authoritative = true)
 
-        // 6. Primary status pill
+        // 6. Compact non-intrusive status indicator pill
         if (config.showActionLabels && actionLabel.isNotBlank() && effectiveAlpha > 0.1f) {
             drawPill(canvas, primaryX + baseSize * 0.7f, primaryY + baseSize * 0.65f, actionLabel.take(36), primary, density, config.transparency * effectiveAlpha)
         }
 
-        // Strict zero-idle-loop guarantee: only schedule next frame while actively moving/fading.
+        // Strict zero-idle-loop guarantee: only schedule next frame while actively moving/fading/animating.
         if (activeEffects && isAttachedToWindow) {
             postInvalidateOnAnimation()
         }
@@ -512,10 +698,19 @@ class CursorOverlayView @JvmOverloads constructor(
     private fun drawPointer(
         canvas: Canvas, x: Float, y: Float, size: Float,
         primary: Int, glow: Int, secondary: Int, alpha: Int, authoritative: Boolean,
+        shapeOverride: CursorShape? = null,
+        styleOverride: CursorStyle? = null,
     ) {
         val cPrimary = withAlpha(primary, alpha)
         val cSec = withAlpha(secondary, alpha)
-        when (config.style) {
+        val effectiveShape = shapeOverride ?: config.shape
+        val effectiveStyle = styleOverride ?: config.style
+        val resolvedStyle = if (effectiveShape == CursorShape.SOFT_CIRCLE && effectiveStyle == CursorStyle.CLASSIC) {
+            CursorStyle.PARTICLE
+        } else {
+            effectiveStyle
+        }
+        when (resolvedStyle) {
             CursorStyle.CUSTOM -> {
                 val bmp = customBitmap
                 if (bmp != null) {
@@ -567,8 +762,10 @@ class CursorOverlayView @JvmOverloads constructor(
                 canvas.drawCircle(x, y, size * 0.25f, strokePaint)
             }
             CursorStyle.PARTICLE -> {
+                fillPaint.color = withAlpha(glow, (alpha * 0.35f).toInt())
+                canvas.drawCircle(x, y, size * 0.56f, fillPaint)
                 fillPaint.color = cPrimary
-                canvas.drawCircle(x, y, size * 0.22f, fillPaint)
+                canvas.drawCircle(x, y, size * 0.26f, fillPaint)
                 strokePaint.strokeWidth = 1.5f
                 strokePaint.color = cSec
                 canvas.drawCircle(x, y, size * 0.52f, strokePaint)

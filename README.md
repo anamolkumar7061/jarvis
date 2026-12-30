@@ -32,6 +32,9 @@
 - [H4. v0.5.0 — Performance Engine, Command Brain, Multi-Cursor & Custom Voice APIs](#h4-v050--performance-engine-command-brain-multi-cursor--custom-voice-apis)
 - [H5. v0.6.0 — Hindi-First, Offline-First Master Upgrade](#h5-v060--hindi-first-offline-first-master-upgrade)
 - [H6. v0.6.1 — Complete AI Cursor Engine Rebuild](#h6-v061--complete-ai-cursor-engine-rebuild)
+- [H7. Cursor Engine Part A — Intelligence, Target Detection &amp; Memory](#h7-cursor-engine-part-a--intelligence-target-detection--memory)
+- [H8. Cursor Engine Part B — Movement, Animation, Sound &amp; Visual Experience](#h8-cursor-engine-part-b--movement-animation-sound--visual-experience)
+- [H9. Cursor Engine Part C — Multi-Cursor, Recording, Replay, Recovery &amp; Final Integration](#h9-cursor-engine-part-c--multi-cursor-recording-replay-recovery--final-integration)
 - [I. Installation & First-Run Guide](#i-installation--first-run-guide)
 - [J. Developer & Build Setup](#j-developer--build-setup)
 - [K. Permissions & Security](#k-permissions--security)
@@ -448,6 +451,50 @@ Rebuilt the Cursor Engine under `app/src/main/java/com/anamol/jarvis/cursor/` in
 - **Sound Engine (20 Events × 3 Styles)**: All 20 sound events (`SPAWN`, `MOVE`, `HOVER`, `CLICK`, `DOUBLE_CLICK`, `LONG_PRESS`, `RIGHT_CLICK`, `TYPING`, `WORD_NAV`, `TEXT_SELECTION`, `SCROLL`, `DRAG_START`, `DRAG_MOVE`, `DRAG_RELEASE`, `TASK_START`, `TASK_COMPLETE`, `ERROR`, `HIDE`, `CANCELLED`, `PERMISSION_REQUIRED`) synthesized in `Minimal`, `Digital`, and `Mechanical` palettes with `AudioFocusRequest`, mute toggle, throttling, `stopAll()` cancellation, and SAF custom sound import.
 - **New Screens & Controls**: Added **Cursor Sound Preview** (`CursorSoundPreviewActivity`) and **Cursor Diagnostics** (`CursorDiagnosticsActivity`, including self-check, emergency overlay clear, and privacy-safe logs), plus Word Demo, effect toggles, and speed/timing sliders in **Multi-Cursor Studio**.
 - **Honest Android OS Constraints**: Non-touchable Accessibility overlays (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_IN_SCREEN`) cannot spoof simultaneous multi-touch gestures; secondary cursors represent concurrent non-UI tasks.
+
+---
+
+## H7. Cursor Engine Part A — Intelligence, Target Detection & Memory
+
+Added the modular Part A Intelligence Layer under `app/src/main/java/com/anamol/jarvis/cursor/intelligence/` implementing `CursorAgentInterface` alongside clean Part B (`CursorMovementCommandContract`) and Part C (`PartCEngineContext`) contracts.
+
+- **12-Component Intelligence Architecture**: `CursorIntelligenceManager`, `SmartTargetDetectionEngine`, `TargetPredictionEngine`, `ContextAwarenessEngine`, `PositionTrackingEngine`, `TargetValidationEngine`, `CursorMemoryManager`, `InteractionHistoryManager`, `CursorDecisionEngine`, `CursorTaskContextManager`, `TargetReidentificationEngine`, and `CursorConfidenceManager`, plus `WordNavigationEngine`.
+- **Smart Target Detection & Context Awareness**: Classifies 14 UI element categories (`Button`, `Text Field`, `Search Box`, `Text Label`, `Link`, `Menu`, `List`, `Card`, `Scrollable Area`, `Checkbox`, `Toggle Switch`, `Icon`, `Tab`, `Popup / Dialog`), excludes password/`isAccessibilityDataSensitive`/Jarvis windows, detects app/screen/window/layout/scroll/dialog/IME/orientation/inset changes via `DisplayManager` & `JarvisAccessibilityService`, and invalidates stale coordinates immediately.
+- **Multi-Step Prediction, Validation & Re-Identification**: Splits sequential goals (`"Open Settings and then open Display settings"`), enforces 6-point pre-action checks + sensitive-action confirmation (`SensitiveActions`), runs 4-point post-action verification (dispatch alone does not equal success), and re-identifies moved/scrolled controls by `resourceId`, label, type, and spatial proximity.
+- **Word-by-Word Text Intelligence**: Supports character, word, sentence, and paragraph navigation, cursor placement, range selection, select-all, copy, and editable-guarded paste; explicitly marks proportional fallback bounds as `isExact = false` when third-party apps do not provide API 26+ Accessibility character locations.
+- **Privacy-Filtered Cursor Memory (`CursorMemoryActivity`)**: Remembers reliable control layouts while blocking/scrubbing passwords, OTPs, emails, phone numbers, and typed body text; users can search, edit, delete, clear all, toggle off, or export/import JSON via Android SAF, and inspect live Part A telemetry inside **Cursor Diagnostics**.
+
+---
+
+## H8. Cursor Engine Part B — Movement, Animation, Sound & Visual Experience
+
+Completed the Movement, Animation, Sound & Visual Experience upgrade directly on top of Part A's contracts (`CursorMovementCommandContract`, `WordNavigationEngine`, `PartCEngineContext`).
+
+- **Zero-Lingering 13-State Lifecycle**: `CursorTaskLifecycleManager`, `CursorManager`, and `JarvisAccessibilityService` synchronize `INITIALIZING → ACTIVE → MOVING → INTERACTING → VERIFYING → COMPLETED → HIDING → IDLE` (plus `PAUSED`, `CANCELLED`, `FAILED`, `RECOVERING`, `WAITING_FOR_PERMISSION`). Every task completion or failure stops queued movement and transient audio immediately, holds for `400ms` (`completionHoldMs`), fades smoothly over `200ms` (`fadeOutMs`), detaches the overlay, and resets state to `IDLE`.
+- **Smart Pathfinding (`CursorPathfinder`) & 8 Path Behaviors**: Plans deterministic, boundary-clamped cubic Bezier curves with asymmetric acceleration/deceleration across all 8 `CursorPathStyle` behaviors (`Instant`, `Smooth`, `Fast`, `Very Fast`, `Precision`, `Word-by-Word`, `Natural Human-like`, `Direct Target`), damping overshoot on narrow targets and active dialogs/popups.
+- **7 Movement Profiles + Custom Save/Delete**: Built-in `Professional`, `Fast`, `Precision`, `Natural`, `Developer`, `Silent`, and `Custom` profiles (`CursorMovementProfile`) synced to `CursorStore`, plus user-created custom profile saving and deletion inside **Multi-Cursor Studio**.
+- **Synchronized Interaction Animations**: Distinct visuals for single tap (pulse + ripple), double tap (dual staggered rings), long press (360° progress arc), drag (tether + release burst), scroll (directional chevron), typing (keystroke bar), text selection highlight box, and focus ring. Failed actions render `ERROR` and never play click-success animations or sounds.
+- **5-Mode Word & Text Navigation**: Supports `Char`, `Word`, `Sentence`, `Paragraph`, and `Direct` modes with configurable per-mode speeds, cancels stale word playback immediately if screen layout changes, and respects API 26+ exact bounds vs. honest proportional fallback.
+- **Cursor Appearance Studio & Sound Studio**: Adds 6 shapes (`Classic Pointer`, `Minimal Dot`, `Ring`, `Crosshair`, `Soft Circle`, `Custom Image`), 5 size presets (`Extra Small`–`Custom`), 4 sound categories (`Minimal`, `Digital`, `Mechanical`, `Custom`), per-event sound slot variants (`01`/`02`/`03`), priority gating, epoch-based stale-cue rejection, and Part C per-cursor identity fields (`ManagedCursor` style/scale/sound profile/visibility).
+
+---
+
+## H9. Cursor Engine Part C — Multi-Cursor, Recording, Replay, Recovery & Final Integration
+
+Completed full integration of **PART A (Intelligence)**, **PART B (Movement, Animations & Sound)**, and **PART C (Multi-Cursor, Conflict Detection, Task Handoff, Recording, Replay, Smart Error Recovery, Testing Lab, History & Unified Settings)** into a single unified Cursor Engine inside `CursorManager` and `CursorOverlayController`.
+
+- **Multi-Cursor Coordination, Conflict Detection & Handoff (`MultiCursorManager` + `TaskOrchestrator` + `CursorOverlayView`)**:
+  - Each cursor carries an independent `cursorId`, `taskId`, `agentName`, `colorHex`, `shape`, `style`, `movementState`, `animationState`, `soundProfileName`, `movementProfileName`, `visibility`, `priority`, `dependsOnTaskId`, and `lifecycle`. Completing or cancelling one cursor removes/merges only that cursor while keeping sibling cursors running undisturbed.
+  - **Conflict Detection (`checkAndAcquireInteractionLock`)**: Guards against same-target / overlapping-bounds locks, stale screen coordinates after UI mutations (`notifyScreenMutated`), incompatible concurrent UI mutations, disappeared targets, and pending dependencies, with priority preemption when authorized. Non-rooted Android cannot inject simultaneous physical multi-touch gestures; only one cursor acquires the physical UI lock at a time.
+  - **Agent-to-Agent Task Handoff (`handoffTask`)**: Supports passing context across agents (e.g., `Browser Agent → Research Agent → File Agent → Jarvis`) with post-handoff target validation and ownership rollback if validation fails.
+- **Privacy-Safe Cursor Recording (`CursorRecordingEngine`)**:
+  - Strictly user-controlled (`Start`, `Pause`, `Resume`, `Stop`, `Save`, `Delete`, `Export JSON`, `Import JSON`). Automatically redacts passwords, OTPs, PINs, card numbers, private messages, and sensitive windows (`[REDACTED_SENSITIVE]`).
+- **Safe Semantic Cursor Replay (`CursorReplayEngine`)**:
+  - Never executes blind raw coordinate taps. `prepareReplayPlan` verifies permissions and active app, semantically re-identifies each step via `TargetReidentificationEngine`, validates via `TargetValidationEngine`, and recalculates live coordinates from fresh Accessibility bounds. Supports step-by-step execution, `Pause`, `Resume`, `Stop`, `Restart`, `ReplaySpeedMode` (`Slow`, `Normal`, `Fast`, `Instant`), confirmation gates, and safe halting on unexpected UI changes or missing targets.
+- **Smart Error Recovery (`CursorErrorRecoveryEngine`)**:
+  - Bounded 10-step recovery pipeline across all **14 scenarios** (`TARGET_NOT_FOUND`, `TARGET_MOVED`, `TARGET_DISAPPEARED`, `APP_CHANGED`, `APP_NOT_RESPONDING`, `SCREEN_ROTATED`, `KEYBOARD_OPENED`, `DIALOG_APPEARED`, `ACCESSIBILITY_DISCONNECTED`, `OVERLAY_PERMISSION_UNAVAILABLE`, `ACTION_FAILED`, `TASK_CANCELLED`, `NETWORK_INTERRUPTION`, `RESOURCE_SHORTAGE`), honoring `maxRecoveryRetries` and blocking auto-retry on sensitive actions without explicit user confirmation.
+- **Unified Screens & Emergency Stop All**:
+  - Added **Cursor Settings Dashboard (A–K)** (`CursorSettingsActivity`, with Import/Export Profile JSON, Reset, Save, and Emergency Stop All), **Cursor Testing Lab** (`CursorTestingLabActivity`, 14 live telemetry readouts + 9 interactive tests), **Cursor Recording & Replay** (`CursorRecordingReplayActivity`), and **Cursor Task History** (`CursorTaskHistoryActivity`, complete timelines + JSON export), and upgraded **Multi-Cursor Monitor** and **Cursor Diagnostics** (`Export Logs JSON`, `Clear Logs`, `Pause/Resume/Handoff`).
 
 ---
 

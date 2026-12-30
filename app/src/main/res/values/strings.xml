@@ -246,4 +246,12 @@
     <string name="steps_load_failed">Couldn’t load the recorded steps.</string>
     <string name="no_steps">No steps were recorded for this task.</string>
     <string name="step_of">Step %1$d of %2$d\n\n%3$s</string>
+    <string name="cursor_settings_title">Cursor Settings (A–K)</string>
+    <string name="cursor_settings_sub">Appearance, movement, sound packs, multi-cursor, memory, replay &amp; recovery</string>
+    <string name="cursor_lab_title">Cursor Testing Lab</string>
+    <string name="cursor_lab_sub">Live telemetry sandbox and 9 interactive engine tests</string>
+    <string name="cursor_recording_title">Cursor Recording &amp; Replay</string>
+    <string name="cursor_recording_sub">User-controlled flow capture, privacy redaction, and safe semantic replay</string>
+    <string name="cursor_history_title">Cursor Task History</string>
+    <string name="cursor_history_sub">Task timelines, action counts, failures, recoveries &amp; JSON export</string>
 </resources>

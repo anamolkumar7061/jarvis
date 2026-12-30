@@ -1,5 +1,6 @@
 package com.anamol.jarvis.ui
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
@@ -11,8 +12,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.anamol.jarvis.R
+import com.anamol.jarvis.accessibility.JarvisAccessibilityService
 import com.anamol.jarvis.cursor.CursorOverlayController
 import com.anamol.jarvis.cursor.CursorStore
+import com.anamol.jarvis.cursor.intelligence.CursorIntelligenceManager
+import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -21,17 +25,31 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Cursor Diagnostics screen (v0.6.1).
- * Displays live FSM telemetry, overlay status, performance stats, self-check runner,
- * orphan-overlay emergency clear button, and privacy-safe structured logs.
+ * Cursor Diagnostics screen (v0.6.1 + Part A Intelligence).
+ * Displays live FSM telemetry, overlay status, Part A intelligence/target/memory diagnostics,
+ * self-check runner, orphan-overlay emergency clear button, and privacy-safe structured logs.
  */
 class CursorDiagnosticsActivity : AppCompatActivity() {
 
     private lateinit var store: CursorStore
     private lateinit var telemetryText: TextView
+    private lateinit var intelligenceText: TextView
     private lateinit var selfCheckText: TextView
     private lateinit var logsContainer: LinearLayout
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+    private val exportLogsLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val json = CursorOverlayController.activeController?.manager?.recovery?.exportLogsJson()
+            ?: com.anamol.jarvis.cursor.CursorErrorRecoveryEngine().exportLogsJson()
+        val ok = runCatching {
+            contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            true
+        }.getOrDefault(false)
+        Toast.makeText(this, if (ok) "Exported Cursor logs JSON" else "Export failed", Toast.LENGTH_SHORT).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,7 +149,48 @@ class CursorDiagnosticsActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
         })
         teleBody.addView(btnRow)
+
+        val btnRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        btnRow2.addView(tonalBtn("Export Logs JSON") {
+            exportLogsLauncher.launch("jarvis_cursor_diagnostics.json")
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        btnRow2.addView(outlinedBtn("Clear Logs") {
+            CursorOverlayController.activeController?.manager?.recovery?.clear()
+            Toast.makeText(this, "Diagnostic logs cleared", Toast.LENGTH_SHORT).show()
+            render()
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        btnRow2.addView(outlinedBtn("Testing Lab") {
+            startActivity(Intent(this, CursorTestingLabActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+        teleBody.addView(btnRow2)
         root.addView(teleCard)
+
+        // Part A Intelligence & Target Diagnostics
+        root.addView(sectionHeader("Intelligence & Target Diagnostics (Part A)"))
+        val intelCard = card()
+        val intelBody = body(intelCard)
+        intelligenceText = TextView(this).apply {
+            typeface = mono
+            textSize = 11f
+            setTextColor(color(R.color.text))
+            setLineSpacing(dp(4).toFloat(), 1f)
+        }
+        intelBody.addView(intelligenceText)
+        val intelBtns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        }
+        intelBtns.addView(tonalBtn("Cursor Memory") {
+            startActivity(Intent(this, CursorMemoryActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) } })
+        intelBtns.addView(tonalBtn("Task History") {
+            startActivity(Intent(this, CursorTaskHistoryActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+        intelBody.addView(intelBtns)
+        root.addView(intelCard)
 
         // Privacy-safe structured logs
         root.addView(sectionHeader("Recent Engine Logs (Privacy-Safe)"))
@@ -156,14 +215,35 @@ class CursorDiagnosticsActivity : AppCompatActivity() {
             append("Overlay View:   ${if (snap.overlayAttached) "ATTACHED" else "HIDDEN / DETACHED"}\n")
             append("Active Cursors: ${snap.activeCursorCount} / ${cfg.visualCursorCount}\n")
             append("Queued Moves:   ${snap.queuedMoves}\n")
+            append("Move Profile:   ${cfg.activeMovementProfileName} · Path: ${cfg.pathStyle.label}\n")
             append("Move Mode:      ${snap.movementMode.label} (${snap.speedPreset.label})\n")
+            append("Appearance:     ${cfg.shape.label} / ${cfg.style.displayName} · Size: ${cfg.sizePreset.label} (${String.format(Locale.US, "%.2fx", cfg.sizeScale)})\n")
+            append("Word Speeds:    ${com.anamol.jarvis.cursor.TextNavMode.entries.joinToString(" | ") { "${it.label}:${cfg.textModeSpeedsMs[it.id] ?: it.defaultSpeedMs}ms" }}\n")
             append("Completion:     hold ${cfg.completionHoldMs}ms → fade ${cfg.fadeOutMs}ms\n")
             append("Avg Latency:    ${String.format(Locale.US, "%.1f ms", snap.avgMoveLatencyMs)}\n")
             append("Slow Frames:    ${snap.droppedFramesHint}\n")
-            append("Sound:          ${if (snap.soundMuted) "MUTED" else snap.soundStyle.label}\n")
+            append("Sound Profile:  ${if (snap.soundMuted) "MUTED" else "${cfg.activeSoundProfileName} (${cfg.soundCategory.label} / ${snap.soundStyle.label})"}\n")
             append("Position:       (${snap.primaryX.toInt()}, ${snap.primaryY.toInt()}) in ${snap.viewportWidth}×${snap.viewportHeight}\n")
-            append("Recoveries:     ${snap.recoveryCount}\n")
+            val activeMgr = CursorOverlayController.activeController?.manager
+            append("Recording:      ${activeMgr?.recording?.status?.label ?: "Idle"} · Replay: ${activeMgr?.replay?.state?.label ?: "Idle"}\n")
+            append("Recoveries:     ${snap.recoveryCount} (${activeMgr?.recovery?.lastRecoverySummary ?: "None"})\n")
             append("Last Error:     ${snap.lastError.ifBlank { "None" }}")
+        }
+        val intel = JarvisAccessibilityService.instance?.cursorIntelligence?.diagnostics()
+            ?: CursorIntelligenceManager(this).diagnostics()
+        val ctx = intel.context
+        intelligenceText.text = buildString {
+            append("Active Context: ${ctx.packageName.ifBlank { "No foreground screen" }} (win=${ctx.windowId}, targets=${ctx.targetCount})\n")
+            append("UI Flags:       dialog=${ctx.hasDialogOrPopup} ime=${ctx.isKeyboardVisible} rot=${ctx.rotation} density=${"%.2f".format(ctx.density)}\n")
+            append("Task Context:   ${intel.activeTaskSummary}\n")
+            append("Prediction:     ${intel.lastPredictionSummary}\n")
+            append("Validation:     ${intel.lastValidationSummary}\n")
+            append("Decision:       ${intel.lastDecisionSummary}\n")
+            append("Confidence:     ${String.format(Locale.US, "%.2f", intel.lastConfidenceScore)}\n")
+            append("Re-ID Status:   ${intel.lastReidentificationSummary}\n")
+            append("Cursor Memory:  ${if (intel.memoryEnabled) "ENABLED" else "DISABLED"} (${intel.memoryCount} entries)\n")
+            append("History Count:  ${intel.historyCount}\n")
+            append("Word Nav:       ${intel.wordNavigationSummary}")
         }
         if (selfCheckText.text.isNullOrBlank()) {
             selfCheckText.text = "Self-Check: ${snap.selfCheckSummary}"

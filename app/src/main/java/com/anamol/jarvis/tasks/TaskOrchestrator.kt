@@ -16,6 +16,7 @@ enum class OrchestratedStatus(val label: String) {
     QUEUED("Queued"),
     WAITING_CONFIRMATION("Needs Approval"),
     RUNNING("Running"),
+    PAUSED("Paused"),
     COMPLETED("Completed"),
     FAILED("Failed"),
     CANCELLED("Cancelled"),
@@ -78,12 +79,20 @@ object TaskOrchestrator {
 
     @Synchronized
     fun activeCursorDescriptors(): List<CursorTaskDescriptor> {
-        val active = tasks.filter { it.status == OrchestratedStatus.RUNNING || it.status == OrchestratedStatus.QUEUED }
+        val active = tasks.filter {
+            it.status == OrchestratedStatus.RUNNING ||
+                it.status == OrchestratedStatus.QUEUED ||
+                it.status == OrchestratedStatus.PAUSED
+        }
         return active.mapIndexed { idx, t ->
             val st = when (t.status) {
                 OrchestratedStatus.RUNNING -> if (t.requiresUiLock) CursorActionState.CLICKING else CursorActionState.PROCESSING
+                OrchestratedStatus.PAUSED -> CursorActionState.WAITING
                 else -> CursorActionState.WAITING
             }
+            val shape = com.anamol.jarvis.cursor.CursorShape.entries[
+                idx % com.anamol.jarvis.cursor.CursorShape.entries.size.coerceAtLeast(1)
+            ]
             CursorTaskDescriptor(
                 cursorId = t.assignedCursorId,
                 colorHex = t.cursorColorHex,
@@ -94,6 +103,9 @@ object TaskOrchestrator {
                 targetYNorm = t.targetYNorm,
                 progressPct = t.progressPct,
                 isPrimary = idx == 0 && t.requiresUiLock,
+                shape = if (t.requiresUiLock) com.anamol.jarvis.cursor.CursorShape.CLASSIC_POINTER else shape,
+                agentName = t.assignedAgent,
+                priority = if (t.requiresUiLock) 2 else 1,
             )
         }
     }
@@ -206,6 +218,56 @@ object TaskOrchestrator {
         t.result = "Cancelled by user."
         notifyChanged()
         return true
+    }
+
+    @Synchronized
+    fun pause(taskId: String): Boolean {
+        val t = tasks.firstOrNull { it.taskId == taskId } ?: return false
+        if (t.status != OrchestratedStatus.RUNNING && t.status != OrchestratedStatus.QUEUED) return false
+        t.status = OrchestratedStatus.PAUSED
+        notifyChanged()
+        return true
+    }
+
+    @Synchronized
+    fun resume(taskId: String): Boolean {
+        val t = tasks.firstOrNull { it.taskId == taskId } ?: return false
+        if (t.status != OrchestratedStatus.PAUSED) return false
+        t.status = OrchestratedStatus.RUNNING
+        notifyChanged()
+        return true
+    }
+
+    @Synchronized
+    fun handoff(taskId: String, nextAgent: String, nextColorHex: String? = null): Boolean {
+        val t = tasks.firstOrNull { it.taskId == taskId } ?: return false
+        val idx = tasks.indexOf(t)
+        tasks[idx] = t.copy(
+            assignedAgent = nextAgent,
+            cursorColorHex = nextColorHex ?: t.cursorColorHex,
+        )
+        notifyChanged()
+        return true
+    }
+
+    @Synchronized
+    fun emergencyStopAll(): Int {
+        var count = 0
+        tasks.forEach { t ->
+            if (t.status == OrchestratedStatus.RUNNING ||
+                t.status == OrchestratedStatus.QUEUED ||
+                t.status == OrchestratedStatus.PAUSED ||
+                t.status == OrchestratedStatus.WAITING_CONFIRMATION
+            ) {
+                futures.remove(t.taskId)?.cancel(true)
+                t.status = OrchestratedStatus.CANCELLED
+                t.endTimeMs = System.currentTimeMillis()
+                t.result = "Stopped via Emergency Stop All"
+                count++
+            }
+        }
+        notifyChanged()
+        return count
     }
 
     @Synchronized

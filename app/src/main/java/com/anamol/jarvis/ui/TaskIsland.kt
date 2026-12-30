@@ -125,6 +125,22 @@ class TaskIsland(private val service: AccessibilityService) {
             .setInterpolator(DecelerateInterpolator()).withEndAction { runCatching { wm.removeView(b.root) } }.start()
     }
 
+    fun hideImmediate() {
+        main.removeCallbacksAndMessages(null)
+        animator?.cancel()
+        animator = null
+        expanded = false
+        task = null
+        status = ""
+        speaking = false
+        val b = ui ?: return
+        ui = null
+        params = null
+        b.island.onFrame = null
+        runCatching { b.island.animate().cancel() }
+        runCatching { wm.removeViewImmediate(b.root) }
+    }
+
     private fun scheduleDismiss() {
         main.removeCallbacks(dismiss)
         if ((mode == Mode.DONE || mode == Mode.FAILED) && !speaking && !expanded) main.postDelayed(dismiss, 4000)
@@ -272,6 +288,7 @@ class TaskIsland(private val service: AccessibilityService) {
         val b = ViewIslandBinding.inflate(LayoutInflater.from(ContextThemeWrapper(service, R.style.Theme_Jarvis)))
         b.compact.setOnClickListener { expand() }
         b.expHeader.setOnClickListener { collapse() }
+        @Suppress("ClickableViewAccessibility")
         b.root.setOnTouchListener { _, e ->
             if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { collapse(); true } else false
         }
@@ -328,10 +345,15 @@ class TaskIsland(private val service: AccessibilityService) {
                         android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()
                     ).top
                 }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    val cutout = context.getSystemService(WindowManager::class.java)?.defaultDisplay?.cutout
+                    if (cutout != null) top = cutout.safeInsetTop
+                }
             }
             if (top <= 0) {
-                val id = res.getIdentifier("status_bar_height", "dimen", "android")
-                top = if (id > 0) res.getDimensionPixelSize(id) else (24 * res.displayMetrics.density).toInt()
+                top = (28 * res.displayMetrics.density).toInt()
             }
             return top + gap
         }

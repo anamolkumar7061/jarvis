@@ -106,6 +106,18 @@ class FloatingBubble(private val service: AccessibilityService) {
             .withEndAction { runCatching { wm.removeView(v) } }.start()
     }
 
+    fun hideImmediate() {
+        main.removeCallbacksAndMessages(null)
+        snap?.cancel()
+        snap = null
+        val v = view ?: return
+        view = null
+        params = null
+        lastAppliedSizePx = -1
+        runCatching { v.animate().cancel() }
+        runCatching { wm.removeViewImmediate(v) }
+    }
+
     // ---- Taps ----
 
     private fun onTap() {

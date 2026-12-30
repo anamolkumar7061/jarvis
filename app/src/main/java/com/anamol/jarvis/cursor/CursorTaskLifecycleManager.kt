@@ -10,15 +10,17 @@ interface LifecycleScheduler {
 }
 
 /**
- * Component #9 — Cursor Task Lifecycle Manager.
- * Enforces: start → completionHoldMs (default 400ms) → HIDING + fadeOutMs (default 200ms) → remove → IDLE.
- * Cancels lingering timers immediately on interrupt, cancel, or new task start.
+ * Component #9 — Cursor Task Lifecycle Manager (PART B hardened).
+ * Enforces: start → active/moving/interacting/verifying → completionHoldMs (default 400ms, 300–500ms)
+ * → HIDING + fadeOutMs (default 200ms, 150–250ms) → overlay removal & resource release → IDLE.
+ * Stops movement & non-terminal audio immediately when a task finishes, fails, or is cancelled.
  */
 class CursorTaskLifecycleManager(
     private val stateManager: CursorStateManager,
     private val scheduler: LifecycleScheduler,
     private val onStartFadeOut: (fadeOutMs: Long) -> Unit,
     private val onRemoveOverlay: () -> Unit,
+    private val onStopMovementAndTransientAudio: () -> Unit = {},
 ) {
     private var holdRunnable: Runnable? = null
     private var removeRunnable: Runnable? = null
@@ -31,8 +33,21 @@ class CursorTaskLifecycleManager(
     }
 
     @Synchronized
+    fun onVerifying(label: String = "Verifying…") {
+        stateManager.transition(CursorLifecycleState.VERIFYING, CursorActionState.PROCESSING)
+    }
+
+    @Synchronized
+    fun onPaused() {
+        cancelPending()
+        onStopMovementAndTransientAudio()
+        stateManager.transition(CursorLifecycleState.PAUSED, CursorActionState.WAITING)
+    }
+
+    @Synchronized
     fun onTaskCompleted(holdMs: Long = 400L, fadeOutMs: Long = 200L) {
         cancelPending()
+        onStopMovementAndTransientAudio()
         stateManager.transition(CursorLifecycleState.COMPLETED, CursorActionState.COMPLETED)
         scheduleHide(holdMs.coerceIn(0L, 3000L), fadeOutMs.coerceIn(50L, 1200L))
     }
@@ -40,6 +55,7 @@ class CursorTaskLifecycleManager(
     @Synchronized
     fun onTaskFailed(holdMs: Long = 400L, fadeOutMs: Long = 200L) {
         cancelPending()
+        onStopMovementAndTransientAudio()
         stateManager.transition(CursorLifecycleState.FAILED, CursorActionState.ERROR)
         scheduleHide(holdMs.coerceIn(0L, 3000L), fadeOutMs.coerceIn(50L, 1200L))
     }
@@ -48,6 +64,7 @@ class CursorTaskLifecycleManager(
     @Synchronized
     fun onCancelledImmediate() {
         cancelPending()
+        onStopMovementAndTransientAudio()
         stateManager.transition(CursorLifecycleState.CANCELLED, CursorActionState.CANCELLED)
         onRemoveOverlay()
         stateManager.forceIdle()
@@ -83,6 +100,7 @@ class CursorTaskLifecycleManager(
     @Synchronized
     private fun beginFadeOut(fadeOutMs: Long) {
         holdRunnable = null
+        if (stateManager.lifecycle == CursorLifecycleState.IDLE) return
         stateManager.transition(CursorLifecycleState.HIDING)
         onStartFadeOut(fadeOutMs)
         val finish = Runnable {

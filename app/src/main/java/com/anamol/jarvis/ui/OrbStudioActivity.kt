@@ -518,7 +518,7 @@ class OrbStudioActivity : AppCompatActivity() {
     private fun sliderRow(parent: LinearLayout, title: String, current: Float, min: Float, max: Float, onChange: (Float) -> Unit) {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val valView = TextView(this).apply {
-            text = String.format("%.2f", current)
+            text = String.format(java.util.Locale.US, "%.2f", current)
             typeface = ResourcesCompat.getFont(this@OrbStudioActivity, R.font.jetbrains_mono)
             textSize = 11f
             setTextColor(color(R.color.accent_silver))
@@ -537,7 +537,7 @@ class OrbStudioActivity : AppCompatActivity() {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val v = min + (progress / 100f) * (max - min)
-                    valView.text = String.format("%.2f", v)
+                    valView.text = String.format(java.util.Locale.US, "%.2f", v)
                     if (fromUser) onChange(v)
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit

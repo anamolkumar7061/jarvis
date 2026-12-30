@@ -96,6 +96,7 @@ object LocalServerManager {
         }
     }
 
+    @android.annotation.SuppressLint("SdCardPath") // Termux RunCommandService requires Termux's own package paths
     private fun triggerTermuxStartup(context: Context): Boolean {
         val pm = context.packageManager
         val isTermuxInstalled = runCatching {

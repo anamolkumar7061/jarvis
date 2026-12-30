@@ -342,8 +342,8 @@ class JarvisService : Service() {
 
     override fun onDestroy() {
         destroyed = true
-        unregisterReceiver(screenOff)
-        privacyPrefs.unregisterOnSharedPreferenceChangeListener(modeChanged)
+        runCatching { unregisterReceiver(screenOff) }
+        runCatching { privacyPrefs.unregisterOnSharedPreferenceChangeListener(modeChanged) }
         running = false
         phase = Phase.OFF
         status = "Offline"
@@ -354,13 +354,12 @@ class JarvisService : Service() {
         activeSession?.cancel()
         activeSession = null
         island { it.hide() }
-        if (!startFailed) {
-            voice.release()
-            google.cancel()
-            speaker.shutdown()
-        }
+        if (::voice.isInitialized) runCatching { voice.release() }
+        if (::google.isInitialized) runCatching { google.cancel() }
+        if (::speaker.isInitialized) runCatching { speaker.shutdown() }
+        runCatching { com.anamol.jarvis.voice.AudioOut.release() }
         runtime.onStatus = null
-        runtime.detach(this)
+        runCatching { runtime.detach(this) }
         history.interruptAll()
         worker.shutdownNow()
         super.onDestroy()

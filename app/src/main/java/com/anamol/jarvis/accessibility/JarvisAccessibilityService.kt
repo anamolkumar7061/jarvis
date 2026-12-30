@@ -44,6 +44,13 @@ class JarvisAccessibilityService : AccessibilityService() {
     /** Optional non-blocking visual cursor feedback overlay for authorized actions. */
     val cursorOverlay by lazy { com.anamol.jarvis.cursor.CursorOverlayController(this) }
 
+    /** Part A Cursor Intelligence Engine (detection, prediction, context, validation & memory). */
+    val cursorIntelligence by lazy { com.anamol.jarvis.cursor.intelligence.CursorIntelligenceManager(this) }
+
+    @Volatile private var lastCursorScreenSignature: String = ""
+    @Volatile private var lastContentRefreshAtMs: Long = 0L
+    private val settings by lazy(LazyThreadSafetyMode.NONE) { Settings(this) }
+
     private val bubbleSetting = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "bubble") bubble.refresh()
     }
@@ -73,27 +80,96 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (Settings(this).wakeWordEnabled) runCatching { JarvisService.startIfSwitchedOn(this) }
         bubble.foreground = foregroundApp()
         bubble.refresh()
+        cursorOverlay.manager.attachIntelligence(cursorIntelligence)
         cursorOverlay.onReconnected()
+        runCatching { refreshCursorContext() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val type = event?.eventType
         // A new screen or app: the bubble hides inside Jarvis and shows elsewhere.
-        if ((event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) &&
-            Settings(this).showBubble) {
+        if ((type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) &&
+            settings.showBubble) {
             val app = foregroundApp()
             if (app != null && app != bubble.foreground) { bubble.foreground = app; bubble.refresh() }
         }
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            lastContentRefreshAtMs = android.os.SystemClock.elapsedRealtime()
+            runCatching { refreshCursorContext() }
+        } else if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastContentRefreshAtMs >= 150L) {
+                lastContentRefreshAtMs = now
+                runCatching { refreshCursorContext() }
+            }
+        }
         val pending = review ?: return
-        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
+        if (type == AccessibilityEvent.TYPE_VIEW_CLICKED &&
             event.windowId == pending.node.windowId && event.source == pending.node) pending.clicked.countDown()
     }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val ctx = runCatching { refreshCursorContext() }.getOrNull()
+        if (ctx != null) {
+            cursorOverlay.manager.multi.notifyScreenMutated("rotation-${ctx.rotation}", ctx.screenSignature)
+            if (cursorOverlay.manager.replay.state == com.anamol.jarvis.cursor.ReplayState.RUNNING) {
+                cursorOverlay.manager.attemptSmartRecovery(
+                    com.anamol.jarvis.cursor.RecoveryRequest(
+                        scenario = com.anamol.jarvis.cursor.RecoveryScenario.SCREEN_ROTATED,
+                        taskId = cursorOverlay.manager.state.activeTaskId.ifBlank { "replay" },
+                        expectedPackage = ctx.packageName,
+                    ),
+                    com.anamol.jarvis.cursor.CursorStore(this).load(),
+                )
+            }
+        }
+    }
+
     override fun onInterrupt() {
+        if (cursorOverlay.manager.replay.state == com.anamol.jarvis.cursor.ReplayState.RUNNING) {
+            cursorOverlay.manager.replay.stop("Accessibility interrupted")
+            cursorOverlay.manager.attemptSmartRecovery(
+                com.anamol.jarvis.cursor.RecoveryRequest(
+                    scenario = com.anamol.jarvis.cursor.RecoveryScenario.ACCESSIBILITY_DISCONNECTED,
+                    taskId = cursorOverlay.manager.state.activeTaskId.ifBlank { "a11y" },
+                ),
+            )
+        }
         runCatching { cursorOverlay.onAccessibilityInterrupt() }
     }
 
+    private fun refreshCursorContext(): com.anamol.jarvis.cursor.intelligence.ScreenContextState {
+        val m = resources.displayMetrics
+        val rotation = getSystemService(android.hardware.display.DisplayManager::class.java)
+            ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation ?: android.view.Surface.ROTATION_0
+        val cap = cursorIntelligence.detection.captureTargets(this, m.widthPixels, m.heightPixels)
+        val ctx = com.anamol.jarvis.cursor.intelligence.ScreenContextState(
+            packageName = cap.foregroundPackage,
+            windowId = cap.activeWindowId,
+            windowCount = cap.windowCount,
+            screenSignature = cap.screenSignature,
+            layoutHash = cap.layoutHash,
+            scrollSignature = cap.scrollSignature,
+            hasDialogOrPopup = cap.hasDialogOrPopup,
+            isKeyboardVisible = cap.isKeyboardVisible,
+            rotation = rotation,
+            viewportWidthPx = m.widthPixels,
+            viewportHeightPx = m.heightPixels,
+            density = m.density,
+            targetCount = cap.nodes.size,
+        )
+        if (lastCursorScreenSignature.isNotEmpty() && lastCursorScreenSignature != ctx.screenSignature) {
+            runCatching { cursorOverlay.cancelWordNavigation() }
+        }
+        lastCursorScreenSignature = ctx.screenSignature
+        cursorIntelligence.updateScreenContext(ctx, cap.nodes)
+        return ctx
+    }
+
     override fun onDestroy() {
-        runCatching { island.hide() }
-        runCatching { bubble.hide() }
+        runCatching { island.hideImmediate() }
+        runCatching { bubble.hideImmediate() }
         runCatching { cursorOverlay.release() }
         runCatching { getSharedPreferences("jarvis", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(bubbleSetting) }
         runCatching { unregisterReceiver(lockWatcher) }
@@ -173,28 +249,105 @@ class JarvisAccessibilityService : AccessibilityService() {
         val node = element(id)
         val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
         if (!canAct()) return "Task stopped."
+        val beforeCtx = runCatching { refreshCursorContext() }
+            .getOrDefault(cursorIntelligence.contextAwareness.currentContext)
+        val b = Rect().also { node.getBoundsInScreen(it) }
+        val trackedNode = cursorIntelligence.currentTargets().firstOrNull {
+            it.bounds == b && it.windowId == node.windowId
+        }
+        if (trackedNode != null) {
+            val preCheck = cursorIntelligence.validateDirectNode(
+                target = trackedNode,
+                requestedAction = if (node.isEditable) com.anamol.jarvis.cursor.CursorActionState.TYPING else com.anamol.jarvis.cursor.CursorActionState.CLICKING,
+                confirmedByUser = confirmed,
+            )
+            if (!preCheck.isValid && !preCheck.requiresConfirmation) {
+                cursorOverlay.showAction(
+                    b.exactCenterX(),
+                    b.exactCenterY(),
+                    com.anamol.jarvis.cursor.CursorActionState.ERROR,
+                    "Blocked",
+                    click = false,
+                )
+                return preCheck.failureReason.ifBlank { "Target is no longer valid." }
+            }
+        }
         if (node.isEditable) {
-            return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                "Tapped text field." else "Could not focus field."
+            val ok = node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            cursorOverlay.manager.markVerifying()
+            val afterCtx = runCatching { refreshCursorContext() }.getOrDefault(beforeCtx)
+            cursorIntelligence.verifyAfterAction(beforeCtx, afterCtx, trackedNode, ok)
+            cursorOverlay.showAction(
+                b.exactCenterX(),
+                b.exactCenterY(),
+                if (ok) com.anamol.jarvis.cursor.CursorActionState.TYPING else com.anamol.jarvis.cursor.CursorActionState.ERROR,
+                if (ok) "Focus field" else "Focus failed",
+                click = false,
+            )
+            return if (ok) "Tapped text field." else "Could not focus field."
         }
         if (SensitiveActions.needsConfirmation(label) && !confirmed) return waitForUserTap(node, label, canAct)
-        val b = Rect().also { node.getBoundsInScreen(it) }
         // Lists often make the row clickable, not the text inside it.
         var target: AccessibilityNodeInfo? = node
         while (target != null && !target.isClickable) target = target.parent
-        if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            cursorOverlay.showAction(b.exactCenterX(), b.exactCenterY(), com.anamol.jarvis.cursor.CursorActionState.CLICKING, label.take(24).ifBlank { "Click" }, click = true)
-            return "Tapped [$id]."
+        val dispatched = (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) ||
+            tapAt(b.exactCenterX(), b.exactCenterY())
+        cursorOverlay.manager.markVerifying()
+        val afterCtx = runCatching { refreshCursorContext() }.getOrDefault(beforeCtx)
+        val verification = cursorIntelligence.verifyAfterAction(beforeCtx, afterCtx, trackedNode, dispatched)
+        val cfg = com.anamol.jarvis.cursor.CursorStore(this).load()
+        if (cursorOverlay.manager.recording.status == com.anamol.jarvis.cursor.RecordingStatus.RECORDING) {
+            val vw = resources.displayMetrics.widthPixels.coerceAtLeast(1).toFloat()
+            val vh = resources.displayMetrics.heightPixels.coerceAtLeast(1).toFloat()
+            cursorOverlay.manager.recording.recordStep(
+                taskId = cursorOverlay.manager.state.activeTaskId.ifBlank { "a11y-tap" },
+                cursorId = "cursor-0",
+                actionType = com.anamol.jarvis.cursor.CursorActionState.CLICKING,
+                target = trackedNode,
+                packageName = beforeCtx.packageName,
+                screenSignature = beforeCtx.screenSignature,
+                normalizedX = (b.exactCenterX() / vw).coerceIn(0f, 1f),
+                normalizedY = (b.exactCenterY() / vh).coerceIn(0f, 1f),
+                resultOk = dispatched,
+                verifiedSuccess = verification.verifiedSuccess,
+                strictPrivacy = cfg.recordingPrivacyStrict,
+                screenIsSensitive = trackedNode?.isSensitive == true,
+            )
         }
-        val ok = tapAt(b.exactCenterX(), b.exactCenterY())
+        if (!dispatched && cfg.autoRecoveryEnabled) {
+            cursorOverlay.manager.attemptSmartRecovery(
+                com.anamol.jarvis.cursor.RecoveryRequest(
+                    scenario = com.anamol.jarvis.cursor.RecoveryScenario.ACTION_FAILED,
+                    taskId = cursorOverlay.manager.state.activeTaskId.ifBlank { "a11y-tap" },
+                    action = com.anamol.jarvis.cursor.CursorActionState.CLICKING,
+                    previousTarget = trackedNode,
+                    expectedPackage = beforeCtx.packageName,
+                    maxRetries = cfg.maxRecoveryRetries,
+                    autoRecoveryEnabled = cfg.autoRecoveryEnabled,
+                    isSensitiveAction = SensitiveActions.needsConfirmation(label) || trackedNode?.isSensitive == true,
+                    userConfirmed = confirmed,
+                ),
+                cfg,
+            )
+        }
         cursorOverlay.showAction(
             b.exactCenterX(),
             b.exactCenterY(),
-            if (ok) com.anamol.jarvis.cursor.CursorActionState.CLICKING else com.anamol.jarvis.cursor.CursorActionState.ERROR,
-            if (ok) label.take(24).ifBlank { "Click" } else "Tap failed",
-            click = ok,
+            if (dispatched) com.anamol.jarvis.cursor.CursorActionState.CLICKING else com.anamol.jarvis.cursor.CursorActionState.ERROR,
+            if (dispatched) label.take(24).ifBlank { "Click" } else "Tap failed",
+            click = dispatched,
         )
-        return if (ok) "Tapped [$id]." else "Tap on [$id] failed."
+        return if (dispatched) "Tapped [$id]." else "Tap on [$id] failed."
+    }
+
+    /** Resolves words on [id] via Part A Word Navigation Engine and animates the overlay cursor cleanly. */
+    fun navigateTextWords(id: Int, mode: com.anamol.jarvis.cursor.TextNavMode = com.anamol.jarvis.cursor.TextNavMode.WORD): String {
+        val node = element(id)
+        val spans = cursorIntelligence.wordNavigation.resolveSpans(node, mode)
+        if (spans.isEmpty()) return "No text tokens found in element [$id]."
+        cursorOverlay.navigateWords(spans, mode)
+        val exactLabel = if (spans.first().isExact) "exact character bounds" else "estimated proportional bounds"
+        return "Navigating ${spans.size} ${mode.label.lowercase()}(s) using $exactLabel."
     }
 
     /** A plain tap at a screen point, for controls that ignore the accessibility click. */
@@ -231,7 +384,7 @@ class JarvisAccessibilityService : AccessibilityService() {
                 b.exactCenterY(),
                 com.anamol.jarvis.cursor.CursorActionState.LONG_PRESSING,
                 "Long press",
-                click = true,
+                click = false,
                 interactionType = com.anamol.jarvis.cursor.CursorInteractionType.LONG_PRESS,
             )
             return "Long-pressed [$id]."
@@ -241,7 +394,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             b.exactCenterX(), b.exactCenterY(),
             if (ok) com.anamol.jarvis.cursor.CursorActionState.LONG_PRESSING else com.anamol.jarvis.cursor.CursorActionState.ERROR,
             if (ok) "Long press" else "Long press failed",
-            click = ok,
+            click = false,
             interactionType = if (ok) com.anamol.jarvis.cursor.CursorInteractionType.LONG_PRESS else null,
         )
         return if (ok) "Long-pressed [$id]." else "Long press failed."
@@ -323,16 +476,37 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     fun scroll(id: Int?, direction: String): String {
+        val b = Rect()
         if (id != null) {
             var target: AccessibilityNodeInfo? = element(id)
             while (target != null && !target.isScrollable) target = target.parent
             val action = if (direction == "down" || direction == "right") AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
             else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-            if (target != null && target.performAction(action)) return "Scrolled $direction."
+            if (target != null && target.performAction(action)) {
+                target.getBoundsInScreen(b)
+                cursorOverlay.showAction(
+                    b.exactCenterX(),
+                    b.exactCenterY(),
+                    com.anamol.jarvis.cursor.CursorActionState.SCROLLING,
+                    "Scroll $direction",
+                    scrollDirection = direction,
+                )
+                return "Scrolled $direction."
+            }
         }
         val scrollable = readScreen().elements.values.firstOrNull { it.isScrollable }
         val action = if (direction in setOf("down", "right")) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-        if (scrollable?.performAction(action) == true) return "Scrolled $direction."
+        if (scrollable?.performAction(action) == true) {
+            scrollable.getBoundsInScreen(b)
+            cursorOverlay.showAction(
+                b.exactCenterX(),
+                b.exactCenterY(),
+                com.anamol.jarvis.cursor.CursorActionState.SCROLLING,
+                "Scroll $direction",
+                scrollDirection = direction,
+            )
+            return "Scrolled $direction."
+        }
         // Some apps (feeds drawn by their own views) only respond to a finger: swipe in the middle of the screen.
         val m = resources.displayMetrics
         val cx = m.widthPixels / 2f
@@ -345,9 +519,14 @@ class JarvisAccessibilityService : AccessibilityService() {
             "right" -> swipe(cx + dx, cy, cx - dx, cy, 350)
             else -> swipe(cx - dx, cy, cx + dx, cy, 350)
         }
-        if (ok) {
-            cursorOverlay.showAction(cx, cy, com.anamol.jarvis.cursor.CursorActionState.SCROLLING, "Scroll $direction")
-        }
+        cursorOverlay.showAction(
+            cx,
+            cy,
+            if (ok) com.anamol.jarvis.cursor.CursorActionState.SCROLLING else com.anamol.jarvis.cursor.CursorActionState.ERROR,
+            if (ok) "Scroll $direction" else "Scroll failed",
+            click = false,
+            scrollDirection = direction,
+        )
         return if (ok) "Swiped to scroll $direction." else "Scroll unavailable."
     }
 

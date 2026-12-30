@@ -355,9 +355,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             val withEcho = wantsEchoCancellation()
             openedWithEcho = withEcho
             val source = if (withEcho) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION
+            val bufSize = maxOf(if (minBuf > 0) minBuf else 0, SAMPLE_RATE / 5 * 2)
             record = AudioRecord(
                 source, SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE / 5 * 2),
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize,
             )
             if (withEcho) echoCanceller = runCatching {
                 if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
@@ -450,6 +451,11 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     }
                 }
             }
+        } catch (se: SecurityException) {
+            Log.w(TAG, "microphone permission revoked during capture", se)
+            val session = synchronized(lock) { command.also { command = null } }
+            session?.let { s -> main.post { s.onResult(null) } }
+            return MicExit.NO_PERMISSION
         } catch (e: Throwable) {
             Log.e(TAG, "microphone loop failed", e)
             val session = synchronized(lock) { command.also { command = null } }
@@ -457,11 +463,11 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             return MicExit.FAILED
         } finally {
             runCatching { record?.stop() }
-            record?.release()
-            echoCanceller?.release()
-            wakeStream?.release()
-            echoStream?.release(); echoStream = null; echoFor = null
-            stopStream?.release(); stopStream = null
+            runCatching { record?.release() }
+            runCatching { echoCanceller?.release() }
+            runCatching { wakeStream?.release() }
+            runCatching { echoStream?.release() }; echoStream = null; echoFor = null
+            runCatching { stopStream?.release() }; stopStream = null
         }
         return MicExit.STOPPED
     }

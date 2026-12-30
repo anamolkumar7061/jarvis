@@ -762,6 +762,7 @@ class JarvisPhoneCallManager private constructor(context: Context) {
         private const val CHANNEL_ID = "jarvis_call_assistant"
         private const val NOTIF_ID = 42
 
+        @android.annotation.SuppressLint("StaticFieldLeak") // Holds applicationContext only
         @Volatile private var instance: JarvisPhoneCallManager? = null
 
         fun get(context: Context): JarvisPhoneCallManager {

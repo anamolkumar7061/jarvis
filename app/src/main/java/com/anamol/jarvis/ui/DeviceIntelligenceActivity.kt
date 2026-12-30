@@ -108,7 +108,7 @@ class DeviceIntelligenceActivity : AppCompatActivity() {
             val stat = StatFs(Environment.getDataDirectory().path)
             val freeGb = stat.availableBytes / (1024.0 * 1024.0 * 1024.0)
             val totalGb = stat.totalBytes / (1024.0 * 1024.0 * 1024.0)
-            String.format("%.1f GB free of %.1f GB", freeGb, totalGb)
+            String.format(java.util.Locale.US, "%.1f GB free of %.1f GB", freeGb, totalGb)
         }.getOrDefault("Unavailable")
 
         // RAM

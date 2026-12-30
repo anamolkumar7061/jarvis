@@ -46,7 +46,7 @@ internal class AnthropicSession(
                             props.keys().forEach { putAdditionalProperty(it, JsonValue.from(jsonToPlain(props.get(it)))) }
                         }.build()
                     )
-                    .required((0 until (required?.length() ?: 0)).map { required!!.getString(it) })
+                    .required(required?.let { arr -> (0 until arr.length()).map { arr.optString(it) } }.orEmpty())
                     .build()
             )
             .build()

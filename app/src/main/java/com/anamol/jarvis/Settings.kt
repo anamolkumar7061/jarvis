@@ -121,12 +121,12 @@ class Settings(context: Context) {
 
     /** Free-form facts the agent should know, e.g. "My wife is saved as 'Amaka' in WhatsApp". */
     var personalNotes: String
-        get() = prefs.getString("notes", "")!!
+        get() = prefs.getString("notes", "").orEmpty()
         set(v) = prefs.edit().putString("notes", v).apply()
 
     /** The user's own app tips, one per line as "App name: tip". See [com.anamol.jarvis.agent.AppTips]. */
     var appTips: String
-        get() = prefs.getString("app_tips", "")!!
+        get() = prefs.getString("app_tips", "").orEmpty()
         set(v) = prefs.edit().putString("app_tips", v).apply()
 
     /** Show the task island at the top of the screen while Jarvis works. */
@@ -186,16 +186,19 @@ class Settings(context: Context) {
 
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
-        val arr = JSONArray(prefs.getString("profiles", "[]"))
+        val raw = prefs.getString("profiles", "[]").orEmpty().ifBlank { "[]" }
+        val arr = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         var migratedEncryption = false
-        val list = (0 until arr.length()).map { idx ->
-            val obj = arr.getJSONObject(idx)
-            val rawKey = obj.optString("key")
-            if (rawKey.isNotEmpty() && !CredentialCipher.isEncrypted(rawKey) && CredentialCipher.isHardwareBackedAvailable()) {
-                migratedEncryption = true
-            }
-            val decrypted = obj.optString("key").let(CredentialCipher::decrypt)
-            ModelProfile.fromJson(JSONObject(obj.toString()).put("key", decrypted))
+        val list = (0 until arr.length()).mapNotNull { idx ->
+            val obj = arr.optJSONObject(idx) ?: return@mapNotNull null
+            runCatching {
+                val rawKey = obj.optString("key")
+                if (rawKey.isNotEmpty() && !CredentialCipher.isEncrypted(rawKey) && CredentialCipher.isHardwareBackedAvailable()) {
+                    migratedEncryption = true
+                }
+                val decrypted = rawKey.let(CredentialCipher::decrypt)
+                ModelProfile.fromJson(JSONObject(obj.toString()).put("key", decrypted))
+            }.getOrNull()
         }
         if (migratedEncryption) writeProfiles(list)
         return list
@@ -241,13 +244,13 @@ class Settings(context: Context) {
     private fun migrateLegacyProvider() {
         if (prefs.contains("profiles")) return
         val migrated = PROVIDERS.mapNotNull { p ->
-            val key = CredentialCipher.decrypt(prefs.getString("p.${p.id}.key", "")!!)
+            val key = CredentialCipher.decrypt(prefs.getString("p.${p.id}.key", "").orEmpty())
             val model = prefs.getString("p.${p.id}.model", null)
             if (key.isBlank() && (p.needsKey || model == null)) return@mapNotNull null
             ModelProfile(
                 name = p.label.substringBefore(" ("), providerId = p.id,
                 baseUrl = prefs.getString("p.${p.id}.base", null) ?: p.defaultBaseUrl, apiKey = key,
-                model = model ?: p.defaultModel, effort = prefs.getString("p.${p.id}.effort", "medium")!!.ifEmpty { "medium" },
+                model = model ?: p.defaultModel, effort = prefs.getString("p.${p.id}.effort", "medium").orEmpty().ifEmpty { "medium" },
             )
         }
         val legacyPrimary = prefs.getString("provider", null)
@@ -264,7 +267,7 @@ class Settings(context: Context) {
      * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "kokoro")!!
+        get() = prefs.getString("voice_engine", "kokoro").orEmpty().ifEmpty { "kokoro" }
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
@@ -278,7 +281,7 @@ class Settings(context: Context) {
     // ---- Cloud voices ----
 
     fun cloudVoice(id: String): CloudVoiceConfig {
-        val preset = CLOUD_VOICES.first { it.id == id }
+        val preset = CLOUD_VOICES.firstOrNull { it.id == id } ?: CLOUD_VOICES.last()
         val storedKey = prefs.getString("tts_${id}_key", "").orEmpty()
         val key = CredentialCipher.decrypt(storedKey).ifEmpty {
             when (id) {
@@ -290,9 +293,9 @@ class Settings(context: Context) {
         return CloudVoiceConfig(
             id = id,
             apiKey = key,
-            model = prefs.getString("tts_${id}_model", "")!!.ifEmpty { preset.defaultModel },
+            model = prefs.getString("tts_${id}_model", "").orEmpty().ifEmpty { preset.defaultModel },
             voice = prefs.getString("tts_${id}_voice", null) ?: preset.defaultVoice,
-            baseUrl = if (preset.editableUrl) prefs.getString("tts_${id}_url", "")!!.ifEmpty { preset.defaultBaseUrl } else preset.defaultBaseUrl,
+            baseUrl = if (preset.editableUrl) prefs.getString("tts_${id}_url", "").orEmpty().ifEmpty { preset.defaultBaseUrl } else preset.defaultBaseUrl,
         )
     }
 
@@ -479,6 +482,7 @@ class Settings(context: Context) {
     }
 
     companion object {
+        @android.annotation.SuppressLint("SdCardPath") // Termux RunCommandService requires Termux's own package path
         const val DEFAULT_TERMUX_SCRIPT = "/data/data/com.termux/files/home/.jarvis/start-llama.sh"
     }
 }

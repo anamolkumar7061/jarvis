@@ -377,6 +377,7 @@ class LocalAgentServer private constructor(context: Context) {
         const val DEFAULT_PORT = 4096
         private const val MAX_BODY_BYTES = 64 * 1024
 
+        @android.annotation.SuppressLint("StaticFieldLeak") // Holds applicationContext only
         @Volatile private var instance: LocalAgentServer? = null
 
         fun get(context: Context): LocalAgentServer =
