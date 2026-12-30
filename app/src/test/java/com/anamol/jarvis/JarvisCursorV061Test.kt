@@ -80,7 +80,7 @@ class JarvisCursorV061Test {
     @Test fun test01_versionIsBumpedTo061() {
         val info = RuntimeEnvironment.getApplication().packageManager
             .getPackageInfo(RuntimeEnvironment.getApplication().packageName, 0)
-        assertEquals("0.6.1", info.versionName)
+        assertEquals("0.6.2", info.versionName)
     }
 
     @Test fun test02_lifecycleStartToCompleteHoldFadeRemoveIdle() {
