@@ -120,6 +120,12 @@ class OfflineActivity : AppCompatActivity() {
             }
         }
         rtBody.addView(runtimeButton)
+        rtBody.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "${getString(R.string.local_model_hub_title)} (20 models)"
+            minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            setOnClickListener { startActivity(android.content.Intent(this@OfflineActivity, LocalModelHubActivity::class.java)) }
+        })
         rtCard.addView(rtBody)
         root.addView(rtCard)
 

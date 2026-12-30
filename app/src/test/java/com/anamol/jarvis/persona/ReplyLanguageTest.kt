@@ -23,11 +23,11 @@ class ReplyLanguageTest {
     }
 
     @Test
-    fun chatPromptAsksForEnglishInBothModes() {
+    fun chatPromptUsesHindiFirstAndEnglishModes() {
         val en = JarvisService.chatPrompt("en")
         val hi = JarvisService.chatPrompt("hi")
-        assertTrue(en.contains("Always answer in English"))
-        assertTrue(hi.contains("always answer in English"))
-        assertFalse(en.contains("Hindi or Hinglish."))
+        assertTrue(en.contains("English"))
+        assertTrue(hi.contains("Devanagari"))
+        assertTrue(hi.contains("Hindi"))
     }
 }

@@ -73,6 +73,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (Settings(this).wakeWordEnabled) runCatching { JarvisService.startIfSwitchedOn(this) }
         bubble.foreground = foregroundApp()
         bubble.refresh()
+        cursorOverlay.onReconnected()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -86,7 +87,9 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
             event.windowId == pending.node.windowId && event.source == pending.node) pending.clicked.countDown()
     }
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        runCatching { cursorOverlay.onAccessibilityInterrupt() }
+    }
 
     override fun onDestroy() {
         runCatching { island.hide() }
@@ -223,15 +226,23 @@ class JarvisAccessibilityService : AccessibilityService() {
         var target: AccessibilityNodeInfo? = node
         while (target != null && !target.isLongClickable) target = target.parent
         if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) {
-            cursorOverlay.showAction(b.exactCenterX(), b.exactCenterY(), com.anamol.jarvis.cursor.CursorActionState.CLICKING, "Long press", click = true)
+            cursorOverlay.showAction(
+                b.exactCenterX(),
+                b.exactCenterY(),
+                com.anamol.jarvis.cursor.CursorActionState.LONG_PRESSING,
+                "Long press",
+                click = true,
+                interactionType = com.anamol.jarvis.cursor.CursorInteractionType.LONG_PRESS,
+            )
             return "Long-pressed [$id]."
         }
         val ok = gesture(Path().apply { moveTo(b.exactCenterX(), b.exactCenterY()); lineTo(b.exactCenterX() + 1, b.exactCenterY() + 1) }, 800)
         cursorOverlay.showAction(
             b.exactCenterX(), b.exactCenterY(),
-            if (ok) com.anamol.jarvis.cursor.CursorActionState.CLICKING else com.anamol.jarvis.cursor.CursorActionState.ERROR,
+            if (ok) com.anamol.jarvis.cursor.CursorActionState.LONG_PRESSING else com.anamol.jarvis.cursor.CursorActionState.ERROR,
             if (ok) "Long press" else "Long press failed",
             click = ok,
+            interactionType = if (ok) com.anamol.jarvis.cursor.CursorInteractionType.LONG_PRESS else null,
         )
         return if (ok) "Long-pressed [$id]." else "Long press failed."
     }

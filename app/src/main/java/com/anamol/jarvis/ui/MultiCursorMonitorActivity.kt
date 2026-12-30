@@ -84,6 +84,17 @@ class MultiCursorMonitorActivity : AppCompatActivity() {
             startActivity(Intent(this, TaskOrchestratorActivity::class.java))
         }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
         sumBody.addView(navRow)
+        val extraRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        extraRow.addView(tonalBtn("Sound Preview") {
+            startActivity(Intent(this, CursorSoundPreviewActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) } })
+        extraRow.addView(outlinedBtn("Diagnostics") {
+            startActivity(Intent(this, CursorDiagnosticsActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+        sumBody.addView(extraRow)
         root.addView(sumCard)
 
         root.addView(sectionHeader("Assigned Palette"))

@@ -492,7 +492,7 @@ class SettingsCategoryActivity : AppCompatActivity() {
     }
 
     private fun buildAbout(root: LinearLayout) {
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("0.5.0")
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("0.6.1")
         val c = card()
         val b = body(c)
         b.addView(android.widget.ImageView(this).apply {

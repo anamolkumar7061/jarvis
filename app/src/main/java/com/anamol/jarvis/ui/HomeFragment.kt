@@ -20,8 +20,10 @@ import com.anamol.jarvis.databinding.FragmentHomeBinding
 import com.anamol.jarvis.memory.MemoryActivity
 import com.anamol.jarvis.memory.MemoryLabels
 import com.anamol.jarvis.memory.MemoryStore
+import androidx.activity.result.contract.ActivityResultContracts
 import com.anamol.jarvis.service.JarvisService
 import com.anamol.jarvis.service.JarvisService.Companion.Phase
+import com.anamol.jarvis.voice.VoiceTypingHelper
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.Executors
@@ -32,6 +34,10 @@ class HomeFragment : Fragment() {
     private val ui get() = _ui!!
     private lateinit var settings: Settings
     private val io = Executors.newSingleThreadExecutor()
+    private val voiceTypingLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val spoken = VoiceTypingHelper.extractBestText(res.resultCode, res.data) ?: return@registerForActivityResult
+        if (_ui != null) VoiceTypingHelper.insertDictation(ui.commandInput, spoken)
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentHomeBinding.inflate(inflater, container, false)
@@ -65,6 +71,10 @@ class HomeFragment : Fragment() {
         }
         ui.abortButton.setOnClickListener { if (JarvisService.running) startJarvis(JarvisService.ACTION_STOP_TASK) }
         ui.talkButton.setOnClickListener { startJarvis(JarvisService.ACTION_LISTEN) }
+        ui.talkButton.setOnLongClickListener {
+            VoiceTypingHelper.launch(requireContext(), voiceTypingLauncher, "Dictate command in Hindi or English…")
+            true
+        }
         ui.routinesButton.setOnClickListener { startActivity(Intent(requireContext(), RoutinesActivity::class.java)) }
         ui.memoryQuickButton.setOnClickListener { startActivity(Intent(requireContext(), MemoryActivity::class.java)) }
         ui.securityQuickButton.setOnClickListener { startActivity(Intent(requireContext(), SecurityActivity::class.java)) }

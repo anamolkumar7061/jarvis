@@ -100,7 +100,7 @@ class CommandPackManager(
         val existing = if (partFile.exists()) partFile.length() else 0L
         val reqBuilder = Request.Builder()
             .url(url)
-            .header("User-Agent", "AnamolJarvisAI/0.5.0")
+            .header("User-Agent", "AnamolJarvisAI/0.6.0")
         if (existing > 0L) reqBuilder.header("Range", "bytes=$existing-")
 
         http.newCall(reqBuilder.build()).execute().use { resp ->
@@ -213,7 +213,7 @@ class CommandPackManager(
 
         fun builtInCorePackJson(): String = JSONObject()
             .put("id", "jarvis-core-hi-en")
-            .put("version", "0.5.0")
+            .put("version", "0.6.0")
             .put("aliases", JSONObject()
                 .put("chrome kholo", "open chrome")
                 .put("youtube chalao", "open youtube")

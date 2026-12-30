@@ -8,20 +8,20 @@ import com.anamol.jarvis.Settings
  */
 data class PersonalityConfig(
     val assistantName: String = DEFAULT_NAME,
-    val responseLanguage: String = LANG_AUTO, // "auto", "en", "hi", "hinglish"
+    val responseLanguage: String = LANG_HI, // "hi" (default), "en", "hinglish", "auto", "custom"
     val responseStyle: String = STYLE_BALANCED, // "concise", "balanced", "detailed", "friendly"
     val customGreeting: String = "",
     val instructions: String = "",
+    val customLanguageNote: String = "",
 ) {
     fun buildPromptBlock(): String = buildString {
         val safeName = assistantName.trim().ifBlank { DEFAULT_NAME }
         append("Identity: You are $safeName, an intelligent Android AI assistant.\n")
-        when (responseLanguage) {
-            LANG_EN -> append("Language: Always reply in natural, clear English.\n")
-            LANG_HI -> append("Language: Reply in natural Hindi (Devanagari script or simple conversational Hindi).\n")
-            LANG_HINGLISH -> append("Language: Reply in natural Hinglish (conversational Hindi written in English letters, matching how the user speaks).\n")
-            else -> append("Language: Match the user's language naturally (English, Hindi, or Hinglish).\n")
-        }
+        val langRule = LanguageManager.buildSystemInstruction(
+            preference = LanguagePreference.fromId(responseLanguage),
+            customNote = customLanguageNote,
+        )
+        append("Language: $langRule\n")
         when (responseStyle) {
             STYLE_CONCISE -> append("Style: Be concise and direct. Keep answers short unless the user asks for details.\n")
             STYLE_DETAILED -> append("Style: Explain clearly step by step with practical context when solving complex tasks.\n")
@@ -38,9 +38,10 @@ data class PersonalityConfig(
         val daypart = Persona.daypart(hour).word
         val safeName = assistantName.trim().ifBlank { DEFAULT_NAME }
         return when (responseLanguage) {
-            LANG_HI -> "नमस्ते, शुभ ${when (daypart) { "morning" -> "प्रभात"; "afternoon" -> "दोपहर"; else -> "संध्या" }}। मैं $safeName हूँ, आज क्या मदद करूँ?"
+            LANG_EN -> "Good $daypart. I'm $safeName. How can I help today?"
             LANG_HINGLISH -> "Hello! Good $daypart. Main $safeName hoon — aaj kya kaam karna hai?"
-            else -> "Good $daypart. I'm $safeName. How can I help today?"
+            LANG_AUTO -> "नमस्ते! मैं $safeName हूँ। आप हिन्दी या English में बोल सकते हैं।"
+            else -> "नमस्ते, शुभ ${when (daypart) { "morning" -> "प्रभात"; "afternoon" -> "दोपहर"; else -> "संध्या" }}। मैं $safeName हूँ, आज क्या मदद करूँ?"
         }
     }
 
@@ -50,6 +51,7 @@ data class PersonalityConfig(
         const val LANG_EN = "en"
         const val LANG_HI = "hi"
         const val LANG_HINGLISH = "hinglish"
+        const val LANG_CUSTOM = "custom"
 
         const val STYLE_CONCISE = "concise"
         const val STYLE_BALANCED = "balanced"
@@ -62,6 +64,7 @@ data class PersonalityConfig(
             responseStyle = settings.responseStyle,
             customGreeting = settings.customGreeting,
             instructions = settings.personalityInstructions,
+            customLanguageNote = settings.customLanguageNote,
         )
     }
 }

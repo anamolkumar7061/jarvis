@@ -26,6 +26,7 @@ import com.anamol.jarvis.brain.RoutingPath
 import com.anamol.jarvis.files.FileIntelligence
 import com.anamol.jarvis.runtime.LocalAgentServer
 import com.anamol.jarvis.tasks.TaskOrchestrator
+import com.anamol.jarvis.voice.VoiceTypingHelper
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import okhttp3.OkHttpClient
@@ -79,6 +80,11 @@ class DeveloperWorkspaceActivity : AppCompatActivity() {
             )
         }
         listProjectFiles(treeUri)
+    }
+
+    private val voiceTypingLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val spoken = VoiceTypingHelper.extractBestText(res.resultCode, res.data) ?: return@registerForActivityResult
+        VoiceTypingHelper.insertDictation(chatPromptInput, spoken)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -187,7 +193,9 @@ class DeveloperWorkspaceActivity : AppCompatActivity() {
             setHintTextColor(color(R.color.text_dim))
             minimumHeight = dp(48)
         }
-        agentCard.addView(chatPromptInput)
+        agentCard.addView(VoiceTypingHelper.wrapWithMic(this, chatPromptInput) {
+            VoiceTypingHelper.launch(this, voiceTypingLauncher, "Ask coding assistant in Hindi or English…")
+        })
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
@@ -399,7 +407,7 @@ class DeveloperWorkspaceActivity : AppCompatActivity() {
                 val req = Request.Builder()
                     .url("https://api.github.com/repos/$raw")
                     .header("Accept", "application/vnd.github+json")
-                    .header("User-Agent", "AnamolJarvisAI/0.5.0")
+                    .header("User-Agent", "AnamolJarvisAI/0.6.0")
                     .build()
                 http.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) error("GitHub returned HTTP ${res.code}")

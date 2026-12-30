@@ -7,15 +7,12 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import com.anamol.jarvis.tasks.TaskOrchestrator
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Persists Multi-Cursor preferences & sound profiles and manages the non-blocking
- * Accessibility overlay used to display live visual cursor feedback over authorized actions.
- *
- * Uses `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE` so it NEVER blocks user touch input or
- * bypasses Android touch security.
+ * Persists Multi-Cursor preferences & sound profiles.
  */
 class CursorStore(context: Context) {
     private val app = context.applicationContext
@@ -67,8 +64,12 @@ class CursorStore(context: Context) {
 }
 
 /**
- * Coordinates the optional external floating cursor overlay inside [AccessibilityService].
- * Automatically hides after idle timeout so it never lingers on screen or drains battery.
+ * Component #2 — Cursor Overlay Controller.
+ * Built on [CursorManager] so every overlay attach, move, fade-out, removal, interrupt,
+ * and reconnect follows the strict 13-state FSM with zero lingering cursors or orphaned views.
+ *
+ * Uses `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE | FLAG_LAYOUT_IN_SCREEN` so it NEVER blocks
+ * user touch input or bypasses Android touch security.
  */
 class CursorOverlayController(private val service: AccessibilityService) {
     private val wm = service.getSystemService(WindowManager::class.java)
@@ -76,10 +77,30 @@ class CursorOverlayController(private val service: AccessibilityService) {
     private val store = CursorStore(service)
     private val sounds = CursorSoundEngine(service)
     private var view: CursorOverlayView? = null
-    private val autoHide = Runnable { hide() }
+    private var wordNavRunnable: Runnable? = null
+
+    private val scheduler = object : LifecycleScheduler {
+        override fun postDelayed(delayMs: Long, action: Runnable) {
+            main.postDelayed(action, delayMs)
+        }
+        override fun cancel(action: Runnable) {
+            main.removeCallbacks(action)
+        }
+    }
+
+    val manager: CursorManager = CursorManager(
+        scheduler = scheduler,
+        onStartFadeOut = { fadeMs ->
+            main.post { view?.startFadeOut(fadeMs) }
+        },
+        onRemoveOverlay = {
+            main.post { removeViewImmediate() }
+        },
+    )
 
     init {
-        com.anamol.jarvis.tasks.TaskOrchestrator.cursorListener = { descriptors ->
+        activeController = this
+        TaskOrchestrator.cursorListener = { descriptors ->
             syncTasks(descriptors)
         }
     }
@@ -87,61 +108,220 @@ class CursorOverlayController(private val service: AccessibilityService) {
     fun syncTasks(descriptors: List<CursorTaskDescriptor>) {
         main.post {
             val cfg = store.load()
-            if (!cfg.masterEnabled || !cfg.externalOverlayEnabled) return@post
-            if (descriptors.isEmpty()) {
-                view?.setActiveCursorTasks(emptyList())
-                main.removeCallbacks(autoHide)
-                main.postDelayed(autoHide, cfg.idleHideMs)
+            if (!cfg.masterEnabled || !cfg.externalOverlayEnabled) {
+                manager.cancelAll("Overlay disabled")
                 return@post
             }
+            val managed = manager.multi.syncDescriptors(descriptors, cfg.visualCursorCount)
+            if (descriptors.isEmpty()) {
+                view?.setActiveCursorTasks(emptyList())
+                manager.completeTask(manager.state.activeTaskId, cfg)
+                return@post
+            }
+            val wasAttached = view != null
             val v = ensureView(cfg) ?: return@post
             v.config = cfg
             v.performanceMode = store.performanceMode
+            if (!wasAttached) {
+                manager.startTask(descriptors.first().taskId)
+                sounds.play(CursorSoundEvent.SPAWN, cfg)
+            }
             v.setActiveCursorTasks(descriptors)
-            main.removeCallbacks(autoHide)
+            manager.recovery.log("INFO", "Overlay", "Synced ${managed.size} cursor(s)")
         }
     }
 
-    fun showAction(x: Float, y: Float, state: CursorActionState, label: String = state.label, click: Boolean = false) {
+    fun showAction(
+        x: Float,
+        y: Float,
+        state: CursorActionState,
+        label: String = state.label,
+        click: Boolean = false,
+        interactionType: CursorInteractionType? = null,
+    ) {
         main.post {
             val cfg = store.load()
             if (!cfg.masterEnabled || !cfg.externalOverlayEnabled) return@post
+            val wasAttached = view != null
             val v = ensureView(cfg) ?: return@post
             v.config = cfg
             v.performanceMode = store.performanceMode
+            manager.position.updateViewport(v.width.takeIf { it > 0 } ?: 720, v.height.takeIf { it > 0 } ?: 1280)
+            if (!wasAttached) {
+                manager.startTask("action-${System.currentTimeMillis() % 10000}")
+                sounds.play(CursorSoundEvent.SPAWN, cfg)
+            }
+            val clampedX = manager.movement.clampX(x, manager.position.viewportWidth.toFloat())
+            val clampedY = manager.movement.clampY(y, manager.position.viewportHeight.toFloat())
+            val cmd = manager.requestMove(clampedX, clampedY, cfg, state, label)
+            val dur = cmd?.durationMs ?: cfg.effectiveMoveDurationMs()
+
             if (click) {
-                v.triggerClick(x, y, doubleClick = state == CursorActionState.DOUBLE_CLICKING, label = label)
-                sounds.play(
-                    if (state == CursorActionState.DOUBLE_CLICKING) CursorSoundEvent.DOUBLE_CLICK else CursorSoundEvent.CLICK,
-                    cfg,
-                )
+                v.triggerClick(clampedX, clampedY, doubleClick = state == CursorActionState.DOUBLE_CLICKING, label = label)
+                val ev = when {
+                    interactionType != null -> manager.interaction.soundFor(interactionType)
+                    state == CursorActionState.DOUBLE_CLICKING -> CursorSoundEvent.DOUBLE_CLICK
+                    state == CursorActionState.LONG_PRESSING -> CursorSoundEvent.LONG_PRESS
+                    else -> CursorSoundEvent.CLICK
+                }
+                sounds.play(ev, cfg)
             } else {
-                v.moveTo(x, y, state, label)
+                v.moveTo(clampedX, clampedY, state, label, durationMs = dur, mode = cfg.movementMode)
                 val ev = when (state) {
                     CursorActionState.TYPING -> CursorSoundEvent.TYPING
+                    CursorActionState.WORD_NAV -> CursorSoundEvent.WORD_NAV
+                    CursorActionState.SELECTING -> CursorSoundEvent.TEXT_SELECTION
                     CursorActionState.SCROLLING -> CursorSoundEvent.SCROLL
+                    CursorActionState.DRAGGING -> CursorSoundEvent.DRAG_MOVE
                     CursorActionState.COMPLETED -> CursorSoundEvent.TASK_COMPLETE
                     CursorActionState.ERROR -> CursorSoundEvent.ERROR
                     else -> CursorSoundEvent.MOVE
                 }
                 sounds.play(ev, cfg)
             }
-            main.removeCallbacks(autoHide)
-            main.postDelayed(autoHide, cfg.idleHideMs)
+            manager.position.updatePrimaryPosition(clampedX, clampedY)
+
+            if (state == CursorActionState.COMPLETED) {
+                manager.completeTask(manager.state.activeTaskId, cfg)
+            } else if (state == CursorActionState.ERROR) {
+                manager.failTask(manager.state.activeTaskId, label.ifBlank { "Action failed" }, cfg)
+            } else {
+                manager.lifecycle.scheduleIdleHide(cfg.idleHideMs, cfg.fadeOutMs)
+            }
         }
     }
 
+    /** Steps the overlay cursor smoothly across resolved word bounds, then fades & hides cleanly. */
+    fun navigateWords(words: List<CursorWordBounds>, onComplete: (() -> Unit)? = null) {
+        if (words.isEmpty()) {
+            onComplete?.invoke()
+            return
+        }
+        main.post {
+            val cfg = store.load()
+            if (!cfg.masterEnabled || !cfg.externalOverlayEnabled) {
+                onComplete?.invoke()
+                return@post
+            }
+            cancelWordNav()
+            val v = ensureView(cfg) ?: return@post
+            v.config = cfg
+            v.performanceMode = store.performanceMode
+            manager.startTask("word-nav")
+            val stepMs = cfg.effectiveWordNavMs()
+            var index = 0
+            val runner = object : Runnable {
+                override fun run() {
+                    if (index >= words.size) {
+                        v.setHighlightBox(null)
+                        manager.completeTask("word-nav", cfg)
+                        sounds.play(CursorSoundEvent.TASK_COMPLETE, cfg)
+                        wordNavRunnable = null
+                        onComplete?.invoke()
+                        return
+                    }
+                    val wb = words[index++]
+                    v.setHighlightBox(wb)
+                    v.moveTo(
+                        wb.centerX,
+                        wb.centerY,
+                        CursorActionState.WORD_NAV,
+                        wb.word.take(18),
+                        durationMs = stepMs,
+                        mode = CursorMovementMode.WORD_STEP,
+                    )
+                    manager.position.setActiveWordBounds(wb)
+                    manager.position.updatePrimaryPosition(wb.centerX, wb.centerY)
+                    sounds.play(CursorSoundEvent.WORD_NAV, cfg)
+                    main.postDelayed(this, stepMs.coerceAtLeast(32L))
+                }
+            }
+            wordNavRunnable = runner
+            main.post(runner)
+        }
+    }
+
+    fun completeTask(taskId: String = "") {
+        main.post {
+            val cfg = store.load()
+            if (view == null && manager.state.lifecycle == CursorLifecycleState.IDLE) return@post
+            view?.setState(CursorActionState.COMPLETED, "Task Completed")
+            sounds.play(CursorSoundEvent.TASK_COMPLETE, cfg)
+            manager.completeTask(taskId.ifBlank { manager.state.activeTaskId }, cfg)
+        }
+    }
+
+    fun failTask(taskId: String = "", reason: String = "Action Failed") {
+        main.post {
+            val cfg = store.load()
+            if (view == null && manager.state.lifecycle == CursorLifecycleState.IDLE) return@post
+            view?.setState(CursorActionState.ERROR, reason.take(28))
+            sounds.play(CursorSoundEvent.ERROR, cfg)
+            manager.failTask(taskId.ifBlank { manager.state.activeTaskId }, reason, cfg)
+        }
+    }
+
+    fun cancelAll(reason: String = "Cancelled by user") {
+        main.post {
+            cancelWordNav()
+            sounds.stopAll()
+            val cfg = store.load()
+            if (cfg.soundsEnabled && !cfg.soundMuted) sounds.play(CursorSoundEvent.CANCELLED, cfg)
+            manager.cancelAll(reason)
+        }
+    }
+
+    fun onAccessibilityInterrupt() {
+        main.post {
+            cancelWordNav()
+            sounds.stopAll()
+            manager.recover("Accessibility interrupted — cleared overlay")
+            removeViewImmediate()
+        }
+    }
+
+    fun onReconnected() {
+        main.post {
+            removeViewImmediate()
+            manager.recover("Accessibility reconnected")
+        }
+    }
+
+    fun runSelfCheck(): String = manager.runSelfCheck(store.load())
+
+    fun diagnostics(): CursorDiagnosticsSnapshot = manager.diagnosticsSnapshot(view != null, store.load())
+
     fun hide() {
+        main.post {
+            cancelWordNav()
+            sounds.stopAll()
+            removeViewImmediate()
+            manager.state.forceIdle()
+        }
+    }
+
+    private fun cancelWordNav() {
+        wordNavRunnable?.let { main.removeCallbacks(it) }
+        wordNavRunnable = null
+    }
+
+    private fun removeViewImmediate() {
         val v = view ?: return
         view = null
-        main.removeCallbacks(autoHide)
-        runCatching { wm.removeView(v) }
+        runCatching { v.resetEffects() }
+        runCatching { wm.removeView(v) }.onFailure {
+            manager.recovery.recordError("Overlay", "removeView failed: ${it.message}")
+        }
     }
 
     fun release() {
-        com.anamol.jarvis.tasks.TaskOrchestrator.cursorListener = null
-        hide()
+        if (activeController === this) activeController = null
+        TaskOrchestrator.cursorListener = null
+        cancelWordNav()
+        manager.lifecycle.cancelPending()
+        removeViewImmediate()
         sounds.release()
+        manager.state.forceIdle()
     }
 
     private fun ensureView(cfg: CursorConfig): CursorOverlayView? {
@@ -156,7 +336,7 @@ class CursorOverlayController(private val service: AccessibilityService) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             title = "Jarvis Cursor Feedback"
@@ -165,6 +345,25 @@ class CursorOverlayController(private val service: AccessibilityService) {
             wm.addView(v, params)
             view = v
             v
+        }.onFailure {
+            manager.recovery.recordError("Overlay", "addView failed: ${it.message}")
         }.getOrNull()
+    }
+
+    companion object {
+        @Volatile
+        var activeController: CursorOverlayController? = null
+
+        fun currentDiagnostics(context: Context): CursorDiagnosticsSnapshot {
+            activeController?.let { return it.diagnostics() }
+            val cfg = CursorStore(context).load()
+            val noopScheduler = object : LifecycleScheduler {
+                override fun postDelayed(delayMs: Long, action: Runnable) = Unit
+                override fun cancel(action: Runnable) = Unit
+            }
+            val fallback = CursorManager(noopScheduler, {}, {})
+            fallback.markWaitingForPermission("Accessibility service is not connected")
+            return fallback.diagnosticsSnapshot(overlayAttached = false, config = cfg)
+        }
     }
 }

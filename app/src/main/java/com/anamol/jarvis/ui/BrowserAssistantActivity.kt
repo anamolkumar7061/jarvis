@@ -16,10 +16,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import androidx.activity.result.contract.ActivityResultContracts
 import com.anamol.jarvis.R
 import com.anamol.jarvis.Settings
 import com.anamol.jarvis.agent.Llm
 import com.anamol.jarvis.ai.Endpoints
+import com.anamol.jarvis.voice.VoiceTypingHelper
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.InetAddress
@@ -37,6 +39,11 @@ import java.util.concurrent.TimeUnit
 class BrowserAssistantActivity : AppCompatActivity() {
     private lateinit var settings: Settings
     private lateinit var outputText: TextView
+    private var voiceTarget: EditText? = null
+    private val voiceTypingLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val text = VoiceTypingHelper.extractBestText(res.resultCode, res.data) ?: return@registerForActivityResult
+        voiceTarget?.let { VoiceTypingHelper.insertDictation(it, text) }
+    }
     private val io = Executors.newSingleThreadExecutor()
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -98,7 +105,10 @@ class BrowserAssistantActivity : AppCompatActivity() {
             setTextColor(color(R.color.text))
             setHintTextColor(color(R.color.text_dim))
         }
-        sb.addView(searchInput)
+        sb.addView(VoiceTypingHelper.wrapWithMic(this, searchInput) {
+            voiceTarget = searchInput
+            VoiceTypingHelper.launch(this, voiceTypingLauncher, "Search query in Hindi or English…")
+        })
         sb.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Open web search"
             isAllCaps = false

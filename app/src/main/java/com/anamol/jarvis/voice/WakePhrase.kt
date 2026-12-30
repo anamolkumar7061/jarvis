@@ -5,7 +5,8 @@ import java.util.Locale
 
 /** English unigram pieces and scores extracted from the pinned GigaSpeech keyword model's bpe.model. */
 object WakePhrase {
-    const val DEFAULT = "Hey Jarvis"
+    const val DEFAULT = "Hello Jarvis"
+    val PRESETS = listOf("Hello Jarvis", "Hey Jarvis", "Jarvis", "Hello Jarvis suno")
     private val valid = Regex("[A-Za-z]+(?: [A-Za-z]+)*")
 
     fun normalize(text: String) = text.trim().replace(Regex("\\s+"), " ")

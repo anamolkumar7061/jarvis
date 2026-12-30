@@ -8,7 +8,7 @@
 
 *A modular, privacy-first Android AI assistant with a central cognitive brain, multi-agent orchestration, customizable AI profiles & animated Orbs, offline neural speech, Accessibility phone control, and an OpenCode-compatible localhost agent runtime.*
 
-[![Version](https://img.shields.io/badge/Version-0.5.0-E4E4E7?style=flat-square&labelColor=050505)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.6.1-E4E4E7?style=flat-square&labelColor=050505)](CHANGELOG.md)
 [![Package](https://img.shields.io/badge/Package-com.anamol.jarvis-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
 [![Android](https://img.shields.io/badge/Android-SDK%2026%E2%80%9335-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
 [![License](https://img.shields.io/badge/License-GPLv3-E4E4E7?style=flat-square&labelColor=050505)](LICENSE)
@@ -30,6 +30,8 @@
 - [H2. AI Call Assistant & Smart Phone Call Management](#h2-ai-call-assistant--smart-phone-call-management)
 - [H3. Universal Connector & Plugin Hub](#h3-universal-connector--plugin-hub)
 - [H4. v0.5.0 — Performance Engine, Command Brain, Multi-Cursor & Custom Voice APIs](#h4-v050--performance-engine-command-brain-multi-cursor--custom-voice-apis)
+- [H5. v0.6.0 — Hindi-First, Offline-First Master Upgrade](#h5-v060--hindi-first-offline-first-master-upgrade)
+- [H6. v0.6.1 — Complete AI Cursor Engine Rebuild](#h6-v061--complete-ai-cursor-engine-rebuild)
 - [I. Installation & First-Run Guide](#i-installation--first-run-guide)
 - [J. Developer & Build Setup](#j-developer--build-setup)
 - [K. Permissions & Security](#k-permissions--security)
@@ -381,6 +383,71 @@ Open **Home → Connectors** or **Settings → Intelligence → Jarvis Connector
 - Added `PerformanceEngine`, `CommandBrain`, `CommandPackManager`, `TaskOrchestrator`, `ModelBenchmarkEngine`, `VoiceProviderManager`, and 5 new screens (`CommandBrainActivity`, `CommandHistoryActivity`, `MultiCursorMonitorActivity`, `TaskOrchestratorActivity`, `CustomVoiceApiActivity`).
 - Replaced circling cursor animation with purpose-driven task-assigned cursors and non-red default palette.
 - Added comprehensive EN/HI string parity (`strings_v5.xml`) and Robolectric tests (`JarvisV05Test.kt`).
+
+---
+
+## H5. v0.6.0 — Hindi-First, Offline-First Master Upgrade
+
+### Key Upgrades
+
+1. **Hindi-First AI Personality System (`persona/LanguageManager.kt`, `PersonalityActivity`)**:
+   - First-launch default is natural Indian Hindi (**Devanagari script**), with **5 persistent modes**: `Default Hindi`, `English`, `Hinglish`, `Auto Detect`, and `Custom`.
+   - Automatically preserves technical terms (`API`, `GitHub`, `Android`, `RAM`, `CPU`, `GPU`, `Python`, `Git`, etc.) without awkward translation, keeps conversation language sticky, and switches naturally when the user asks in English or Hinglish.
+2. **Wake Phrase & Editable Voice Typing (`voice/WakePhrase.kt`, `voice/VoiceTypingHelper.kt`)**:
+   - Default wake phrase updated to **`"Hello Jarvis"`** with presets (`"Hello Jarvis"`, `"Hey Jarvis"`, `"Jarvis"`, `"Hello Jarvis suno"`), all verified against `wake-pieces.txt`.
+   - Added 48dp accessible Voice Typing mic buttons across `HomeFragment` (long-press mic), `BrowserAssistantActivity`, `MemoryActivity`, `DeveloperWorkspaceActivity`, `LocalModelHubActivity`, `SearchHubActivity`, and `AgentTaskConsoleActivity` using Android's official `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` (text stays editable before submitting; no hidden background mic activation).
+3. **20-Model Offline AI Model Hub (`runtime/LocalModelCatalog.kt`, `LocalModelHubActivity`)**:
+   - Evaluates all **20 candidate models** with honest license, format, quantization, size, RAM, context length, Hindi & tool-calling ratings, device tier recommendations, and **Snapdragon 4 Gen 2 / low-RAM warnings**.
+   - Direct un-gated GGUF entries support resumable download/pause/verify/delete/select via `GgufDownloader`. Gated or conversion-required entries link transparently to their official Hugging Face repository.
+4. **Hybrid Online & Offline Search Hub (`search/SearchEngine.kt`, `SearchHubActivity`)**:
+   - Clear **ONLINE / OFFLINE** indicator. Offline search queries real `MemoryStore`, `CommandBrain` history, and `TaskOrchestrator` runs. Online search uses strict HTTPS Wikipedia (Hindi/English by script) + DuckDuckGo Instant Answer API with clickable sources.
+5. **SkyDev-Style Agent Execution Console (`AgentTaskConsoleActivity`)**:
+   - Numbered live step cards using only **allowlisted tools** (`device_info`, `memory_search`, `open_settings`, `create_project_folder`). Creating a project folder + `README.md` uses Android SAF `OpenDocumentTree` with explicit approval before writing.
+
+### Complete 20-Model Offline Evaluation Table
+
+| # | Model | Tier | Size | Est. RAM | Context | Hindi | Tool Calling | License | Status |
+|---|---|---|---:|---:|---:|---|---|---|---|
+| 1 | Qwen3 0.6B | Low Resource | 639 MB | ~950 MB | 32k | Basic | Basic | Apache 2.0 | Direct GGUF |
+| 2 | Qwen3 1.7B | Balanced | 1110 MB | ~1850 MB | 32k | Good | Good | Apache 2.0 | Direct GGUF |
+| 3 | Qwen3 4B | Advanced | 2500 MB | ~3800 MB | 32k | Strong | Strong | Apache 2.0 | Direct GGUF (flagship recommended) |
+| 4 | Qwen2.5 0.5B Instruct | Low Resource | 398 MB | ~720 MB | 32k | Basic | Basic | Apache 2.0 | Direct GGUF |
+| 5 | Qwen2.5 1.5B Instruct | Balanced | 986 MB | ~1600 MB | 32k | Good | Good | Apache 2.0 | Direct GGUF |
+| 6 | Qwen2.5 3B Instruct | Balanced | 1930 MB | ~2900 MB | 32k | Good | Good | Qwen Research | Direct GGUF |
+| 7 | Llama 3.2 1B Instruct | Low Resource | 770 MB | ~1350 MB | 128k | Basic | Good | Llama 3.2 | License Gated |
+| 8 | Llama 3.2 3B Instruct | Balanced | 2020 MB | ~3000 MB | 128k | Good | Good | Llama 3.2 | License Gated |
+| 9 | Gemma 3 1B IT | Low Resource | 806 MB | ~1400 MB | 32k | Good | Basic | Gemma Terms | License Gated |
+| 10 | Gemma 3 4B IT | Advanced | 2560 MB | ~4100 MB | 128k | Strong | Good | Gemma Terms | License Gated (heavy 4B) |
+| 11 | SmolLM2 360M Instruct | Low Resource | 271 MB | ~550 MB | 8k | Limited | Limited | Apache 2.0 | Direct GGUF |
+| 12 | SmolLM2 1.7B Instruct | Balanced | 1056 MB | ~1750 MB | 8k | Limited | Basic | Apache 2.0 | Direct GGUF |
+| 13 | TinyLlama 1.1B Chat | Low Resource | 669 MB | ~1100 MB | 2k | Limited | Limited | Apache 2.0 | Direct GGUF |
+| 14 | Phi-3.5 Mini Instruct | Advanced | 2390 MB | ~3600 MB | 128k | Basic | Good | MIT | Needs Conversion |
+| 15 | StableLM 2 1.6B Chat | Balanced | 1040 MB | ~1700 MB | 4k | Limited | Limited | Stability Non-Comm | Experimental |
+| 16 | Granite 3.1 1B A400M | Low Resource | 820 MB | ~1350 MB | 128k | Basic | Good | Apache 2.0 | Needs Conversion |
+| 17 | Granite 3.1 2B Instruct | Balanced | 1520 MB | ~2350 MB | 128k | Basic | Strong | Apache 2.0 | Needs Conversion |
+| 18 | OpenELM 1.1B Instruct | Low Resource | 720 MB | ~1400 MB | 2k | Limited | Limited | Apple Sample Code | Needs Conversion |
+| 19 | MobileLLM 1.5B | Balanced | 950 MB | ~1650 MB | 2k | Limited | Limited | CC-BY-NC 4.0 | Experimental |
+| 20 | DeepSeek-R1-Distill-Qwen 1.5B | Balanced | 1120 MB | ~1850 MB | 32k | Good | Basic | MIT | Direct GGUF |
+
+### Honest Android Limitations & Release APK Note
+
+- **Wake word after force-stop / OEM battery killers**: Android stops foreground microphone services after force-stop or aggressive OEM battery optimization; keep Jarvis exempted from battery optimization.
+- **Live web search offline**: Clearly disabled when offline; offline search only searches real on-device memory, command history, and task records.
+- **On-device 4B models**: Not guaranteed smooth on Snapdragon 4 Gen 2 / ≤8 GB RAM devices — prefer `Low Resource` or `Balanced` tiers (`Qwen2.5 1.5B`, `Qwen3 1.7B`, `Qwen3 0.6B`).
+- **Signed Release APKs**: Signing keystore secrets are not stored in this cloud container; pushing `v0.6.1` to GitHub triggers `.github/workflows/build-latest.yml` to build, sign, and publish release APKs.
+
+---
+
+## H6. v0.6.1 — Complete AI Cursor Engine Rebuild
+
+Rebuilt the Cursor Engine under `app/src/main/java/com/anamol/jarvis/cursor/` into 12 focused components fixing lingering cursors, unreliable jumps, missing word-by-word navigation, unsynced/missing sounds, multi-cursor collisions, endless animations, and orphaned overlays on interrupt/disconnect.
+
+- **12-Component Modular Architecture**: `CursorManager`, `CursorOverlayController`, `CursorMovementEngine`, `CursorPositionTracker`, `CursorInteractionEngine`, `CursorAnimationEngine`, `CursorSoundEngine`, `MultiCursorManager`, `CursorTaskLifecycleManager`, `CursorStateManager`, `CursorPerformanceController`, and `CursorErrorRecoveryEngine`.
+- **Deterministic 13-State Lifecycle**: `IDLE → INITIALIZING → ACTIVE → MOVING → INTERACTING → VERIFYING → COMPLETED → HIDING → IDLE` (plus `PAUSED`, `CANCELLED`, `FAILED`, `RECOVERING`, `WAITING_FOR_PERMISSION`), defaulting to a `400ms` completion hold → `200ms` smooth fade-out → immediate overlay removal.
+- **Movement & Word-by-Word Navigation**: 7 movement modes (`Instant`, `Fast Ease`, `Smooth`, `Precision`, `Adaptive`, `Linear`, `Word Step`), dedicated Speed Controller (`Very Slow`–`Instant`/`Custom`), boundary clamping, dedup, and cancellation tokens. Word navigation uses real API 26+ `AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY` when exposed by the target app and falls back honestly (`isExact = false`) to proportional multi-line estimation otherwise.
+- **Sound Engine (20 Events × 3 Styles)**: All 20 sound events (`SPAWN`, `MOVE`, `HOVER`, `CLICK`, `DOUBLE_CLICK`, `LONG_PRESS`, `RIGHT_CLICK`, `TYPING`, `WORD_NAV`, `TEXT_SELECTION`, `SCROLL`, `DRAG_START`, `DRAG_MOVE`, `DRAG_RELEASE`, `TASK_START`, `TASK_COMPLETE`, `ERROR`, `HIDE`, `CANCELLED`, `PERMISSION_REQUIRED`) synthesized in `Minimal`, `Digital`, and `Mechanical` palettes with `AudioFocusRequest`, mute toggle, throttling, `stopAll()` cancellation, and SAF custom sound import.
+- **New Screens & Controls**: Added **Cursor Sound Preview** (`CursorSoundPreviewActivity`) and **Cursor Diagnostics** (`CursorDiagnosticsActivity`, including self-check, emergency overlay clear, and privacy-safe logs), plus Word Demo, effect toggles, and speed/timing sliders in **Multi-Cursor Studio**.
+- **Honest Android OS Constraints**: Non-touchable Accessibility overlays (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_IN_SCREEN`) cannot spoof simultaneous multi-touch gestures; secondary cursors represent concurrent non-UI tasks.
 
 ---
 

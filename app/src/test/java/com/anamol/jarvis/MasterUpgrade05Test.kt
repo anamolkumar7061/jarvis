@@ -44,7 +44,7 @@ class MasterUpgrade05Test {
     @Test
     fun cursorConfigRoundTripsAll11StylesAndValidatesBounds() {
         assertEquals(11, CursorStyle.entries.size)
-        assertEquals(9, CursorSoundEvent.entries.size)
+        assertEquals(20, CursorSoundEvent.entries.size)
         assertEquals(3, PerformanceMode.entries.size)
 
         CursorStyle.entries.forEach { style ->

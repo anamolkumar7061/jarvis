@@ -329,10 +329,10 @@ class Settings(context: Context) {
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
-    /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
+    /** "hi" = Hindi-first default (understands Hindi & Hinglish); "en" = offline English recognizer. */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
-        set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
+        get() = prefs.getString("speech_lang", "hi") ?: "hi"
+        set(v) = prefs.edit().putString("speech_lang", if (v == "en") "en" else "hi").apply()
 
     /** Ask before placing calls or sending messages. */
     var confirmSensitive: Boolean
@@ -411,10 +411,14 @@ class Settings(context: Context) {
         get() = prefs.getString("assistant_name", "Jarvis")?.ifBlank { "Jarvis" } ?: "Jarvis"
         set(v) = prefs.edit().putString("assistant_name", v.trim().take(32).ifBlank { "Jarvis" }).apply()
 
-    /** "auto" (match user), "en", "hi", or "hinglish". */
+    /** "hi" (default Hindi), "en", "hinglish", "auto", or "custom". */
     var responseLanguage: String
-        get() = prefs.getString("response_language", "auto") ?: "auto"
-        set(v) = prefs.edit().putString("response_language", if (v in setOf("auto", "en", "hi", "hinglish")) v else "auto").apply()
+        get() = prefs.getString("response_language", "hi") ?: "hi"
+        set(v) = prefs.edit().putString("response_language", if (v in setOf("hi", "en", "hinglish", "auto", "custom")) v else "hi").apply()
+
+    var customLanguageNote: String
+        get() = prefs.getString("custom_language_note", "").orEmpty()
+        set(v) = prefs.edit().putString("custom_language_note", v.trim().take(200)).apply()
 
     /** "concise", "balanced", "detailed", or "friendly". */
     var responseStyle: String

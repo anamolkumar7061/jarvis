@@ -121,6 +121,11 @@ class SettingsFragment : Fragment() {
                 }) {
                     startActivity(Intent(ctx, OnlineModelHubActivity::class.java))
                 },
+                Entry(R.drawable.ic_offline, R.string.local_model_hub_title, R.string.local_model_hub_sub, {
+                    "${com.anamol.jarvis.runtime.LocalModelCatalog.ALL_MODELS.size} models"
+                }) {
+                    startActivity(Intent(ctx, LocalModelHubActivity::class.java))
+                },
                 Entry(R.drawable.ic_bolt, R.string.runtime_manager_title, R.string.runtime_manager_sub, {
                     val srv = com.anamol.jarvis.runtime.LocalAgentServer.get(ctx)
                     if (srv.isRunning) ":${srv.port}" else "Setup"
@@ -139,6 +144,11 @@ class SettingsFragment : Fragment() {
                 },
                 Entry(R.drawable.ic_search, R.string.file_intel_title, R.string.file_intel_sub) {
                     startActivity(Intent(ctx, FileIntelligenceActivity::class.java))
+                },
+                Entry(R.drawable.ic_search, R.string.search_hub_title, R.string.search_hub_sub, {
+                    if (com.anamol.jarvis.ai.Connectivity.isOnline(ctx)) "Online" else "Offline"
+                }) {
+                    startActivity(Intent(ctx, SearchHubActivity::class.java))
                 },
                 Entry(R.drawable.ic_search, R.string.browser_intel_title, R.string.browser_intel_sub) {
                     startActivity(Intent(ctx, BrowserAssistantActivity::class.java))
@@ -215,6 +225,9 @@ class SettingsFragment : Fragment() {
                 },
             ),
             "Developer & Data" to listOf(
+                Entry(R.drawable.ic_bolt, R.string.agent_console_title, R.string.agent_console_sub, { "Allowlist" }) {
+                    startActivity(Intent(ctx, AgentTaskConsoleActivity::class.java))
+                },
                 Entry(R.drawable.ic_bolt, R.string.dev_mode_title, R.string.dev_mode_sub) {
                     startActivity(Intent(ctx, DeveloperWorkspaceActivity::class.java))
                 },
@@ -242,7 +255,7 @@ class SettingsFragment : Fragment() {
                 Entry(R.drawable.ic_star_outline, R.string.cat_appearance, R.string.cat_appearance_sub, {
                     settings.themeMode.replaceFirstChar(Char::uppercase)
                 }) { openCategory(SettingsCategoryActivity.CAT_APPEARANCE) },
-                Entry(R.drawable.ic_home, R.string.cat_about, R.string.cat_about_sub, { "v0.5.0" }) {
+                Entry(R.drawable.ic_home, R.string.cat_about, R.string.cat_about_sub, { "v0.6.1" }) {
                     openCategory(SettingsCategoryActivity.CAT_ABOUT)
                 },
             ),

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_typing_desc">हिंदी या अंग्रेज़ी में वॉइस टाइपिंग</string>
+    <string name="local_model_hub_title">ऑफ़लाइन AI मॉडल हब</string>
+    <string name="local_model_hub_sub">20 मूल्यांकित ऑन-डिवाइस मॉडल — RAM, लाइसेंस, हिंदी स्तर और डाउनलोड स्थिति के साथ।</string>
+    <string name="search_hub_title">हाइब्रिड खोज</string>
+    <string name="search_hub_sub">ऑफ़लाइन मेमोरी और हिस्ट्री खोजें, या ऑनलाइन HTTPS पर Wikipedia और DuckDuckGo देखें।</string>
+    <string name="agent_console_title">एजेंट एक्ज़ीक्यूशन कंसोल</string>
+    <string name="agent_console_sub">SkyDev-स्टाइल स्टेप्स, अनुमत टूल्स और फ़ाइल लिखने से पहले आपकी अनुमति।</string>
+</resources>

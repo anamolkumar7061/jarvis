@@ -257,6 +257,7 @@ class JarvisService : Service() {
                 stopSpeaking()
                 state = State.IDLE
                 island { it.hide() }
+                com.anamol.jarvis.cursor.CursorOverlayController.activeController?.cancelAll("Task stopped")
                 update("Cancelled")
                 if (settings.switchedOn) {
                     resumeListening()
@@ -1199,6 +1200,13 @@ class JarvisService : Service() {
                 result = result0.summary,
                 error = if (result0.success) "" else result0.summary,
             )
+            val cursorCtrl = com.anamol.jarvis.cursor.CursorOverlayController.activeController
+            if (result0.success) cursorCtrl?.completeTask(oid)
+            else cursorCtrl?.failTask(oid, result0.summary.ifBlank { "Task failed" })
+        } ?: run {
+            val cursorCtrl = com.anamol.jarvis.cursor.CursorOverlayController.activeController
+            if (result0.success) cursorCtrl?.completeTask()
+            else cursorCtrl?.failTask(reason = result0.summary.ifBlank { "Task failed" })
         }
         worker.execute {
             runCatching {

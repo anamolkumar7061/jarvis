@@ -16,9 +16,13 @@ import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.ChipGroup
+import android.widget.HorizontalScrollView
 import com.anamol.jarvis.R
 import com.anamol.jarvis.Settings
+import com.anamol.jarvis.persona.LanguageManager
+import com.anamol.jarvis.persona.LanguagePreference
 import com.anamol.jarvis.persona.PersonalityConfig
+import com.anamol.jarvis.voice.WakePhrase
 import java.util.Calendar
 
 /**
@@ -104,21 +108,38 @@ class PersonalityActivity : AppCompatActivity() {
         }
         ib.addView(nameInput)
 
-        ib.addView(label("Response language"))
+        ib.addView(label("Response language (Hindi-First Default)"))
+        val customLangInput = EditText(this).apply {
+            setSingleLine()
+            filters = arrayOf(InputFilter.LengthFilter(160))
+            hint = "e.g. Marathi, Tamil, or Hindi with English code terms"
+            setText(settings.customLanguageNote)
+            setTextColor(color(R.color.text))
+            setHintTextColor(color(R.color.text_dim))
+            visibility = if (settings.responseLanguage == PersonalityConfig.LANG_CUSTOM) android.view.View.VISIBLE else android.view.View.GONE
+            doAfterTextChanged {
+                settings.customLanguageNote = it.toString()
+                LanguageManager.setPreference(context, LanguagePreference.fromId(settings.responseLanguage), it.toString())
+            }
+        }
         val langChips = ChipGroup(this).apply {
             isSingleSelection = true
             isSelectionRequired = true
-            addChoice("Auto", PersonalityConfig.LANG_AUTO)
+            addChoice("Hindi (Default)", PersonalityConfig.LANG_HI)
             addChoice("English", PersonalityConfig.LANG_EN)
-            addChoice("Hindi", PersonalityConfig.LANG_HI)
             addChoice("Hinglish", PersonalityConfig.LANG_HINGLISH)
+            addChoice("Auto Detect", PersonalityConfig.LANG_AUTO)
+            addChoice("Custom", PersonalityConfig.LANG_CUSTOM)
             select(settings.responseLanguage)
             setOnCheckedStateChangeListener { _, _ ->
-                settings.responseLanguage = selectedTag ?: PersonalityConfig.LANG_AUTO
+                val chosen = selectedTag ?: PersonalityConfig.LANG_HI
+                LanguageManager.setPreference(context, LanguagePreference.fromId(chosen), settings.customLanguageNote)
+                customLangInput.visibility = if (chosen == PersonalityConfig.LANG_CUSTOM) android.view.View.VISIBLE else android.view.View.GONE
                 updatePreview()
             }
         }
-        ib.addView(langChips)
+        ib.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(langChips) })
+        ib.addView(customLangInput)
 
         ib.addView(label("Response style"))
         val styleChips = ChipGroup(this).apply {
@@ -163,6 +184,29 @@ class PersonalityActivity : AppCompatActivity() {
             doAfterTextChanged { settings.personalityInstructions = it.toString() }
         })
         root.addView(instCard)
+
+        val wakeCard = card()
+        val wb = body(wakeCard)
+        wb.addView(label("Wake phrase (local Sherpa-ONNX KWS)"))
+        val wakeChips = ChipGroup(this).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+            WakePhrase.PRESETS.forEach { preset -> addChoice(preset, preset) }
+            val current = settings.wakePromptPhrase
+            select(if (current in WakePhrase.PRESETS) current else WakePhrase.DEFAULT)
+            setOnCheckedStateChangeListener { _, _ ->
+                val chosen = selectedTag ?: WakePhrase.DEFAULT
+                settings.customWakePhrase = if (chosen == WakePhrase.DEFAULT) "" else chosen
+            }
+        }
+        wb.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(wakeChips) })
+        wb.addView(TextView(this).apply {
+            text = "Runs locally with a visible microphone notification. Android may restrict wake-word listening after force-stop or under aggressive OEM battery savers."
+            textSize = 11f
+            setTextColor(color(R.color.text_dim))
+            setPadding(0, dp(4), 0, 0)
+        })
+        root.addView(wakeCard)
 
         root.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Open Voice Studio"

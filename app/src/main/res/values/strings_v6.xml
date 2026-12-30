@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_typing_desc">Voice typing in Hindi or English</string>
+    <string name="local_model_hub_title">Offline AI Model Hub</string>
+    <string name="local_model_hub_sub">20 evaluated on-device models with honest RAM, license, Hindi &amp; download status.</string>
+    <string name="search_hub_title">Hybrid Search</string>
+    <string name="search_hub_sub">Search local memory &amp; history offline, or Wikipedia &amp; DuckDuckGo over HTTPS online.</string>
+    <string name="agent_console_title">Agent Execution Console</string>
+    <string name="agent_console_sub">SkyDev-style numbered steps with allowlisted tools and approval gates before file writes.</string>
+</resources>

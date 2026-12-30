@@ -22,11 +22,14 @@ import androidx.core.widget.doAfterTextChanged
 import com.anamol.jarvis.R
 import com.anamol.jarvis.cursor.CursorActionState
 import com.anamol.jarvis.cursor.CursorConfig
+import com.anamol.jarvis.cursor.CursorMovementMode
 import com.anamol.jarvis.cursor.CursorOverlayView
+import com.anamol.jarvis.cursor.CursorPositionTracker
 import com.anamol.jarvis.cursor.CursorQuality
 import com.anamol.jarvis.cursor.CursorSoundEngine
 import com.anamol.jarvis.cursor.CursorSoundEvent
 import com.anamol.jarvis.cursor.CursorSoundProfile
+import com.anamol.jarvis.cursor.CursorSpeedPreset
 import com.anamol.jarvis.cursor.CursorStore
 import com.anamol.jarvis.cursor.CursorStyle
 import com.anamol.jarvis.cursor.CursorTaskDescriptor
@@ -191,6 +194,28 @@ class CursorStudioActivity : AppCompatActivity() {
                 setPadding(0, 0, 0, 0)
             })
         }
+        stateBar.addView(tonalBtn("Words") {
+            val w = playground.width.takeIf { it > 0 }?.toFloat() ?: 640f
+            val h = playground.height.takeIf { it > 0 }?.toFloat() ?: 220f
+            val words = CursorPositionTracker.estimateWordBounds("Hello Jarvis How Are You Today", 24f, h * 0.25f, w - 24f, h * 0.75f, approxCharsPerLine = 22)
+            val stepMs = working.effectiveWordNavMs()
+            words.forEachIndexed { idx, wb ->
+                playground.postDelayed({
+                    playground.setHighlightBox(wb)
+                    playground.moveTo(wb.centerX, wb.centerY, CursorActionState.WORD_NAV, wb.word, durationMs = stepMs, mode = CursorMovementMode.WORD_STEP)
+                    soundEngine.play(CursorSoundEvent.WORD_NAV, working)
+                }, idx * stepMs.coerceAtLeast(35L))
+            }
+            playground.postDelayed({
+                playground.setHighlightBox(null)
+                playground.setState(CursorActionState.COMPLETED, "Words Done")
+                soundEngine.play(CursorSoundEvent.TASK_COMPLETE, working)
+            }, words.size * stepMs.coerceAtLeast(35L) + 120L)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+            textSize = 11f
+            setPadding(0, 0, 0, 0)
+        })
         playBox.addView(stateBar)
         playCard.addView(playBox)
         root.addView(playCard)
@@ -224,6 +249,19 @@ class CursorStudioActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 0.9f)
         })
         root.addView(monRow)
+
+        // Sound Preview & Diagnostics navigation row
+        val toolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        toolsRow.addView(tonalBtn("Sound Preview (20)") {
+            startActivity(Intent(this, CursorSoundPreviewActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) } })
+        toolsRow.addView(outlinedBtn("Diagnostics") {
+            startActivity(Intent(this, CursorDiagnosticsActivity::class.java))
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+        root.addView(toolsRow)
 
         // Master Controls & Save
         val saveRow = LinearLayout(this).apply {
@@ -259,6 +297,18 @@ class CursorStudioActivity : AppCompatActivity() {
         })
         switches.addView(toggle("Teleport-style jump transitions", working.teleportTransitions) {
             working = working.copy(teleportTransitions = it); applyPreview()
+        })
+        switches.addView(toggle("Show tap ripple ring", working.showRipple) {
+            working = working.copy(showRipple = it); applyPreview()
+        })
+        switches.addView(toggle("Show pointer shadow", working.showShadow) {
+            working = working.copy(showShadow = it); applyPreview()
+        })
+        switches.addView(toggle("Show focus ring while active", working.showFocusRing) {
+            working = working.copy(showFocusRing = it); applyPreview()
+        })
+        switches.addView(toggle("Subtle pulse while moving", working.showPulseOnActive) {
+            working = working.copy(showPulseOnActive = it); applyPreview()
         })
         switches.addView(outlinedBtn("Manage Phone Control / Overlay Permission") {
             runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -347,6 +397,51 @@ class CursorStudioActivity : AppCompatActivity() {
             working = working.copy(transparency = it); applyPreview()
         }
 
+        // Speed Controller & Movement Modes (v0.6.1)
+        val speedCard = sectionCard(root, "Speed Controller & Movement Modes")
+        val speedPresetGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        CursorSpeedPreset.entries.forEach { preset ->
+            speedPresetGroup.addView(Chip(this).apply {
+                text = preset.label
+                isCheckable = true
+                isChecked = working.speedPreset == preset
+                setOnClickListener {
+                    working = working.copy(
+                        speedPreset = preset,
+                        moveDurationMs = if (preset == CursorSpeedPreset.CUSTOM) working.moveDurationMs else preset.moveDurationMs,
+                        wordNavDurationMs = if (preset == CursorSpeedPreset.CUSTOM) working.wordNavDurationMs else preset.wordNavMs,
+                    )
+                    applyPreview()
+                }
+            })
+        }
+        speedCard.addView(speedPresetGroup)
+        val modeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        CursorMovementMode.entries.forEach { mode ->
+            modeGroup.addView(Chip(this).apply {
+                text = mode.label
+                isCheckable = true
+                isChecked = working.movementMode == mode
+                setOnClickListener {
+                    working = working.copy(movementMode = mode)
+                    applyPreview()
+                }
+            })
+        }
+        speedCard.addView(modeGroup)
+        sliderRow(speedCard, "Custom move duration (ms)", working.moveDurationMs.toFloat(), 16f, 1200f, integer = true) {
+            working = working.copy(speedPreset = CursorSpeedPreset.CUSTOM, moveDurationMs = it.toLong()); applyPreview()
+        }
+        sliderRow(speedCard, "Word navigation speed (ms)", working.wordNavDurationMs.toFloat(), 16f, 1000f, integer = true) {
+            working = working.copy(speedPreset = CursorSpeedPreset.CUSTOM, wordNavDurationMs = it.toLong()); applyPreview()
+        }
+        sliderRow(speedCard, "Completion hold before hide (ms)", working.completionHoldMs.toFloat(), 0f, 1500f, integer = true) {
+            working = working.copy(completionHoldMs = it.toLong()); applyPreview()
+        }
+        sliderRow(speedCard, "Smooth fade-out duration (ms)", working.fadeOutMs.toFloat(), 50f, 800f, integer = true) {
+            working = working.copy(fadeOutMs = it.toLong()); applyPreview()
+        }
+
         // Cursor Sound Studio
         val sfxCard = sectionCard(root, "Cursor Sound Studio (Original Synth)")
         sfxCard.addView(toggle("Enable cursor sound effects", working.soundsEnabled) {
@@ -411,6 +506,7 @@ class CursorStudioActivity : AppCompatActivity() {
         renderSoundProfiles()
 
         setContentView(scroll)
+        scroll.padForSystemBars()
     }
 
     override fun onDestroy() {

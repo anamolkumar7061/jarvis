@@ -27,6 +27,7 @@ import com.anamol.jarvis.ui.addChoice
 import com.anamol.jarvis.ui.padForSystemBars
 import com.anamol.jarvis.ui.select
 import com.anamol.jarvis.ui.selectedTag
+import com.anamol.jarvis.voice.VoiceTypingHelper
 import java.util.concurrent.Executors
 
 /**
@@ -42,6 +43,11 @@ class MemoryActivity : AppCompatActivity() {
     private lateinit var empty: TextView
     private var query = ""
     private var category = "All"
+    private var voiceTarget: EditText? = null
+    private val voiceTypingLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val text = VoiceTypingHelper.extractBestText(res.resultCode, res.data) ?: return@registerForActivityResult
+        voiceTarget?.let { VoiceTypingHelper.insertDictation(it, text) }
+    }
     private val io = Executors.newSingleThreadExecutor()
 
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -174,7 +180,13 @@ class MemoryActivity : AppCompatActivity() {
                     }
                 })
             }
-            root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            root.addView(
+                VoiceTypingHelper.wrapWithMic(this, search) {
+                    voiceTarget = search
+                    VoiceTypingHelper.launch(this, voiceTypingLauncher, "Speak to search memories…")
+                },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) },
+            )
 
             val chips = ChipGroup(this).apply {
                 isSingleSelection = true
