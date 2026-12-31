@@ -7,7 +7,7 @@ window.JARVIS_CONFIG = {
   shortName: "JARVIS",
   tagline: "Think. Plan. Execute.",
   packageId: "com.anamol.jarvis",
-  currentVersion: "0.6.4",
+  currentVersion: "0.6.6",
   minAndroid: "Android 8.0 (API 26)",
   targetAndroid: "Android 15 (API 35)",
   githubOwner: "anamolkumar7061",
