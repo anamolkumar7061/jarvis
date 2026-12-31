@@ -29,6 +29,7 @@ build_abi() (
     arm64-v8a) flags+=("-DGGML_CPU_ARM_ARCH=${LLAMA_ARM_ARCH:-armv8.2-a+dotprod+fp16}") ;;
     armeabi-v7a) ;;
     x86_64) flags+=(-DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF) ;;
+    x86) flags+=(-DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF) ;;
     *) echo "Unknown ABI $abi" >&2; exit 2 ;;
   esac
   cmake -S "$WORK/llama.cpp" -B "$build" \

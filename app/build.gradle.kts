@@ -23,7 +23,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
             isUniversalApk = true
         }
     }
@@ -94,7 +94,7 @@ android {
     }
     packaging {
         jniLibs {
-            excludes += "**/x86/*.so" // The speech AAR also contains 32-bit x86.
+            // Keep x86 libs so x86/x86_64 emulator and device builds work.
             useLegacyPackaging = true // compress native libraries: much smaller APK to sideload
         }
         resources {

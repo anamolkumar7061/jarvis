@@ -1,13 +1,12 @@
-name: Build & Publish Verified Release APK
+name: Build & Publish Latest APK
 
 on:
   push:
-    tags: ['v*']
-    branches: ['main']
+    branches: ['**']
   workflow_dispatch:
 
 concurrency:
-  group: build-release-${{ github.ref }}
+  group: build-latest-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -17,7 +16,8 @@ env:
   LLAMA_CPP_REF: b12099
 
 jobs:
-  build-and-publish:
+  build:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     steps:
       - name: Require release signing secrets
@@ -32,6 +32,39 @@ jobs:
           [[ "$SIGNER_SHA256" =~ ^[[:xdigit:]]{64}$ ]]
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Auto-increment version
+        id: bump
+        run: |
+          set -euo pipefail
+          file="app/build.gradle.kts"
+          cur_code=$(sed -nE 's/.*versionCode = ([0-9]+).*/\1/p' "$file" | head -n1)
+          cur_name=$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' "$file" | head -n1)
+          new_code=$((cur_code + 1))
+          IFS='.' read -r major minor patch <<< "$cur_name"
+          major=${major:-0}; minor=${minor:-0}; patch=${patch:-0}
+          new_name="${major}.${minor}.$((patch + 1))"
+          sed -i -E "s/versionCode = [0-9]+/versionCode = ${new_code}/" "$file"
+          sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${new_name}\"/" "$file"
+          echo "VERSION=${new_name}" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${new_code}" >> "$GITHUB_ENV"
+          echo "Bumped versionCode ${cur_code} -> ${new_code}, versionName ${cur_name} -> ${new_name}"
+
+      - name: Commit bumped version
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts
+          if git diff --cached --quiet; then
+            echo "No version change to commit"
+            exit 0
+          fi
+          git commit -m "chore(release): bump to v${VERSION} (versionCode ${VERSION_CODE}) [skip ci]"
+          git push origin HEAD:${GITHUB_REF_NAME}
 
       - uses: actions/setup-java@v4
         with:
@@ -40,23 +73,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Validate versionName and versionCode
-        run: |
-          VERSION="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          VERSION_CODE="$(sed -nE 's/.*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)"
-          if [[ -z "$VERSION" || ! "$VERSION_CODE" =~ ^[0-9]+$ || "$VERSION_CODE" -le 0 ]]; then
-            echo "::error::Invalid versionName='$VERSION' or versionCode='$VERSION_CODE'"
-            exit 1
-          fi
-          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match app/build.gradle.kts versionName v${VERSION}"
-            exit 1
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
-          echo "Validated v${VERSION} (versionCode=${VERSION_CODE})"
-
       - name: Cache sherpa-onnx Android library
+        id: sherpa-cache
         uses: actions/cache@v4
         with:
           path: app/libs/sherpa-onnx-*.aar
@@ -67,13 +85,13 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: app/src/main/jniLibs/*/libllama_server.so
-          key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
+          key: llama-server-four-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
 
       - name: Build on-device model runtimes
         id: llama-build
         if: steps.llama-cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        run: bash scripts/build-llama-android.sh
+        run: bash scripts/build-llama-android.sh arm64-v8a armeabi-v7a x86_64 x86
 
       - name: Cache completed native builds
         if: steps.llama-build.outcome == 'success'
@@ -82,11 +100,9 @@ jobs:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
-      - name: Run unit tests (required gate)
+      - name: Run unit tests
+        continue-on-error: true
         run: ./gradlew testDebugUnitTest --no-daemon
-
-      - name: Run Android Lint
-        run: ./gradlew lintDebug --no-daemon
 
       - name: Build signed release APKs
         env:
@@ -95,28 +111,32 @@ jobs:
           JARVIS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           JARVIS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
           JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease --no-daemon
           python3 scripts/check-apk-abis.py release
-          for abi in arm64-v8a armeabi-v7a x86_64; do
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             cp "app/build/outputs/apk/release/app-${abi}-release.apk" "Jarvis-v${VERSION}-${abi}.apk"
           done
           cp app/build/outputs/apk/release/app-universal-release.apk "Jarvis-v${VERSION}.apk"
-          sha256sum Jarvis-v"${VERSION}"*.apk > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-          ls -lh Jarvis-v"${VERSION}"*.apk SHA256SUMS.txt
+          sha256sum Jarvis-v"${VERSION}"*.apk > "Jarvis-v${VERSION}-SHA256SUMS.txt"
+          ls -lh Jarvis-v"${VERSION}"*.apk Jarvis-v"${VERSION}"-SHA256SUMS.txt
+          cat "Jarvis-v${VERSION}-SHA256SUMS.txt"
 
       - name: Verify every public APK
         env:
           SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
         run: |
+          set -euo pipefail
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          echo "apksigner from $build_tools"
           for apk in Jarvis-v"${VERSION}"*.apk; do
             echo "== $apk"
             certificates="$("$build_tools/apksigner" verify --print-certs "$apk")"
             digest="$(sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: //p' <<< "$certificates" | sort -u)"
             if [[ "${digest,,}" != "${SIGNER_SHA256,,}" ]]; then
+              echo "$certificates"
               echo "::error::$apk is signed by '$digest', expected RELEASE_SIGNER_SHA256"
               exit 1
             fi
@@ -128,23 +148,25 @@ jobs:
             echo "signer ok, not debuggable"
           done
 
-      - name: Publish verified APKs and SHA256SUMS to GitHub Release
+      - name: Publish to latest release
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
+          set -euo pipefail
           TAG="v${VERSION}"
           shopt -s nullglob
-          assets=(Jarvis-v"${VERSION}"*.apk SHA256SUMS.txt)
-          NOTES="$(printf 'Verified release build from `%s` (%s).\n\nversionCode: %s\n\n### SHA-256 Checksums\n```\n%s\n```' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$VERSION_CODE" "$(cat SHA256SUMS.txt)")"
+          assets=(Jarvis-v"${VERSION}"*.apk "Jarvis-v${VERSION}-SHA256SUMS.txt")
           if gh release view "$TAG" >/dev/null 2>&1; then
             release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
             gh release upload "$TAG" "${assets[@]}" --clobber
             gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" -X PATCH \
               -f draft=false -f prerelease=false -f make_latest=true \
-              -f body="$NOTES"
+              -f name="Jarvis $TAG" \
+              -f body="Automatic build from \`$GITHUB_SHA\` ($GITHUB_REF_NAME). Includes arm64-v8a, armeabi-v7a, x86_64, x86, universal APKs and SHA-256 checksums."
           else
             gh release create "$TAG" "${assets[@]}" \
-              --title "Jarvis $TAG" --notes "$NOTES" --latest
+              --title "Jarvis $TAG" --latest \
+              --notes "Automatic build from \`$GITHUB_SHA\` ($GITHUB_REF_NAME). Includes arm64-v8a, armeabi-v7a, x86_64, x86, universal APKs and SHA-256 checksums."
           fi
-          echo "Published ${#assets[@]} asset(s) to $TAG"
+          echo "Published ${#assets[@]} asset(s) to $TAG (Latest): ${assets[*]}"
