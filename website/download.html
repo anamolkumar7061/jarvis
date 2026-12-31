@@ -6,13 +6,15 @@
   <title>Download Center — JARVIS</title>
   <meta name="description" content="Download official JARVIS APK releases directly from GitHub Releases with ABI selection and SHA-256 verification." />
   <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="preload" href="assets/fonts/space_grotesk.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container nav-bar">
-      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span><i class="live-dot" aria-hidden="true"></i></a>
       <nav aria-label="Primary navigation">
         <ul id="primary-nav" class="nav-links">
           <li><a href="index.html">Home</a></li>
@@ -24,6 +26,8 @@
         </ul>
       </nav>
       <div class="nav-actions">
+        <button id="palette-open" class="icon-btn palette-btn" type="button" aria-label="Open quick navigation" title="Quick navigation (Ctrl+K)">&#9906;<kbd>&#8984;K</kbd></button>
+        <a class="icon-btn nav-cta" href="download.html" title="Download verified APK">Get APK</a>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
         <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
       </div>
@@ -31,53 +35,109 @@
   </header>
 
   <main id="main">
-    <section class="band" style="border-top:none;">
+    <section class="band no-border">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">Official GitHub Releases</span>
-          <h1 style="font-size:clamp(1.9rem,4vw,2.8rem);">Download JARVIS</h1>
-          <p>Downloads are fetched live from the configured GitHub repository&rsquo;s Releases API. No third-party mirrors or modified APKs.</p>
-          <div class="hero-actions" style="margin-top:16px;">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow"><i class="dot" aria-hidden="true"></i> OFFICIAL GITHUB RELEASES</span>
+          <h1>Download <span class="gradient-text">JARVIS</span></h1>
+          <p class="lead">Live signed APKs fetched directly from the official GitHub Releases API. No third-party mirrors, no modified builds &mdash; filter by ABI and verify SHA-256 before installing.</p>
+          <div class="hero-actions" style="margin-top:20px;">
             <a class="btn btn-secondary" data-config-link="releases" href="#">Open GitHub Releases</a>
-            <a class="btn btn-secondary" href="docs.html#install">Installation Guide</a>
+            <a class="btn btn-ghost" href="docs.html#install">Installation Guide</a>
           </div>
         </div>
 
         <div id="download-center" aria-live="polite">
-          <div class="status-banner"><p>Preparing release feed&hellip;</p></div>
+          <div class="status-banner"><span class="badge cyan">SYNCING</span><p>Preparing release feed&hellip;</p></div>
         </div>
 
-        <div class="grid-3" style="margin-top:26px;">
-          <div class="card">
-            <h3>arm64-v8a</h3>
-            <p>Smallest download and best choice for virtually all modern Android phones (2017+).</p>
+        <div class="section-head" style="margin-top:54px;" data-reveal>
+          <span class="section-kicker">PICK YOUR ARCHITECTURE</span>
+          <h2>Which APK do I need?</h2>
+        </div>
+        <div class="grid-2">
+          <article class="card" data-reveal><span class="badge cyan">RECOMMENDED</span><h3>arm64-v8a</h3><p>Smallest download and best choice for virtually all modern Android phones (2017+). Fastest install and lowest storage footprint.</p></article>
+          <article class="card" data-reveal data-delay="60"><span class="badge ok">FALLBACK</span><h3>universal</h3><p>Contains native libraries for every supported ABI. Use this if you are unsure of your CPU architecture or installing on an unusual device.</p></article>
+          <article class="card" data-reveal><span class="badge">LEGACY ARM</span><h3>armeabi-v7a</h3><p>For older 32-bit ARM Android devices that do not support 64-bit apps.</p></article>
+          <article class="card" data-reveal data-delay="60"><span class="badge violet">EMULATORS / X86</span><h3>x86_64 &amp; x86</h3><p>For Android emulators, Chromebooks, and x86-based devices. x86_64 is the 64-bit variant.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="section-kicker">INTEGRITY &amp; INSTALLATION</span>
+          <h2>Verify before you install</h2>
+          <p>Every release publishes a <code>Jarvis-&lt;version&gt;-SHA256SUMS.txt</code> manifest alongside the APKs. Compare the digest before opening the file on your phone.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card" data-reveal>
+            <h3>1. Check the SHA-256 digest</h3>
+            <pre class="code-block">sha256sum Jarvis-v0.6.4-arm64-v8a.apk</pre>
+            <p style="margin-top:12px;">Or use the <strong>Copy SHA-256</strong> button on any asset row and compare it locally.</p>
           </div>
-          <div class="card">
-            <h3>armeabi-v7a</h3>
-            <p>For older 32-bit ARM Android devices.</p>
-          </div>
-          <div class="card">
-            <h3>universal / x86_64</h3>
-            <p>Use <strong>universal</strong> if you are unsure of your CPU ABI, or <strong>x86_64</strong> for desktop emulators.</p>
+          <div class="card" data-reveal data-delay="60">
+            <h3>2. Install through Android</h3>
+            <ul>
+              <li>Open the APK on your Android phone and allow &ldquo;Install unknown apps&rdquo; for your browser or file manager when prompted.</li>
+              <li>Keep the same signing key across updates &mdash; Jarvis checks the release signer SHA-256 so your settings, memory and profiles stay preserved.</li>
+              <li>Launch Jarvis and finish onboarding; grant only the permissions you want.</li>
+            </ul>
           </div>
         </div>
       </div>
     </section>
+
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-grid">
-      <div><strong>JARVIS</strong> &mdash; Always verify SHA-256 checksums before installing APKs.</div>
-      <div class="footer-links">
-        <a href="privacy.html">Privacy</a>
-        <a href="terms.html">Terms</a>
-        <a href="licenses.html">Licenses</a>
-        <a href="support.html">Support</a>
-        <a data-config-link="repo" href="#">GitHub</a>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand"><img src="assets/jarvis-logo.png" alt="" width="26" height="26" style="border-radius:7px;" /> JARVIS</div>
+          <p style="margin:0 0 10px;">Think. Plan. Execute. A privacy-first Android AI assistant with voice intelligence, multi-agent orchestration, and an intelligent visual cursor engine.</p>
+          <span class="mono" style="font-size:0.74rem; color:var(--text-dim);" data-live-version>v0.6.4</span> &middot; <span class="mono" style="font-size:0.74rem; color:var(--text-dim);">com.anamol.jarvis</span>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <div class="footer-links">
+            <a href="features.html">Features</a>
+            <a href="how-it-works.html">How It Works</a>
+            <a href="download.html">Download Center</a>
+            <a href="docs.html">Docs &amp; Guides</a>
+            <a href="support.html">Support</a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Project &amp; Legal</h4>
+          <div class="footer-links">
+            <a data-config-link="repo" href="#">GitHub Repository</a>
+            <a data-config-link="releases" href="#">GitHub Releases</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="terms.html">Terms</a>
+            <a href="licenses.html">Open Source Licenses</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Anamol Jarvis AI &middot; GPL-3.0-only</span>
+        <span>BUILT FOR REAL ANDROID CONTROL &middot; NO TRACKERS &middot; NO ADS</span>
       </div>
     </div>
   </footer>
+
+  <div id="command-palette" class="palette-backdrop" role="dialog" aria-modal="true" aria-label="Quick navigation">
+    <div class="palette">
+      <div class="palette-input-wrap"><span>&gt;_</span><input type="text" placeholder="Jump to a page or section..." aria-label="Search pages" /></div>
+      <div class="palette-list"></div>
+      <div class="palette-foot">ENTER to open &middot; &uarr;&darr; to navigate &middot; ESC to close</div>
+    </div>
+  </div>
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview"><button type="button" aria-label="Close preview">&times;</button><img alt="JARVIS app screenshot" /></div>
+  <div id="jarvis-toast" class="toast" role="status" aria-live="polite"></div>
   <script src="assets/config.js"></script>
+  <script src="assets/effects.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

@@ -6,13 +6,15 @@
   <title>How It Works — JARVIS</title>
   <meta name="description" content="7-step architecture workflow and online vs offline breakdown for JARVIS on Android." />
   <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="preload" href="assets/fonts/space_grotesk.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container nav-bar">
-      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span><i class="live-dot" aria-hidden="true"></i></a>
       <nav aria-label="Primary navigation">
         <ul id="primary-nav" class="nav-links">
           <li><a href="index.html">Home</a></li>
@@ -24,6 +26,8 @@
         </ul>
       </nav>
       <div class="nav-actions">
+        <button id="palette-open" class="icon-btn palette-btn" type="button" aria-label="Open quick navigation" title="Quick navigation (Ctrl+K)">&#9906;<kbd>&#8984;K</kbd></button>
+        <a class="icon-btn nav-cta" href="download.html" title="Download verified APK">Get APK</a>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
         <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
       </div>
@@ -31,64 +35,111 @@
   </header>
 
   <main id="main">
-    <section class="band" style="border-top:none;">
+    <section class="band no-border">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">Architecture Flow</span>
-          <h1 style="font-size:clamp(1.9rem,4vw,2.8rem);">How Jarvis Works</h1>
-          <p>From your voice command or trigger to verified on-screen execution and clean teardown &mdash; every step stays transparent and bounded.</p>
+        <div class="section-head" data-reveal>
+          <span class="eyebrow"><i class="dot" aria-hidden="true"></i> ARCHITECTURE FLOW</span>
+          <h1>How Jarvis <span class="gradient-text">Works</span></h1>
+          <p class="lead">From your voice command or trigger to verified on-screen execution and clean teardown &mdash; every step stays transparent, bounded and recoverable.</p>
         </div>
-
         <div class="steps">
-          <div class="step-card"><div class="step-num">STEP 01</div><h3>Input &amp; Trigger</h3><p>Voice, wake word, text chat, shortcut, or scheduled JobScheduler routine.</p></div>
-          <div class="step-card"><div class="step-num">STEP 02</div><h3>Command Brain</h3><p>Routes intents locally or to your chosen cloud/local AI provider.</p></div>
-          <div class="step-card"><div class="step-num">STEP 03</div><h3>Target Detection</h3><p>Reads live Accessibility UI nodes and checks context, dialogs, and sensitivity.</p></div>
-          <div class="step-card"><div class="step-num">STEP 04</div><h3>Safety &amp; Dry Run</h3><p>Validates confidence, acquires multi-cursor lock, and confirms sensitive steps.</p></div>
-          <div class="step-card"><div class="step-num">STEP 05</div><h3>Adaptive Motion</h3><p>Plans natural cursor paths scaled by BatteryManager and thermal status.</p></div>
-          <div class="step-card"><div class="step-num">STEP 06</div><h3>Verify &amp; Recover</h3><p>Checks screen change, saves checkpoint, or runs bounded recovery/self-healing.</p></div>
-          <div class="step-card"><div class="step-num">STEP 07</div><h3>Clean Teardown</h3><p>Shows brief completion feedback, fades out, detaches overlay, resets to IDLE.</p></div>
+          <div class="step-card" data-reveal data-delay="0"><div class="step-num">01 / INPUT</div><h3>Input &amp; Trigger</h3><p>Voice, offline wake word, text chat, shortcut, or scheduled JobScheduler routine.</p></div>
+          <div class="step-card" data-reveal data-delay="60"><div class="step-num">02 / BRAIN</div><h3>Command Brain</h3><p>Intent routing locally or to your chosen cloud / localhost AI provider with ordered failover.</p></div>
+          <div class="step-card" data-reveal data-delay="120"><div class="step-num">03 / SENSE</div><h3>Target Detection</h3><p>Reads live Accessibility UI nodes and checks context, dialogs, sensitivity and stale bounds.</p></div>
+          <div class="step-card" data-reveal data-delay="180"><div class="step-num">04 / GUARD</div><h3>Safety &amp; Dry Run</h3><p>Validates confidence, acquires multi-cursor lock, and gates sensitive steps behind explicit confirmation.</p></div>
+          <div class="step-card" data-reveal data-delay="240"><div class="step-num">05 / MOVE</div><h3>Adaptive Motion</h3><p>Plans natural Bezier cursor paths scaled by BatteryManager and thermal status.</p></div>
+          <div class="step-card" data-reveal data-delay="300"><div class="step-num">06 / VERIFY</div><h3>Verify &amp; Recover</h3><p>Confirms screen change, saves checkpoint, or runs bounded 14-scenario self-healing recovery.</p></div>
+          <div class="step-card" data-reveal data-delay="360"><div class="step-num">07 / TEARDOWN</div><h3>Clean Teardown</h3><p>Brief completion feedback, 200ms fade-out, overlay detached, state reset to IDLE.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="offline-table">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="section-kicker">PRIVACY BOUNDARY</span>
+          <h2>Online vs Offline Breakdown</h2>
+          <p>Choose exactly which capabilities stay completely on your phone and which connect to external services.</p>
+        </div>
+        <div class="table-wrap" data-reveal>
+          <table>
+            <thead><tr><th>Capability</th><th>Offline Mode</th><th>Online Mode</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Wake word &amp; Speech Recognition</strong></td><td>Supported via downloaded sherpa-onnx models</td><td>Optional cloud voice providers</td></tr>
+              <tr><td><strong>Text-to-Speech (TTS)</strong></td><td>Kokoro neural / Android system TTS</td><td>Optional custom cloud TTS APIs</td></tr>
+              <tr><td><strong>AI Reasoning</strong></td><td>Localhost / Termux llama-server (when installed)</td><td>Configured providers (Claude, OpenAI, Gemini, custom)</td></tr>
+              <tr><td><strong>Cursor Intelligence &amp; Automation</strong></td><td>100% on-device via Android Accessibility Service</td><td>Same on-device execution</td></tr>
+              <tr><td><strong>Settings, Memory &amp; Recordings</strong></td><td>Stored locally (cloud backup disabled)</td><td>Memory shared only if you opt in</td></tr>
+              <tr><td><strong>App Updates</strong></td><td>Not available offline</td><td>GitHub Releases API + HTTPS signed APK download</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
     <section class="band">
       <div class="container">
-        <div class="section-head">
-          <h2>Online vs Offline Breakdown</h2>
-          <p>Choose which capabilities stay completely on your phone and which connect to external services.</p>
+        <div class="section-head" data-reveal>
+          <span class="section-kicker">SAFETY BY DESIGN</span>
+          <h2>Guardrails Before Every Action</h2>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Capability</th><th>Offline Mode</th><th>Online Mode</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>Wake word &amp; Speech Recognition</td><td>Supported via downloaded sherpa-onnx models</td><td>Optional cloud voice providers</td></tr>
-              <tr><td>Text-to-Speech (TTS)</td><td>Kokoro / Android system TTS</td><td>Optional custom cloud TTS APIs</td></tr>
-              <tr><td>AI Reasoning</td><td>Localhost / Termux llama-server (when installed)</td><td>Configured providers (Anthropic, custom APIs, etc.)</td></tr>
-              <tr><td>Cursor Intelligence &amp; Automation</td><td>100% on-device via Android Accessibility Service</td><td>Same on-device execution</td></tr>
-              <tr><td>Settings, Memory &amp; Recordings</td><td>Stored locally (cloud backup disabled)</td><td>Memory shared only if you opt in</td></tr>
-              <tr><td>App Updates</td><td>Not available offline</td><td>GitHub Releases API + HTTPS APK download</td></tr>
-            </tbody>
-          </table>
+        <div class="grid-3">
+          <article class="card" data-reveal><div class="card-icon">&#128274;</div><h3>Sensitive Action Gates</h3><p>Send, Call, Pay, Delete, and security-setting changes require explicit user confirmation before any gesture is dispatched.</p></article>
+          <article class="card" data-reveal data-delay="60"><div class="card-icon">&#9678;</div><h3>Keystore-Secreted Runtime</h3><p>The localhost agent server binds strictly to 127.0.0.1 and validates a random Keystore-encrypted Bearer token with constant-time comparison.</p></article>
+          <article class="card" data-reveal data-delay="120"><div class="card-icon">&#10003;</div><h3>Verified APK Provenance</h3><p>Every release is signed with the pinned certificate and published with SHA-256 checksums so your existing app data stays intact.</p></article>
         </div>
       </div>
     </section>
+
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-grid">
-      <div><strong>JARVIS</strong> &mdash; Your Voice. Your Intelligence. Your Control.</div>
-      <div class="footer-links">
-        <a href="privacy.html">Privacy</a>
-        <a href="terms.html">Terms</a>
-        <a href="licenses.html">Licenses</a>
-        <a href="support.html">Support</a>
-        <a data-config-link="repo" href="#">GitHub</a>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand"><img src="assets/jarvis-logo.png" alt="" width="26" height="26" style="border-radius:7px;" /> JARVIS</div>
+          <p style="margin:0 0 10px;">Think. Plan. Execute. A privacy-first Android AI assistant with voice intelligence, multi-agent orchestration, and an intelligent visual cursor engine.</p>
+          <span class="mono" style="font-size:0.74rem; color:var(--text-dim);" data-live-version>v0.6.4</span> &middot; <span class="mono" style="font-size:0.74rem; color:var(--text-dim);">com.anamol.jarvis</span>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <div class="footer-links">
+            <a href="features.html">Features</a>
+            <a href="how-it-works.html">How It Works</a>
+            <a href="download.html">Download Center</a>
+            <a href="docs.html">Docs &amp; Guides</a>
+            <a href="support.html">Support</a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Project &amp; Legal</h4>
+          <div class="footer-links">
+            <a data-config-link="repo" href="#">GitHub Repository</a>
+            <a data-config-link="releases" href="#">GitHub Releases</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="terms.html">Terms</a>
+            <a href="licenses.html">Open Source Licenses</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Anamol Jarvis AI &middot; GPL-3.0-only</span>
+        <span>BUILT FOR REAL ANDROID CONTROL &middot; NO TRACKERS &middot; NO ADS</span>
       </div>
     </div>
   </footer>
+
+  <div id="command-palette" class="palette-backdrop" role="dialog" aria-modal="true" aria-label="Quick navigation">
+    <div class="palette">
+      <div class="palette-input-wrap"><span>&gt;_</span><input type="text" placeholder="Jump to a page or section..." aria-label="Search pages" /></div>
+      <div class="palette-list"></div>
+      <div class="palette-foot">ENTER to open &middot; &uarr;&darr; to navigate &middot; ESC to close</div>
+    </div>
+  </div>
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview"><button type="button" aria-label="Close preview">&times;</button><img alt="JARVIS app screenshot" /></div>
+  <div id="jarvis-toast" class="toast" role="status" aria-live="polite"></div>
   <script src="assets/config.js"></script>
+  <script src="assets/effects.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

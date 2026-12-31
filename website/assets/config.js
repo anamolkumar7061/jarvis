@@ -1,18 +1,18 @@
 /**
- * Centralized configuration for the official Jarvis website.
- * Keep GITHUB_OWNER and GITHUB_REPO aligned with app/src/main/java/com/anamol/jarvis/config/AppLinks.kt.
+ * Centralized configuration for the official JARVIS website.
+ * Keep githubOwner / githubRepo aligned with app/src/main/java/com/anamol/jarvis/config/AppLinks.kt.
  */
 window.JARVIS_CONFIG = {
   appName: "JARVIS — Your Intelligent AI Assistant",
   shortName: "JARVIS",
-  tagline: "Your Voice. Your Intelligence. Your Control.",
+  tagline: "Think. Plan. Execute.",
   packageId: "com.anamol.jarvis",
-  currentVersion: "0.6.1",
+  currentVersion: "0.6.4",
   minAndroid: "Android 8.0 (API 26)",
   targetAndroid: "Android 15 (API 35)",
-  githubOwner: "YOUR_GITHUB_OWNER",
+  githubOwner: "anamolkumar7061",
   githubRepo: "jarvis",
-  websiteUrl: "",
+  websiteUrl: "https://anamolkumar7061.github.io/jarvis",
   contactEmail: "",
   upstreamLicenseUrl: "https://github.com/judejulius/jarvis",
   isRepoConfigured: function () {
@@ -35,7 +35,12 @@ window.JARVIS_CONFIG = {
   },
   releasesApiUrl: function () {
     return this.isRepoConfigured()
-      ? "https://api.github.com/repos/" + this.githubOwner + "/" + this.githubRepo + "/releases?per_page=10"
+      ? "https://api.github.com/repos/" + this.githubOwner + "/" + this.githubRepo + "/releases?per_page=15"
+      : "";
+  },
+  latestReleaseApiUrl: function () {
+    return this.isRepoConfigured()
+      ? "https://api.github.com/repos/" + this.githubOwner + "/" + this.githubRepo + "/releases/latest"
       : "";
   },
   issuesUrl: function () {

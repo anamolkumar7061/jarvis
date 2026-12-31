@@ -6,13 +6,15 @@
   <title>Features — JARVIS</title>
   <meta name="description" content="Explore real implemented capabilities in JARVIS for Android, along with clearly labeled planned enhancements." />
   <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="preload" href="assets/fonts/space_grotesk.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container nav-bar">
-      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span><i class="live-dot" aria-hidden="true"></i></a>
       <nav aria-label="Primary navigation">
         <ul id="primary-nav" class="nav-links">
           <li><a href="index.html">Home</a></li>
@@ -24,6 +26,8 @@
         </ul>
       </nav>
       <div class="nav-actions">
+        <button id="palette-open" class="icon-btn palette-btn" type="button" aria-label="Open quick navigation" title="Quick navigation (Ctrl+K)">&#9906;<kbd>&#8984;K</kbd></button>
+        <a class="icon-btn nav-cta" href="download.html" title="Download verified APK">Get APK</a>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
         <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
       </div>
@@ -31,96 +35,158 @@
   </header>
 
   <main id="main">
-    <section class="band" style="border-top:none;">
+    <section class="band no-border">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">Real Capabilities</span>
-          <h1 style="font-size:clamp(1.9rem,4vw,2.8rem);">JARVIS Features</h1>
-          <p>Every feature below reflects what actually exists in the Android codebase today. Planned items are explicitly labeled as coming soon.</p>
+        <div class="section-head" data-reveal>
+          <span class="eyebrow"><i class="dot" aria-hidden="true"></i> REAL CAPABILITIES</span>
+          <h1>JARVIS <span class="gradient-text">Features</span></h1>
+          <p class="lead">Everything below reflects what actually ships in the Android codebase today. Experimental and OS-limited items are clearly labeled &mdash; no marketing vapour.</p>
+        </div>
+
+        <div class="filter-bar" data-reveal role="group" aria-label="Filter features">
+          <button class="chip active" type="button" data-filter="all">All Systems</button>
+          <button class="chip" type="button" data-filter="brain">Brain &amp; Agents</button>
+          <button class="chip" type="button" data-filter="cursor">Cursor Engine</button>
+          <button class="chip" type="button" data-filter="voice">Voice &amp; Orb</button>
+          <button class="chip" type="button" data-filter="security">Privacy &amp; Updates</button>
         </div>
 
         <div class="grid-2">
-          <article class="card">
-            <span class="badge ok">Implemented</span>
-            <h3>Cursor Intelligence &amp; Supervisor</h3>
+          <article class="card feature-card" data-cats="cursor" data-reveal>
+            <span class="badge ok">Implemented</span><h3>Cursor Intelligence &amp; Supervisor</h3>
             <ul>
               <li>12-component intelligence layer: detection, prediction, validation, confidence, re-identification, context, memory, history, decision, task context, position tracking, and word navigation.</li>
-              <li>Unified Cursor Supervisor coordinating dry-run preview planning, resumable checkpoints, rollback hints, and self-healing health checks.</li>
-              <li>Strict Accessibility-node targeting; never blindly relies on stale coordinates.</li>
+              <li>Unified Supervisor with dry-run previews, resumable checkpoints, rollback hints and self-healing health checks.</li>
+              <li>Strict Accessibility-node targeting &mdash; never blindly trusts stale coordinates.</li>
             </ul>
           </article>
-          <article class="card">
-            <span class="badge ok">Implemented</span>
-            <h3>Movement, Sound &amp; Visual Studio</h3>
+          <article class="card feature-card" data-cats="cursor" data-reveal data-delay="60">
+            <span class="badge violet">Implemented</span><h3>Movement, Sound &amp; Visual Studio</h3>
             <ul>
-              <li>Natural pathing, customizable movement profiles, completion hold and fade-out teardown (preventing orphaned overlays).</li>
-              <li>20 synthesized sound events, mute/volume controls, sound packs, and visual appearance customization.</li>
-              <li>Cursor Testing Lab with 9 deterministic diagnostic scenarios and privacy-safe JSON log export.</li>
+              <li>Deterministic cubic-Bezier pathing with 8 path behaviours and 7 movement profiles.</li>
+              <li>20 synthesized sound events across Minimal, Digital and Mechanical palettes with per-event variants.</li>
+              <li>Cursor Testing Lab with deterministic diagnostic scenarios and privacy-safe JSON log export.</li>
             </ul>
           </article>
-          <article class="card">
-            <span class="badge ok">Implemented</span>
-            <h3>Multi-Cursor, Recording &amp; Recovery</h3>
+          <article class="card feature-card" data-cats="cursor" data-reveal>
+            <span class="badge cyan">Implemented</span><h3>Multi-Cursor, Recording &amp; Recovery</h3>
             <ul>
-              <li>Independent visual cursors with task assignment, conflict locks, and task handoff within Android OS single-touch dispatch limits.</li>
+              <li>Independent visual cursors with task assignment, conflict locks and agent-to-agent handoff.</li>
               <li>User-controlled flow recording with automatic password/OTP redaction and semantic replay.</li>
-              <li>14-scenario error recovery engine with bounded retries and safe stop behavior.</li>
+              <li>14-scenario bounded error recovery with safe stop behaviour.</li>
             </ul>
           </article>
-          <article class="card">
-            <span class="badge ok">Implemented</span>
-            <h3>Battery &amp; Thermal Intelligence</h3>
+          <article class="card feature-card" data-cats="brain" data-reveal data-delay="60">
+            <span class="badge cyan">Implemented</span><h3>Jarvis Brain &amp; 12 Agent Roles</h3>
             <ul>
-              <li>Event-driven monitoring via Android BatteryManager, PowerManager thermal status (API 29+), and Power Save Mode.</li>
-              <li>Zero continuous polling loops; automatically reduces particles and trails when hot or low on battery.</li>
+              <li>Intent classification, structured TaskPlanner, memory-aware prompts and fast-path command routing.</li>
+              <li>Multi-agent orchestration across Planner, Research, Browser, Coding, Android Control, Verification, Memory, File, Voice, Device, Security and Performance roles.</li>
+              <li>SQLite + FTS4 persistent memory with portable JSON export/import.</li>
             </ul>
           </article>
-          <article class="card">
-            <span class="badge ok">Implemented</span>
-            <h3>Voice, Hindi/Hinglish &amp; Offline Mode</h3>
+          <article class="card feature-card" data-cats="brain" data-reveal>
+            <span class="badge violet">Implemented</span><h3>AI Providers, Failover &amp; Localhost Runtime</h3>
             <ul>
-              <li>Bundled sherpa-onnx runtime supporting on-device keyword spotting, streaming ASR, and Kokoro TTS when models are downloaded.</li>
-              <li>Configurable cloud AI providers (including Anthropic SDK and custom endpoints) plus local/Termux model server integration.</li>
-              <li>Dedicated Voice Studio, AI Creator profiles, and Orb Studio.</li>
+              <li>Claude, OpenAI, Gemini, DeepSeek, OpenRouter, Groq, LM Studio, Ollama and custom OpenAI-compatible endpoints with ordered fallback and circuit breaker.</li>
+              <li>127.0.0.1-only HTTP + MCP JSON-RPC agent server with Keystore-encrypted Bearer auth and 10 workspace-confined tools.</li>
+              <li>140+ categorized connector manifests, OAuth 2.0 PKCE, OpenAPI import and JobScheduler workflows.</li>
             </ul>
           </article>
-          <article class="card">
-            <span class="badge ok">Implemented</span>
-            <h3>Android APK Auto-Update System</h3>
+          <article class="card feature-card" data-cats="voice" data-reveal data-delay="60">
+            <span class="badge ok">Implemented</span><h3>Voice, Hindi/Hinglish &amp; Offline Mode</h3>
             <ul>
-              <li>GitHub Releases API checking with draft exclusion, prerelease separation, and ABI-matched APK selection.</li>
-              <li>Pause/resume HTTP Range downloads, storage checks, SHA-256 verification when published, and deduplicated update notifications.</li>
-              <li>Official Package Installer handoff via FileProvider with explicit user consent.</li>
+              <li>Bundled sherpa-onnx runtime for offline &ldquo;Hey Jarvis&rdquo; wake word, streaming ASR and Kokoro neural TTS.</li>
+              <li>Hindi-first primary configuration with English and Hinglish understanding, interactive Voice Studio and custom voice APIs.</li>
+              <li>AI Creator profiles (Jarvis / Ultron / Friday / custom) and 15 Orb designs with 7 geometric shapes.</li>
             </ul>
           </article>
-          <article class="card">
-            <span class="badge warn">Coming Soon / Optional</span>
-            <h3>On-Device OCR Fallback Engine</h3>
-            <p>A clean OCR fallback provider contract is integrated into the Cursor Supervisor today. By default, Jarvis runs in Accessibility-only mode (honestly reported as not configured) until an optional on-device OCR provider such as ML Kit is bundled.</p>
+          <article class="card feature-card" data-cats="security" data-reveal>
+            <span class="badge ok">Implemented</span><h3>Security, Battery &amp; Thermal Intelligence</h3>
+            <ul>
+              <li>Android Keystore AES-256-GCM secret encryption, log redaction and sensitive-action confirmation gates (Send / Call / Pay / Delete).</li>
+              <li>Event-driven BatteryManager and PowerManager thermal monitoring with zero continuous polling.</li>
+              <li>Android cloud backup explicitly disabled; password windows withheld from screen context.</li>
+            </ul>
           </article>
-          <article class="card">
-            <span class="badge warn">OS Limitation</span>
-            <h3>True Simultaneous Multi-Touch Gestures</h3>
-            <p>While Jarvis tracks and visualizes multiple independent logical agent cursors with conflict locking, Android&rsquo;s public Accessibility gesture API enforces system-level limits on concurrent overlapping injections across apps.</p>
+          <article class="card feature-card" data-cats="security" data-reveal data-delay="60">
+            <span class="badge cyan">Implemented</span><h3>Android APK Auto-Update System</h3>
+            <ul>
+              <li>GitHub Releases API with draft exclusion, prerelease separation and exact ABI &rarr; universal match.</li>
+              <li>Signing certificate SHA-256 compatibility check, HTTP Range pause/resume and published digest verification.</li>
+              <li>Official Package Installer handoff via FileProvider with explicit user consent &mdash; never silent installs.</li>
+            </ul>
+          </article>
+          <article class="card feature-card" data-cats="cursor" data-reveal>
+            <span class="badge warn">Coming Soon / Optional</span><h3>On-Device OCR Fallback Engine</h3>
+            <p>A clean OCR fallback provider contract is integrated into the Cursor Supervisor today. By default Jarvis runs in Accessibility-only mode (honestly reported as not configured) until an optional on-device OCR provider is bundled.</p>
+          </article>
+          <article class="card feature-card" data-cats="cursor" data-reveal data-delay="60">
+            <span class="badge warn">OS Limitation</span><h3>True Simultaneous Multi-Touch Gestures</h3>
+            <p>Jarvis tracks and visualizes multiple independent logical agent cursors with conflict locking, but Android&rsquo;s public Accessibility gesture API limits concurrent overlapping injections across apps.</p>
           </article>
         </div>
       </div>
     </section>
+
+    <section class="band">
+      <div class="container cta-band" data-reveal="zoom">
+        <div>
+          <h2>See the architecture behind every action.</h2>
+          <p class="lead" style="margin:0;">Follow the 7-step execution pipeline from voice input to verified clean teardown.</p>
+        </div>
+        <div class="hero-actions"><a class="btn btn-glow" href="how-it-works.html">How It Works</a><a class="btn btn-secondary" href="download.html">Download APK</a></div>
+      </div>
+    </section>
+
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-grid">
-      <div><strong>JARVIS</strong> &mdash; Your Voice. Your Intelligence. Your Control.</div>
-      <div class="footer-links">
-        <a href="privacy.html">Privacy</a>
-        <a href="terms.html">Terms</a>
-        <a href="licenses.html">Licenses</a>
-        <a href="support.html">Support</a>
-        <a data-config-link="repo" href="#">GitHub</a>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand"><img src="assets/jarvis-logo.png" alt="" width="26" height="26" style="border-radius:7px;" /> JARVIS</div>
+          <p style="margin:0 0 10px;">Think. Plan. Execute. A privacy-first Android AI assistant with voice intelligence, multi-agent orchestration, and an intelligent visual cursor engine.</p>
+          <span class="mono" style="font-size:0.74rem; color:var(--text-dim);" data-live-version>v0.6.4</span> &middot; <span class="mono" style="font-size:0.74rem; color:var(--text-dim);">com.anamol.jarvis</span>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <div class="footer-links">
+            <a href="features.html">Features</a>
+            <a href="how-it-works.html">How It Works</a>
+            <a href="download.html">Download Center</a>
+            <a href="docs.html">Docs &amp; Guides</a>
+            <a href="support.html">Support</a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Project &amp; Legal</h4>
+          <div class="footer-links">
+            <a data-config-link="repo" href="#">GitHub Repository</a>
+            <a data-config-link="releases" href="#">GitHub Releases</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="terms.html">Terms</a>
+            <a href="licenses.html">Open Source Licenses</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Anamol Jarvis AI &middot; GPL-3.0-only</span>
+        <span>BUILT FOR REAL ANDROID CONTROL &middot; NO TRACKERS &middot; NO ADS</span>
       </div>
     </div>
   </footer>
+
+  <div id="command-palette" class="palette-backdrop" role="dialog" aria-modal="true" aria-label="Quick navigation">
+    <div class="palette">
+      <div class="palette-input-wrap"><span>&gt;_</span><input type="text" placeholder="Jump to a page or section..." aria-label="Search pages" /></div>
+      <div class="palette-list"></div>
+      <div class="palette-foot">ENTER to open &middot; &uarr;&darr; to navigate &middot; ESC to close</div>
+    </div>
+  </div>
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview"><button type="button" aria-label="Close preview">&times;</button><img alt="JARVIS app screenshot" /></div>
+  <div id="jarvis-toast" class="toast" role="status" aria-live="polite"></div>
   <script src="assets/config.js"></script>
+  <script src="assets/effects.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

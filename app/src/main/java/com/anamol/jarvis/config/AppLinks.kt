@@ -14,7 +14,7 @@ import android.net.Uri
  */
 object AppLinks {
     /** GitHub repository owner/org hosting official Jarvis releases (e.g. "your-org"). */
-    const val GITHUB_OWNER: String = "YOUR_GITHUB_OWNER"
+    const val GITHUB_OWNER: String = "anamolkumar7061"
 
     /** GitHub repository name hosting official Jarvis releases. */
     const val GITHUB_REPO: String = "jarvis"

@@ -2,7 +2,7 @@ name: Deploy Official Website (GitHub Pages)
 
 on:
   push:
-    branches: ['main']
+    branches: ['master']
     paths:
       - 'website/**'
       - '.github/workflows/deploy-pages.yml'
@@ -28,13 +28,31 @@ jobs:
 
       - name: Verify website files exist
         run: |
-          test -f website/index.html
-          test -f website/download.html
-          test -f website/assets/config.js
-          test -f website/assets/styles.css
-          test -f website/assets/app.js
-          test -f website/assets/jarvis-logo.png
-          test -f website/.nojekyll
+          for f in \
+            website/.nojekyll \
+            website/index.html \
+            website/features.html \
+            website/how-it-works.html \
+            website/download.html \
+            website/docs.html \
+            website/support.html \
+            website/privacy.html \
+            website/terms.html \
+            website/licenses.html \
+            website/assets/config.js \
+            website/assets/styles.css \
+            website/assets/app.js \
+            website/assets/effects.js \
+            website/assets/jarvis-logo.png \
+            website/assets/fonts/space_grotesk.ttf \
+            website/assets/fonts/inter.ttf \
+            website/assets/fonts/jetbrains_mono.ttf \
+            website/assets/screens/home.png; do
+            test -s "$f" || { echo "Missing or empty: $f"; exit 1; }
+          done
+          node --check website/assets/config.js
+          node --check website/assets/app.js
+          node --check website/assets/effects.js
 
       - uses: actions/configure-pages@v5
 

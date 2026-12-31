@@ -6,13 +6,15 @@
   <title>Contact &amp; Support — JARVIS</title>
   <meta name="description" content="Official support channels and issue reporting guide for JARVIS." />
   <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="preload" href="assets/fonts/space_grotesk.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container nav-bar">
-      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span><i class="live-dot" aria-hidden="true"></i></a>
       <nav aria-label="Primary navigation">
         <ul id="primary-nav" class="nav-links">
           <li><a href="index.html">Home</a></li>
@@ -24,6 +26,8 @@
         </ul>
       </nav>
       <div class="nav-actions">
+        <button id="palette-open" class="icon-btn palette-btn" type="button" aria-label="Open quick navigation" title="Quick navigation (Ctrl+K)">&#9906;<kbd>&#8984;K</kbd></button>
+        <a class="icon-btn nav-cta" href="download.html" title="Download verified APK">Get APK</a>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
         <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
       </div>
@@ -31,45 +35,93 @@
   </header>
 
   <main id="main">
-    <section class="band" style="border-top:none;">
+    <section class="band no-border">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">Help &amp; Feedback</span>
-          <h1 style="font-size:clamp(1.9rem,4vw,2.6rem);">Contact &amp; Support</h1>
-          <p>Use the configured official channels below. Contact details are managed centrally in <code>website/assets/config.js</code>.</p>
+        <div class="section-head" data-reveal>
+          <span class="eyebrow"><i class="dot" aria-hidden="true"></i> HELP &amp; FEEDBACK</span>
+          <h1>Contact &amp; <span class="gradient-text">Support</span></h1>
+          <p class="lead">Use the official channels below. Links and contact details are managed centrally in <code>website/assets/config.js</code>.</p>
         </div>
 
         <div class="grid-2">
-          <article class="card">
-            <h3>GitHub Repository &amp; Issues</h3>
-            <p class="mono" style="margin-bottom:14px;" data-config-text="repo">Configure assets/config.js</p>
+          <article class="card" data-reveal>
+            <div class="card-icon">&#9673;</div>
+            <h3>GitHub Issues &amp; Releases</h3>
+            <p class="mono" style="margin-bottom:18px;" data-config-text="repo">anamolkumar7061/jarvis</p>
             <div class="hero-actions">
-              <a class="btn btn-primary btn-sm" data-config-link="issues" href="#">Open GitHub Issues</a>
+              <a class="btn btn-glow btn-sm" data-config-link="issues" href="#">Open GitHub Issues</a>
               <a class="btn btn-secondary btn-sm" data-config-link="releases" href="#">View Releases</a>
             </div>
           </article>
-          <article class="card">
+          <article class="card" data-reveal data-delay="60">
+            <div class="card-icon">&#9993;</div>
             <h3>Contact Email</h3>
-            <p data-config-text="email">Not configured yet</p>
-            <p style="margin-top:12px;">When filing a bug report, include your Android version, Jarvis version, device ABI, and reproduction steps. Never paste API keys or personal data.</p>
+            <p data-config-text="email">GitHub Issues (official channel)</p>
+            <p style="margin-top:14px;">When filing a bug report, include your Android version, Jarvis version, device ABI, and reproduction steps. Never paste API keys or personal data.</p>
           </article>
+        </div>
+
+        <div class="section-head" style="margin-top:54px;" data-reveal>
+          <span class="section-kicker">BEFORE YOU REPORT</span>
+          <h2>Helpful diagnostics</h2>
+        </div>
+        <div class="grid-3">
+          <article class="card" data-reveal><h3>Version &amp; ABI</h3><p>Check <strong>About</strong> in Jarvis or the <code>Jarvis-&lt;version&gt;-&lt;abi&gt;.apk</code> filename you installed.</p></article>
+          <article class="card" data-reveal data-delay="60"><h3>Privacy-Safe Logs</h3><p>Export diagnostic JSON from <strong>Cursor Diagnostics</strong>; passwords, OTPs and sensitive fields are automatically redacted.</p></article>
+          <article class="card" data-reveal data-delay="120"><h3>Permissions</h3><p>Note whether Accessibility, Microphone and battery optimization exemptions are enabled before reporting automation issues.</p></article>
         </div>
       </div>
     </section>
+
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-grid">
-      <div><strong>JARVIS</strong> &mdash; Your Voice. Your Intelligence. Your Control.</div>
-      <div class="footer-links">
-        <a href="privacy.html">Privacy</a>
-        <a href="terms.html">Terms</a>
-        <a href="licenses.html">Licenses</a>
-        <a href="support.html">Support</a>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand"><img src="assets/jarvis-logo.png" alt="" width="26" height="26" style="border-radius:7px;" /> JARVIS</div>
+          <p style="margin:0 0 10px;">Think. Plan. Execute. A privacy-first Android AI assistant with voice intelligence, multi-agent orchestration, and an intelligent visual cursor engine.</p>
+          <span class="mono" style="font-size:0.74rem; color:var(--text-dim);" data-live-version>v0.6.4</span> &middot; <span class="mono" style="font-size:0.74rem; color:var(--text-dim);">com.anamol.jarvis</span>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <div class="footer-links">
+            <a href="features.html">Features</a>
+            <a href="how-it-works.html">How It Works</a>
+            <a href="download.html">Download Center</a>
+            <a href="docs.html">Docs &amp; Guides</a>
+            <a href="support.html">Support</a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Project &amp; Legal</h4>
+          <div class="footer-links">
+            <a data-config-link="repo" href="#">GitHub Repository</a>
+            <a data-config-link="releases" href="#">GitHub Releases</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="terms.html">Terms</a>
+            <a href="licenses.html">Open Source Licenses</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Anamol Jarvis AI &middot; GPL-3.0-only</span>
+        <span>BUILT FOR REAL ANDROID CONTROL &middot; NO TRACKERS &middot; NO ADS</span>
       </div>
     </div>
   </footer>
+
+  <div id="command-palette" class="palette-backdrop" role="dialog" aria-modal="true" aria-label="Quick navigation">
+    <div class="palette">
+      <div class="palette-input-wrap"><span>&gt;_</span><input type="text" placeholder="Jump to a page or section..." aria-label="Search pages" /></div>
+      <div class="palette-list"></div>
+      <div class="palette-foot">ENTER to open &middot; &uarr;&darr; to navigate &middot; ESC to close</div>
+    </div>
+  </div>
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview"><button type="button" aria-label="Close preview">&times;</button><img alt="JARVIS app screenshot" /></div>
+  <div id="jarvis-toast" class="toast" role="status" aria-live="polite"></div>
   <script src="assets/config.js"></script>
+  <script src="assets/effects.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

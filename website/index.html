@@ -3,23 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JARVIS — Your Intelligent AI Assistant</title>
-  <meta name="description" content="JARVIS for Android: Your Voice. Your Intelligence. Your Control. Offline-first speech, multi-agent automation, intelligent cursor control, and verified GitHub APK updates." />
+  <title>JARVIS — Think. Plan. Execute. | Official Android AI Assistant</title>
+  <meta name="description" content="JARVIS for Android: your voice, your intelligence, your control. Offline-first speech, multi-agent brain, intelligent visual cursor, and verified signed APK releases." />
   <meta property="og:title" content="JARVIS — Your Intelligent AI Assistant" />
   <meta property="og:description" content="Your Voice. Your Intelligence. Your Control. Privacy-first Android AI assistant." />
   <meta property="og:image" content="assets/jarvis-logo.png" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="preload" href="assets/fonts/space_grotesk.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container nav-bar">
-      <a class="brand" href="index.html">
-        <img src="assets/jarvis-logo.png" alt="JARVIS emblem" />
-        <span>JARVIS</span>
-      </a>
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span><i class="live-dot" aria-hidden="true"></i></a>
       <nav aria-label="Primary navigation">
         <ul id="primary-nav" class="nav-links">
           <li><a href="index.html" aria-current="page">Home</a></li>
@@ -31,6 +30,8 @@
         </ul>
       </nav>
       <div class="nav-actions">
+        <button id="palette-open" class="icon-btn palette-btn" type="button" aria-label="Open quick navigation" title="Quick navigation (Ctrl+K)">&#9906;<kbd>&#8984;K</kbd></button>
+        <a class="icon-btn nav-cta" href="download.html" title="Download verified APK">Get APK</a>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
         <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
       </div>
@@ -38,102 +39,202 @@
   </header>
 
   <main id="main">
-    <section class="hero">
+    <section class="hero no-border">
       <div class="container hero-grid">
-        <div>
-          <span class="eyebrow">Android AI Assistant &middot; <span data-config-text="version">v0.6.1</span></span>
-          <h1>JARVIS &mdash; Your Intelligent AI Assistant</h1>
-          <p class="lead"><strong>Your Voice. Your Intelligence. Your Control.</strong> A privacy-first Android assistant combining voice intelligence, offline speech runtimes, Accessibility phone automation, an intelligent visual cursor engine, and verified GitHub APK updates.</p>
+        <div class="hero-copy">
+          <span class="eyebrow"><i class="dot" aria-hidden="true"></i> OFFICIAL ANDROID RELEASE &middot; <span data-live-version>v0.6.4</span></span>
+          <h1>
+            <span class="line"><span>Think. Plan.</span></span>
+            <span class="line"><span class="gradient-text">Execute.</span></span>
+          </h1>
+          <p class="lead"><strong>JARVIS</strong> is a privacy-first Android AI assistant that turns your voice into real on-screen action &mdash; with an offline speech stack, 12-role multi-agent brain, intelligent visual cursor engine, and cryptographically verified APK updates.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="download.html">Download Now</a>
-            <a class="btn btn-secondary" href="features.html">Explore Features</a>
+            <a class="btn btn-glow" href="download.html">Download Verified APK <span aria-hidden="true">&#8595;</span></a>
+            <a class="btn btn-secondary" href="#console">Try Live Command Deck</a>
           </div>
+          <div class="boot-status" aria-live="polite"><span id="boot-status-text">SYSTEM ONLINE // VOICE &middot; BRAIN &middot; CURSOR READY</span><span class="cursor" aria-hidden="true"></span></div>
           <div class="hero-meta">
-            <span>Android 8.0 &ndash; 15 (API 26&ndash;35)</span>
-            <span>arm64-v8a / armeabi-v7a / x86_64</span>
-            <span>GPL-3.0 Open Source</span>
+            <span>ANDROID 8.0 &ndash; 15</span>
+            <span>5 SIGNED APK VARIANTS</span>
+            <span>GPL-3.0 OPEN SOURCE</span>
           </div>
         </div>
-        <div class="hero-preview">
-          <img src="assets/jarvis-logo.png" alt="JARVIS AI silver obsidian emblem" />
-          <h3>Anamol Jarvis AI</h3>
-          <p style="color: var(--text-muted); margin: 0;">Local-first storage, customizable voice &amp; orb studios, and explicit user control over every automated action.</p>
-          <span class="preview-pill mono" data-config-text="packageId">com.anamol.jarvis</span>
+        <div class="core-stage" aria-label="Interactive JARVIS holographic Arc Reactor">
+          <canvas id="jarvis-core" aria-hidden="true"></canvas>
+          <div class="core-hud tl">CORE<span> // ACTIVE</span><br />KWS<span> // ARMED</span></div>
+          <div class="core-hud tr">ABI<span> // 5 TARGETS</span><br />SIGN<span> // VERIFIED</span></div>
+          <div class="core-hud br">LATENCY<span> // LOW</span><br />MODE<span> // LOCAL-FIRST</span></div>
+          <div class="core-badge">TOUCH THE CORE <b>&bull;</b> <span data-config-text="packageId">com.anamol.jarvis</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="telemetry-strip">
+      <div class="container telemetry-grid">
+        <div class="telemetry-item"><span class="telemetry-value"><span class="accent">12</span></span><span class="telemetry-label">Agent Roles</span></div>
+        <div class="telemetry-item"><span class="telemetry-value"><span class="accent">140</span>+</span><span class="telemetry-label">Connector Manifests</span></div>
+        <div class="telemetry-item"><span class="telemetry-value"><span class="accent">5</span></span><span class="telemetry-label">Signed APK Builds</span></div>
+        <div class="telemetry-item"><span class="telemetry-value"><span class="accent">0</span></span><span class="telemetry-label">Ads / Trackers</span></div>
+      </div>
+    </div>
+
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>Hey Jarvis Wake Word</span><span>Hindi &amp; Hinglish First</span><span>Offline Sherpa-ONNX</span><span>12-Component Cursor Intelligence</span><span>Multi-Agent Orchestration</span><span>Android Keystore AES-256-GCM</span><span>SHA-256 Verified Updates</span><span>Orb &amp; Voice Studios</span>
+        <span>Hey Jarvis Wake Word</span><span>Hindi &amp; Hinglish First</span><span>Offline Sherpa-ONNX</span><span>12-Component Cursor Intelligence</span><span>Multi-Agent Orchestration</span><span>Android Keystore AES-256-GCM</span><span>SHA-256 Verified Updates</span><span>Orb &amp; Voice Studios</span>
+      </div>
+    </div>
+
+    <section class="band" id="console">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="section-kicker">INTERACTIVE PREVIEW</span>
+          <h2>Experience the <span class="gradient-text">Think &rarr; Plan &rarr; Execute</span> loop</h2>
+          <p>Pick a command or type your own. Watch how Jarvis routes intent, verifies Accessibility targets, guards sensitive actions, and tears down cleanly.</p>
+        </div>
+        <div class="console-shell" data-reveal="zoom">
+          <div class="console-bar">
+            <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span class="console-title"><b>jarvis@android</b> — command brain / live trace</span>
+            <span class="console-live">SIMULATION</span>
+          </div>
+          <div id="console-body" class="console-body" aria-live="polite"></div>
+          <div class="console-chips">
+            <button class="chip active" type="button" data-console="voice">Voice + Hindi UI control</button>
+            <button class="chip" type="button" data-console="offline">Offline / local-first</button>
+            <button class="chip" type="button" data-console="cursor">Cursor diagnostics</button>
+            <button class="chip" type="button" data-console="update">Verified APK update</button>
+          </div>
+          <form id="console-form" class="console-input-row">
+            <input id="console-input" type="text" autocomplete="off" placeholder="Type a command... e.g. 'offline mode on karo'" aria-label="Type a sample Jarvis command" />
+            <button class="btn btn-glow btn-sm" type="submit">Execute</button>
+          </form>
         </div>
       </div>
     </section>
 
     <section class="band">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
+          <span class="section-kicker">ENGINEERED FOR REAL PHONES</span>
           <h2>Built for Real Android Control</h2>
-          <p>Every major system in Jarvis is designed to run cleanly on real phones with clear permissions, offline options, and transparent updates.</p>
+          <p>Every system runs cleanly on real devices with explicit permissions, offline options, and transparent, signed updates.</p>
         </div>
         <div class="grid-3">
-          <article class="card">
-            <span class="badge ok">Voice &amp; Offline</span>
-            <h3>Hindi, Hinglish &amp; English</h3>
-            <p>Combine cloud voice providers or on-device sherpa-onnx wake word, streaming speech recognition, and Kokoro TTS for local voice workflows.</p>
-          </article>
-          <article class="card">
-            <span class="badge ok">Cursor Engine</span>
-            <h3>Intelligent Visual Cursor</h3>
-            <p>Accessibility-driven target detection, dynamic position tracking, smart pathing, multi-cursor coordination, dry-run preview, checkpoints, and self-healing supervision.</p>
-          </article>
-          <article class="card">
-            <span class="badge ok">Privacy First</span>
-            <h3>Your Data Stays Local</h3>
-            <p>Android cloud backup is disabled, recordings redact sensitive fields like passwords and OTPs, and API keys stay in local app storage.</p>
-          </article>
-          <article class="card">
-            <span class="badge ok">Automation</span>
-            <h3>Routines, Calls &amp; Tools</h3>
-            <p>Schedule JobScheduler routines, automate supported UI actions via Accessibility, manage optional Call Assistant rules, and connect workflows.</p>
-          </article>
-          <article class="card">
-            <span class="badge ok">Battery &amp; Thermal</span>
-            <h3>Adaptive Effects</h3>
-            <p>Event-driven BatteryManager and PowerManager thermal monitoring automatically scales down cursor particles and trails under heat or low power.</p>
-          </article>
-          <article class="card">
-            <span class="badge ok">Verified Updates</span>
-            <h3>Safe APK Update System</h3>
-            <p>Check GitHub Releases, pick the matching ABI APK, verify published SHA-256 digests, pause/resume downloads, and install through Android&rsquo;s official Package Installer.</p>
-          </article>
+          <article class="card" data-reveal data-delay="0"><div class="card-icon">&#9673;</div><span class="badge cyan">Voice &amp; Offline</span><h3>Hindi, Hinglish &amp; English</h3><p>Offline <code>sherpa-onnx</code> wake word, streaming ASR and Kokoro neural TTS, plus configurable cloud voices and providers.</p></article>
+          <article class="card" data-reveal data-delay="60"><div class="card-icon">&#10022;</div><span class="badge violet">Cursor Engine</span><h3>Intelligent Visual Cursor</h3><p>12-component intelligence layer: live Accessibility targeting, Bezier pathing, multi-cursor locks, dry-run preview, checkpoints and self-healing recovery.</p></article>
+          <article class="card" data-reveal data-delay="120"><div class="card-icon">&#128274;</div><span class="badge ok">Privacy First</span><h3>Your Data Stays Local</h3><p>Android cloud backup disabled, Keystore AES-256-GCM credential encryption, OTP/password redaction, and zero analytics SDKs.</p></article>
+          <article class="card" data-reveal data-delay="0"><div class="card-icon">&#9881;</div><span class="badge cyan">Automation</span><h3>Routines, Calls &amp; Tools</h3><p>Scheduled JobScheduler routines, Accessibility UI automation, optional AI Call Assistant screening, and 140+ connector manifests.</p></article>
+          <article class="card" data-reveal data-delay="60"><div class="card-icon">&#9889;</div><span class="badge violet">Adaptive</span><h3>Battery &amp; Thermal Aware</h3><p>Event-driven BatteryManager and PowerManager thermal monitoring scale down cursor particles and trails under heat or low power &mdash; zero polling loops.</p></article>
+          <article class="card" data-reveal data-delay="120"><div class="card-icon">&#10003;</div><span class="badge ok">Verified Updates</span><h3>Safe APK Update System</h3><p>ABI-matched signed APKs from GitHub Releases, published SHA-256 digest verification, pause/resume downloads, and Android&rsquo;s official Package Installer.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="screens">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="section-kicker">INSIDE THE APP</span>
+          <h2>Super-Black &amp; Metallic Silver HUD</h2>
+          <p>Real screens from the app &mdash; from the Arc Reactor dashboard and model chains to Task Island, Voice Studio, and downloads. Tap any screen to enlarge.</p>
+        </div>
+        <div class="gallery-grid" data-reveal="zoom">
+          <figure class="shot" data-lightbox="assets/screens/home.png"><img src="assets/screens/home.png" loading="lazy" alt="JARVIS Home Dashboard" /><figcaption>HOME DASHBOARD</figcaption></figure>
+          <figure class="shot" data-lightbox="assets/screens/models.png"><img src="assets/screens/models.png" loading="lazy" alt="JARVIS Model Chains" /><figcaption>MODEL CHAINS</figcaption></figure>
+          <figure class="shot" data-lightbox="assets/screens/island-expanded.png"><img src="assets/screens/island-expanded.png" loading="lazy" alt="JARVIS Task Island" /><figcaption>TASK ISLAND</figcaption></figure>
+          <figure class="shot" data-lightbox="assets/screens/settings.png"><img src="assets/screens/settings.png" loading="lazy" alt="JARVIS Settings Hub" /><figcaption>SETTINGS HUB</figcaption></figure>
+          <figure class="shot" data-lightbox="assets/screens/onboarding.png"><img src="assets/screens/onboarding.png" loading="lazy" alt="JARVIS Onboarding" /><figcaption>ONBOARDING</figcaption></figure>
+          <figure class="shot" data-lightbox="assets/screens/downloads.png"><img src="assets/screens/downloads.png" loading="lazy" alt="JARVIS Offline Model Downloads" /><figcaption>OFFLINE MODELS</figcaption></figure>
+          <figure class="shot" data-lightbox="assets/screens/model-edit.png"><img src="assets/screens/model-edit.png" loading="lazy" alt="JARVIS Provider Configuration" /><figcaption>PROVIDER SETUP</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="orbs">
+      <div class="container orb-showcase">
+        <div data-reveal>
+          <span class="section-kicker">ORB STUDIO</span>
+          <h2>Your assistant, your <span class="gradient-text">signature</span></h2>
+          <p class="lead">Switch between 15 animated Orb designs and 7 geometric shapes, then bind them to custom AI profiles with distinct personalities, greetings, voices and model chains.</p>
+          <div class="orb-controls" role="group" aria-label="Preview orb designs">
+            <button class="chip active" type="button" data-orb="core">Arc Core</button>
+            <button class="chip" type="button" data-orb="radial">Radial Prism</button>
+            <button class="chip" type="button" data-orb="polygon">Polygon Flux</button>
+            <button class="chip" type="button" data-orb="wave">Waveform</button>
+          </div>
+          <p id="orb-name" class="mono" style="font-size:0.76rem; color:var(--text-dim); margin-top:14px;">Arc Core &middot; 15 orb designs in Orb Studio</p>
+        </div>
+        <div class="orb-stage" data-reveal="zoom" data-delay="100">
+          <div id="preview-orb" class="orb" data-design="core" aria-hidden="true"></div>
         </div>
       </div>
     </section>
 
     <section class="band">
-      <div class="container" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px;">
-        <div>
-          <h2>Ready to try Jarvis?</h2>
-          <p style="color:var(--text-muted); margin:0;">Download the latest verified APK directly from GitHub Releases or review the installation guide.</p>
-        </div>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="download.html">Go to Download Center</a>
-          <a class="btn btn-secondary" href="docs.html">Installation Guide</a>
+      <div class="container">
+        <div class="cta-band" data-reveal="zoom">
+          <div>
+            <span class="eyebrow"><i class="dot" aria-hidden="true"></i> READY TO DEPLOY</span>
+            <h2 style="margin-top:16px;">Take control of your phone.</h2>
+            <p class="lead" style="margin-bottom:0;">Download a signed release built for your exact CPU architecture, verify its SHA-256 digest, and start with voice, cursor, or offline mode.</p>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-glow" href="download.html">Go to Download Center</a>
+            <a class="btn btn-secondary" href="docs.html">Installation Guide</a>
+          </div>
         </div>
       </div>
     </section>
+
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-grid">
-      <div>
-        <strong>JARVIS</strong> &mdash; Your Voice. Your Intelligence. Your Control.<br />
-        <span>Released under GPL-3.0-only (earlier versions MIT; see Open Source Licenses).</span>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand"><img src="assets/jarvis-logo.png" alt="" width="26" height="26" style="border-radius:7px;" /> JARVIS</div>
+          <p style="margin:0 0 10px;">Think. Plan. Execute. A privacy-first Android AI assistant with voice intelligence, multi-agent orchestration, and an intelligent visual cursor engine.</p>
+          <span class="mono" style="font-size:0.74rem; color:var(--text-dim);" data-live-version>v0.6.4</span> &middot; <span class="mono" style="font-size:0.74rem; color:var(--text-dim);">com.anamol.jarvis</span>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <div class="footer-links">
+            <a href="features.html">Features</a>
+            <a href="how-it-works.html">How It Works</a>
+            <a href="download.html">Download Center</a>
+            <a href="docs.html">Docs &amp; Guides</a>
+            <a href="support.html">Support</a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Project &amp; Legal</h4>
+          <div class="footer-links">
+            <a data-config-link="repo" href="#">GitHub Repository</a>
+            <a data-config-link="releases" href="#">GitHub Releases</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="terms.html">Terms</a>
+            <a href="licenses.html">Open Source Licenses</a>
+          </div>
+        </div>
       </div>
-      <div class="footer-links">
-        <a href="privacy.html">Privacy Policy</a>
-        <a href="terms.html">Terms</a>
-        <a href="licenses.html">Licenses</a>
-        <a href="support.html">Support</a>
-        <a data-config-link="repo" href="#">GitHub</a>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Anamol Jarvis AI &middot; GPL-3.0-only</span>
+        <span>BUILT FOR REAL ANDROID CONTROL &middot; NO TRACKERS &middot; NO ADS</span>
       </div>
     </div>
   </footer>
+
+  <div id="command-palette" class="palette-backdrop" role="dialog" aria-modal="true" aria-label="Quick navigation">
+    <div class="palette">
+      <div class="palette-input-wrap"><span>&gt;_</span><input type="text" placeholder="Jump to a page or section..." aria-label="Search pages" /></div>
+      <div class="palette-list"></div>
+      <div class="palette-foot">ENTER to open &middot; &uarr;&darr; to navigate &middot; ESC to close</div>
+    </div>
+  </div>
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview"><button type="button" aria-label="Close preview">&times;</button><img alt="JARVIS app screenshot" /></div>
+  <div id="jarvis-toast" class="toast" role="status" aria-live="polite"></div>
   <script src="assets/config.js"></script>
+  <script src="assets/effects.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>
