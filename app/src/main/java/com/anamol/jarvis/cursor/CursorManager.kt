@@ -45,6 +45,13 @@ class CursorManager(
     val recording = CursorRecordingEngine(context)
     val replay = CursorReplayEngine()
     val taskHistory = CursorTaskHistoryStore(context)
+    val supervisor = CursorSupervisor(this, context)
+
+    init {
+        if (context != null) {
+            perf.attachDeviceMonitoring(context)
+        }
+    }
 
     @Volatile
     var intelligence: CursorIntelligenceManager = CursorIntelligenceManager(context, position)

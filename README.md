@@ -412,7 +412,7 @@ Open **Home → Connectors** or **Settings → Intelligence → Jarvis Connector
 | # | Model | Tier | Size | Est. RAM | Context | Hindi | Tool Calling | License | Status |
 |---|---|---|---:|---:|---:|---|---|---|---|
 | 1 | Qwen3 0.6B | Low Resource | 639 MB | ~950 MB | 32k | Basic | Basic | Apache 2.0 | Direct GGUF |
-| 2 | Qwen3 1.7B | Balanced | 1110 MB | ~1850 MB | 32k | Good | Good | Apache 2.0 | Direct GGUF |
+| 2 | Qwen3 1.7B (Q8_0) | Balanced | 1830 MB | ~2500 MB | 32k | Good | Good | Apache 2.0 | Direct GGUF |
 | 3 | Qwen3 4B | Advanced | 2500 MB | ~3800 MB | 32k | Strong | Strong | Apache 2.0 | Direct GGUF (flagship recommended) |
 | 4 | Qwen2.5 0.5B Instruct | Low Resource | 398 MB | ~720 MB | 32k | Basic | Basic | Apache 2.0 | Direct GGUF |
 | 5 | Qwen2.5 1.5B Instruct | Balanced | 986 MB | ~1600 MB | 32k | Good | Good | Apache 2.0 | Direct GGUF |
@@ -638,6 +638,10 @@ Contributions — bug reports, device compatibility reports, translations, docum
 ## R. License, Changelog & Credits
 
 - **License**: Licensed under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE) (includes earlier MIT commit history notes and commercial licensing details).
+- **Documentation & Policies**: [`INSTALLATION.md`](INSTALLATION.md) · [`UPDATE_GUIDE.md`](UPDATE_GUIDE.md) · [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) · [`MODEL_POLICY.md`](MODEL_POLICY.md) · [`MODEL_CATALOGUE.md`](MODEL_CATALOGUE.md) · [`TERMS.md`](TERMS.md) · Official Static Website in [`website/`](website/index.html).
+- **Jetpack Compose J.A.R.V.I.S HUD (`hud/`)**: Upgraded `MainActivity` to Jetpack Compose + MVVM (`JarvisHudViewModel`) + DataStore with 8 fan-inspired personality modes (not affiliated with Marvel), passive touch pass-through `SYSTEM_ALERT_WINDOW` overlay (`HudOverlayService`), `ON`/`QUIET`/`SHAKE` listening modes (8s follow-up), top telemetry bar, `TOOLS` System Report, WhatsApp confirmation flow, `FileActionService` (`FileProvider` open, details, zip/SAF compress, undo-delete trash), offline QA cache + fuzzy app suggestions, and privacy controls (`FLAG_SECURE`, clipboard auto-clear, `CLEAR MY DATA`).
+- **Offline Mode, Model Hub & Smart Update Hardening**: `EmbeddedRuntime` resolves Hub-downloaded GGUFs directly with explicit 10-state engine reporting and strict embedded-only routing in `AiMode.OFFLINE`. `ModelDownloadQueue` adds bounded 1×/2× downloads, real-time speed/ETA/Range detection, and O(1) UI updates. `GitHubReleaseChecker`, `UpdateInstaller`, `UpdateSchedulerService`, and `UpdateCheckWorker` (`WorkManager`) enforce exact ABI → universal → null selection, signing certificate SHA-256 compatibility, `minSdkVersion` validation, periodic background checks, and update history logging.
+- **In-App Update & Cursor Supervision**: Centralized configuration lives in [`AppLinks.kt`](app/src/main/java/com/anamol/jarvis/config/AppLinks.kt) and [`website/assets/config.js`](website/assets/config.js); cursor health, `DETECTING` lifecycle tracking, battery/thermal throttling, checkpoints, and dry-run planning are coordinated by `CursorSupervisor`.
 - **Changelog**: Track all version milestones in [`CHANGELOG.md`](CHANGELOG.md).
 - **Credits & Open-Source Stack**:
   - **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)** (`Apache-2.0`) — on-device keyword spotting, Kroko streaming ASR, and Kokoro runtime

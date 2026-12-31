@@ -267,7 +267,20 @@ class SettingsFragment : Fragment() {
                 Entry(R.drawable.ic_star_outline, R.string.cat_appearance, R.string.cat_appearance_sub, {
                     settings.themeMode.replaceFirstChar(Char::uppercase)
                 }) { openCategory(SettingsCategoryActivity.CAT_APPEARANCE) },
-                Entry(R.drawable.ic_home, R.string.cat_about, R.string.cat_about_sub, { "v0.6.1" }) {
+                Entry(R.drawable.ic_bolt, R.string.updates_title, R.string.updates_entry_sub, {
+                    val cached = com.anamol.jarvis.update.UpdatePrefs(ctx).cachedLatestTag
+                    if (cached.isNotBlank()) cached else "Check"
+                }) { startActivity(Intent(ctx, UpdateActivity::class.java)) },
+                Entry(R.drawable.ic_settings, R.string.storage_manage_title, R.string.storage_manage_sub) {
+                    startActivity(Intent(ctx, StorageDownloadsActivity::class.java))
+                },
+                Entry(R.drawable.ic_shield, R.string.legal_privacy_title, R.string.legal_privacy_sub) {
+                    startActivity(LegalInfoActivity.intent(ctx, LegalInfoActivity.SECTION_PRIVACY))
+                },
+                Entry(R.drawable.ic_home, R.string.cat_about, R.string.cat_about_sub, {
+                    val (vName, _) = com.anamol.jarvis.update.GitHubReleaseChecker.installedVersion(ctx)
+                    "v$vName"
+                }) {
                     openCategory(SettingsCategoryActivity.CAT_ABOUT)
                 },
             ),

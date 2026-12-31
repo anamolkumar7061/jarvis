@@ -78,6 +78,7 @@ enum class CursorLifecycleState(val id: String, val isTerminal: Boolean = false)
     IDLE("idle"),
     INITIALIZING("initializing"),
     ACTIVE("active"),
+    DETECTING("detecting"),
     MOVING("moving"),
     INTERACTING("interacting"),
     VERIFYING("verifying"),

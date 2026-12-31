@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Features — JARVIS</title>
+  <meta name="description" content="Explore real implemented capabilities in JARVIS for Android, along with clearly labeled planned enhancements." />
+  <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <nav aria-label="Primary navigation">
+        <ul id="primary-nav" class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="features.html" aria-current="page">Features</a></li>
+          <li><a href="how-it-works.html">How It Works</a></li>
+          <li><a href="download.html">Download</a></li>
+          <li><a href="docs.html">Docs</a></li>
+          <li><a href="support.html">Support</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
+        <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="band" style="border-top:none;">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Real Capabilities</span>
+          <h1 style="font-size:clamp(1.9rem,4vw,2.8rem);">JARVIS Features</h1>
+          <p>Every feature below reflects what actually exists in the Android codebase today. Planned items are explicitly labeled as coming soon.</p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <span class="badge ok">Implemented</span>
+            <h3>Cursor Intelligence &amp; Supervisor</h3>
+            <ul>
+              <li>12-component intelligence layer: detection, prediction, validation, confidence, re-identification, context, memory, history, decision, task context, position tracking, and word navigation.</li>
+              <li>Unified Cursor Supervisor coordinating dry-run preview planning, resumable checkpoints, rollback hints, and self-healing health checks.</li>
+              <li>Strict Accessibility-node targeting; never blindly relies on stale coordinates.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="badge ok">Implemented</span>
+            <h3>Movement, Sound &amp; Visual Studio</h3>
+            <ul>
+              <li>Natural pathing, customizable movement profiles, completion hold and fade-out teardown (preventing orphaned overlays).</li>
+              <li>20 synthesized sound events, mute/volume controls, sound packs, and visual appearance customization.</li>
+              <li>Cursor Testing Lab with 9 deterministic diagnostic scenarios and privacy-safe JSON log export.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="badge ok">Implemented</span>
+            <h3>Multi-Cursor, Recording &amp; Recovery</h3>
+            <ul>
+              <li>Independent visual cursors with task assignment, conflict locks, and task handoff within Android OS single-touch dispatch limits.</li>
+              <li>User-controlled flow recording with automatic password/OTP redaction and semantic replay.</li>
+              <li>14-scenario error recovery engine with bounded retries and safe stop behavior.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="badge ok">Implemented</span>
+            <h3>Battery &amp; Thermal Intelligence</h3>
+            <ul>
+              <li>Event-driven monitoring via Android BatteryManager, PowerManager thermal status (API 29+), and Power Save Mode.</li>
+              <li>Zero continuous polling loops; automatically reduces particles and trails when hot or low on battery.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="badge ok">Implemented</span>
+            <h3>Voice, Hindi/Hinglish &amp; Offline Mode</h3>
+            <ul>
+              <li>Bundled sherpa-onnx runtime supporting on-device keyword spotting, streaming ASR, and Kokoro TTS when models are downloaded.</li>
+              <li>Configurable cloud AI providers (including Anthropic SDK and custom endpoints) plus local/Termux model server integration.</li>
+              <li>Dedicated Voice Studio, AI Creator profiles, and Orb Studio.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="badge ok">Implemented</span>
+            <h3>Android APK Auto-Update System</h3>
+            <ul>
+              <li>GitHub Releases API checking with draft exclusion, prerelease separation, and ABI-matched APK selection.</li>
+              <li>Pause/resume HTTP Range downloads, storage checks, SHA-256 verification when published, and deduplicated update notifications.</li>
+              <li>Official Package Installer handoff via FileProvider with explicit user consent.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="badge warn">Coming Soon / Optional</span>
+            <h3>On-Device OCR Fallback Engine</h3>
+            <p>A clean OCR fallback provider contract is integrated into the Cursor Supervisor today. By default, Jarvis runs in Accessibility-only mode (honestly reported as not configured) until an optional on-device OCR provider such as ML Kit is bundled.</p>
+          </article>
+          <article class="card">
+            <span class="badge warn">OS Limitation</span>
+            <h3>True Simultaneous Multi-Touch Gestures</h3>
+            <p>While Jarvis tracks and visualizes multiple independent logical agent cursors with conflict locking, Android&rsquo;s public Accessibility gesture API enforces system-level limits on concurrent overlapping injections across apps.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>JARVIS</strong> &mdash; Your Voice. Your Intelligence. Your Control.</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="licenses.html">Licenses</a>
+        <a href="support.html">Support</a>
+        <a data-config-link="repo" href="#">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

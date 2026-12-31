@@ -468,6 +468,7 @@ class CursorOverlayController(private val service: AccessibilityService) {
         manager.lifecycle.cancelPending()
         removeViewImmediate()
         sounds.release()
+        manager.perf.detachDeviceMonitoring()
         manager.state.forceIdle()
     }
 

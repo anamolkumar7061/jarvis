@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Scoped strictly to app-private update APK directory for official package installer handoff -->
+    <files-path name="jarvis_updates" path="updates/" />
+    <cache-path name="jarvis_update_cache" path="updates/" />
+    <!-- App-scoped workspace files, zip archives, and undo-delete trash -->
+    <files-path name="jarvis_files" path="jarvis_files/" />
+    <files-path name="jarvis_trash" path="jarvis_trash/" />
+    <cache-path name="jarvis_shared" path="shared/" />
+</paths>

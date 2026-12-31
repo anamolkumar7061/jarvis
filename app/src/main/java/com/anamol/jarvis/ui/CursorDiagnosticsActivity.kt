@@ -166,6 +166,38 @@ class CursorDiagnosticsActivity : AppCompatActivity() {
             startActivity(Intent(this, CursorTestingLabActivity::class.java))
         }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
         teleBody.addView(btnRow2)
+
+        val btnRow3 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        btnRow3.addView(tonalBtn("Self-Heal Check") {
+            val ctrl = CursorOverlayController.activeController
+            val diag = CursorOverlayController.currentDiagnostics(this)
+            val report = ctrl?.manager?.supervisor?.inspectAndHeal(
+                overlayAttached = diag.overlayAttached,
+                accessibilityConnected = JarvisAccessibilityService.instance != null,
+            )
+            val msg = if (report == null) {
+                "Connect Accessibility Service to run live self-healing."
+            } else if (report.healthy) {
+                "Supervisor healthy — no issues detected."
+            } else {
+                "Healed: ${report.actionsTaken.joinToString("; ")}"
+            }
+            selfCheckText.text = msg
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            render()
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) } })
+        btnRow3.addView(outlinedBtn("Dry Run Preview") {
+            val ctrl = CursorOverlayController.activeController
+            val plan = ctrl?.manager?.supervisor?.planDryRun("Primary Action", com.anamol.jarvis.cursor.CursorActionState.CLICKING)
+            val msg = plan?.summary ?: "Connect Accessibility Service to preview live screen targets."
+            selfCheckText.text = msg
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            render()
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f) })
+        teleBody.addView(btnRow3)
         root.addView(teleCard)
 
         // Part A Intelligence & Target Diagnostics
@@ -227,6 +259,18 @@ class CursorDiagnosticsActivity : AppCompatActivity() {
             val activeMgr = CursorOverlayController.activeController?.manager
             append("Recording:      ${activeMgr?.recording?.status?.label ?: "Idle"} · Replay: ${activeMgr?.replay?.state?.label ?: "Idle"}\n")
             append("Recoveries:     ${snap.recoveryCount} (${activeMgr?.recovery?.lastRecoverySummary ?: "None"})\n")
+            if (activeMgr != null) {
+                val sup = activeMgr.supervisor.healthSnapshot(
+                    overlayAttached = snap.overlayAttached,
+                    accessibilityConnected = JarvisAccessibilityService.instance != null,
+                    requestedMode = store.performanceMode,
+                )
+                val pwr = sup.power
+                val batStr = if (pwr.batteryPercent >= 0) "${pwr.batteryPercent}%${if (pwr.isCharging) " (charging)" else ""}" else "n/a"
+                append("Thermal/Power:  ${pwr.thermalLevel.label} · Bat $batStr · Save=${pwr.isPowerSaveMode} · Eff=${sup.effectiveMode.label}\n")
+                append("OCR Fallback:   ${sup.ocrAvailability.label}\n")
+                append("Supervisor:     DryRun=${sup.dryRunEnabled} · Checkpoints=${sup.checkpointCount} · SelfHeals=${sup.selfHealCount}\n")
+            }
             append("Last Error:     ${snap.lastError.ifBlank { "None" }}")
         }
         val intel = JarvisAccessibilityService.instance?.cursorIntelligence?.diagnostics()
@@ -234,7 +278,7 @@ class CursorDiagnosticsActivity : AppCompatActivity() {
         val ctx = intel.context
         intelligenceText.text = buildString {
             append("Active Context: ${ctx.packageName.ifBlank { "No foreground screen" }} (win=${ctx.windowId}, targets=${ctx.targetCount})\n")
-            append("UI Flags:       dialog=${ctx.hasDialogOrPopup} ime=${ctx.isKeyboardVisible} rot=${ctx.rotation} density=${"%.2f".format(ctx.density)}\n")
+            append("UI Flags:       dialog=${ctx.hasDialogOrPopup} ime=${ctx.isKeyboardVisible} rot=${ctx.rotation} density=${String.format(Locale.US, "%.2f", ctx.density)}\n")
             append("Task Context:   ${intel.activeTaskSummary}\n")
             append("Prediction:     ${intel.lastPredictionSummary}\n")
             append("Validation:     ${intel.lastValidationSummary}\n")

@@ -22,12 +22,18 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <!-- Official Package Installer handoff for verified APK updates downloaded from GitHub Releases -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Optional translucent touch pass-through HUD overlay over other apps -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Lets open_app see every launchable app on Android 11+ -->
     <queries>
         <intent><action android:name="android.settings.DISPLAY_SETTINGS" /></intent>
         <intent><action android:name="android.settings.APP_NOTIFICATION_SETTINGS" /></intent>
         <package android:name="com.termux" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -338,6 +344,28 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.UpdateActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.LegalInfoActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.StorageDownloadsActivity"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <receiver
             android:name=".routines.RoutineAlarmReceiver"
             android:exported="false" />
@@ -382,9 +410,18 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
+            android:name=".update.UpdateSchedulerService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
             android:name=".service.JarvisService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <service
+            android:name=".hud.HudOverlayService"
+            android:exported="false" />
 
         <service
             android:name=".accessibility.JarvisAccessibilityService"

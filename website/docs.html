@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Documentation — JARVIS</title>
+  <meta name="description" content="Getting started, APK installation, auto-updates, offline mode, troubleshooting, FAQ, and Android device requirements." />
+  <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <nav aria-label="Primary navigation">
+        <ul id="primary-nav" class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="how-it-works.html">How It Works</a></li>
+          <li><a href="download.html">Download</a></li>
+          <li><a href="docs.html" aria-current="page">Docs</a></li>
+          <li><a href="support.html">Support</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
+        <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="band" style="border-top:none;">
+      <div class="container prose">
+        <span class="eyebrow">Documentation</span>
+        <h1 style="font-size:clamp(1.9rem,4vw,2.8rem);">JARVIS Docs &amp; Guides</h1>
+
+        <h2 id="requirements">Supported Android Versions &amp; Requirements</h2>
+        <ul>
+          <li><strong>Minimum OS:</strong> Android 8.0 (API 26)</li>
+          <li><strong>Target OS:</strong> Android 15 (API 35)</li>
+          <li><strong>Supported ABIs:</strong> arm64-v8a, armeabi-v7a, x86_64, universal</li>
+          <li><strong>Package ID:</strong> <code data-config-text="packageId">com.anamol.jarvis</code></li>
+        </ul>
+
+        <h2 id="install">Installation Guide</h2>
+        <ol>
+          <li>Open the <a href="download.html" style="text-decoration:underline;">Download Center</a> and pick the APK matching your device ABI (usually <code>arm64-v8a</code>).</li>
+          <li>Verify the published SHA-256 digest if you want extra integrity confirmation:</li>
+        </ol>
+        <pre class="code-block">sha256sum Jarvis-v0.6.1-arm64-v8a.apk</pre>
+        <ol start="3">
+          <li>Open the APK on your Android phone. Allow &ldquo;Install unknown apps&rdquo; for your browser or file manager when Android prompts.</li>
+          <li>Launch Jarvis, finish onboarding, and enable only the permissions you want (Microphone, Accessibility for cursor automation, Notifications).</li>
+        </ol>
+
+        <h2 id="updates">Update Guide</h2>
+        <p>Inside Jarvis, open <strong>Settings &rarr; System &rarr; App Updates</strong> (or <strong>About</strong>). You can check manually, enable optional periodic background checks via Android JobScheduler, pause/resume downloads, and install verified updates through Android&rsquo;s official Package Installer. Your app data and settings are preserved as long as releases are signed with the same release key.</p>
+
+        <h2 id="offline">Offline Mode Guide</h2>
+        <p>Open <strong>Offline Center</strong> inside the app to choose between Online, Offline, or Auto routing. Download sherpa-onnx voice models once over Wi-Fi for local wake word, ASR, and Kokoro TTS. For local LLM inference, configure the Termux / localhost server in <strong>Runtime Manager</strong>.</p>
+
+        <h2 id="troubleshooting">Troubleshooting &amp; FAQ</h2>
+        <ul>
+          <li><strong>Cursor overlay not visible?</strong> Confirm Accessibility Service is enabled for Jarvis, then run <strong>Cursor Diagnostics &rarr; Self-Heal Check</strong>.</li>
+          <li><strong>App update says signature mismatch?</strong> Do not install a debug APK over a release-signed APK (or vice versa); install builds signed with the same keystore.</li>
+          <li><strong>Update check says repository not configured?</strong> Set <code>GITHUB_OWNER</code> and <code>GITHUB_REPO</code> in <code>AppLinks.kt</code> and <code>website/assets/config.js</code> before building.</li>
+          <li><strong>Does Jarvis use root or silent installs?</strong> No. All automation uses public Android Accessibility APIs, and all updates use Android&rsquo;s standard Package Installer confirmation.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>JARVIS</strong> &mdash; Your Voice. Your Intelligence. Your Control.</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="licenses.html">Licenses</a>
+        <a href="support.html">Support</a>
+        <a data-config-link="repo" href="#">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

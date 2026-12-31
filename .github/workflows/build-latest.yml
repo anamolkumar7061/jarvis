@@ -1,12 +1,13 @@
-name: Build & Publish Latest APK
+name: Build & Publish Verified Release APK
 
 on:
   push:
-    branches: ['**']
+    tags: ['v*']
+    branches: ['main']
   workflow_dispatch:
 
 concurrency:
-  group: build-latest-${{ github.ref }}
+  group: build-release-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -16,7 +17,7 @@ env:
   LLAMA_CPP_REF: b12099
 
 jobs:
-  build:
+  build-and-publish:
     runs-on: ubuntu-latest
     steps:
       - name: Require release signing secrets
@@ -39,8 +40,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Validate versionName and versionCode
+        run: |
+          VERSION="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/.*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [[ -z "$VERSION" || ! "$VERSION_CODE" =~ ^[0-9]+$ || "$VERSION_CODE" -le 0 ]]; then
+            echo "::error::Invalid versionName='$VERSION' or versionCode='$VERSION_CODE'"
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match app/build.gradle.kts versionName v${VERSION}"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Validated v${VERSION} (versionCode=${VERSION_CODE})"
+
       - name: Cache sherpa-onnx Android library
-        id: sherpa-cache
         uses: actions/cache@v4
         with:
           path: app/libs/sherpa-onnx-*.aar
@@ -66,9 +82,11 @@ jobs:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
-      - name: Run unit tests
-        continue-on-error: true
-        run: ./gradlew testDebugUnitTest
+      - name: Run unit tests (required gate)
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Run Android Lint
+        run: ./gradlew lintDebug --no-daemon
 
       - name: Build signed release APKs
         env:
@@ -78,28 +96,27 @@ jobs:
           JARVIS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
+          JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease --no-daemon
           python3 scripts/check-apk-abis.py release
-          VERSION="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           for abi in arm64-v8a armeabi-v7a x86_64; do
             cp "app/build/outputs/apk/release/app-${abi}-release.apk" "Jarvis-v${VERSION}-${abi}.apk"
           done
           cp app/build/outputs/apk/release/app-universal-release.apk "Jarvis-v${VERSION}.apk"
-          ls -lh Jarvis-v"${VERSION}"*.apk
+          sha256sum Jarvis-v"${VERSION}"*.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh Jarvis-v"${VERSION}"*.apk SHA256SUMS.txt
 
       - name: Verify every public APK
         env:
           SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
         run: |
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          echo "apksigner from $build_tools"
           for apk in Jarvis-v"${VERSION}"*.apk; do
             echo "== $apk"
             certificates="$("$build_tools/apksigner" verify --print-certs "$apk")"
             digest="$(sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: //p' <<< "$certificates" | sort -u)"
             if [[ "${digest,,}" != "${SIGNER_SHA256,,}" ]]; then
-              echo "$certificates"
               echo "::error::$apk is signed by '$digest', expected RELEASE_SIGNER_SHA256"
               exit 1
             fi
@@ -111,22 +128,23 @@ jobs:
             echo "signer ok, not debuggable"
           done
 
-      - name: Publish to latest release
+      - name: Publish verified APKs and SHA256SUMS to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           TAG="v${VERSION}"
           shopt -s nullglob
-          apks=(Jarvis-v"${VERSION}"*.apk)
+          assets=(Jarvis-v"${VERSION}"*.apk SHA256SUMS.txt)
+          NOTES="$(printf 'Verified release build from `%s` (%s).\n\nversionCode: %s\n\n### SHA-256 Checksums\n```\n%s\n```' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$VERSION_CODE" "$(cat SHA256SUMS.txt)")"
           if gh release view "$TAG" >/dev/null 2>&1; then
             release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
-            gh release upload "$TAG" "${apks[@]}" --clobber
+            gh release upload "$TAG" "${assets[@]}" --clobber
             gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" -X PATCH \
               -f draft=false -f prerelease=false -f make_latest=true \
-              -f body="Automatic build from \`$GITHUB_SHA\` ($GITHUB_REF_NAME)."
+              -f body="$NOTES"
           else
-            gh release create "$TAG" "${apks[@]}" \
-              --title "Jarvis $TAG" --generate-notes --latest
+            gh release create "$TAG" "${assets[@]}" \
+              --title "Jarvis $TAG" --notes "$NOTES" --latest
           fi
-          echo "Published ${#apks[@]} APK(s) to $TAG (Latest): ${apks[*]}"
+          echo "Published ${#assets[@]} asset(s) to $TAG"

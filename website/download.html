@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Download Center — JARVIS</title>
+  <meta name="description" content="Download official JARVIS APK releases directly from GitHub Releases with ABI selection and SHA-256 verification." />
+  <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <nav aria-label="Primary navigation">
+        <ul id="primary-nav" class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="how-it-works.html">How It Works</a></li>
+          <li><a href="download.html" aria-current="page">Download</a></li>
+          <li><a href="docs.html">Docs</a></li>
+          <li><a href="support.html">Support</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
+        <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="band" style="border-top:none;">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Official GitHub Releases</span>
+          <h1 style="font-size:clamp(1.9rem,4vw,2.8rem);">Download JARVIS</h1>
+          <p>Downloads are fetched live from the configured GitHub repository&rsquo;s Releases API. No third-party mirrors or modified APKs.</p>
+          <div class="hero-actions" style="margin-top:16px;">
+            <a class="btn btn-secondary" data-config-link="releases" href="#">Open GitHub Releases</a>
+            <a class="btn btn-secondary" href="docs.html#install">Installation Guide</a>
+          </div>
+        </div>
+
+        <div id="download-center" aria-live="polite">
+          <div class="status-banner"><p>Preparing release feed&hellip;</p></div>
+        </div>
+
+        <div class="grid-3" style="margin-top:26px;">
+          <div class="card">
+            <h3>arm64-v8a</h3>
+            <p>Smallest download and best choice for virtually all modern Android phones (2017+).</p>
+          </div>
+          <div class="card">
+            <h3>armeabi-v7a</h3>
+            <p>For older 32-bit ARM Android devices.</p>
+          </div>
+          <div class="card">
+            <h3>universal / x86_64</h3>
+            <p>Use <strong>universal</strong> if you are unsure of your CPU ABI, or <strong>x86_64</strong> for desktop emulators.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>JARVIS</strong> &mdash; Always verify SHA-256 checksums before installing APKs.</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="licenses.html">Licenses</a>
+        <a href="support.html">Support</a>
+        <a data-config-link="repo" href="#">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

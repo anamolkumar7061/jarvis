@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Contact &amp; Support — JARVIS</title>
+  <meta name="description" content="Official support channels and issue reporting guide for JARVIS." />
+  <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <nav aria-label="Primary navigation">
+        <ul id="primary-nav" class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="how-it-works.html">How It Works</a></li>
+          <li><a href="download.html">Download</a></li>
+          <li><a href="docs.html">Docs</a></li>
+          <li><a href="support.html" aria-current="page">Support</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
+        <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="band" style="border-top:none;">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Help &amp; Feedback</span>
+          <h1 style="font-size:clamp(1.9rem,4vw,2.6rem);">Contact &amp; Support</h1>
+          <p>Use the configured official channels below. Contact details are managed centrally in <code>website/assets/config.js</code>.</p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <h3>GitHub Repository &amp; Issues</h3>
+            <p class="mono" style="margin-bottom:14px;" data-config-text="repo">Configure assets/config.js</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-sm" data-config-link="issues" href="#">Open GitHub Issues</a>
+              <a class="btn btn-secondary btn-sm" data-config-link="releases" href="#">View Releases</a>
+            </div>
+          </article>
+          <article class="card">
+            <h3>Contact Email</h3>
+            <p data-config-text="email">Not configured yet</p>
+            <p style="margin-top:12px;">When filing a bug report, include your Android version, Jarvis version, device ABI, and reproduction steps. Never paste API keys or personal data.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>JARVIS</strong> &mdash; Your Voice. Your Intelligence. Your Control.</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="licenses.html">Licenses</a>
+        <a href="support.html">Support</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

@@ -17,6 +17,7 @@
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/surface</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="android:fontFamily">@font/inter</item>
         <!-- Android 15+ draws apps under the system bars by default; opt out so buttons are never
              hidden behind the navigation buttons. Honoured for apps targeting API 35. -->

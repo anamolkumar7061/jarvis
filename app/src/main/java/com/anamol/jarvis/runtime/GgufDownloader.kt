@@ -32,21 +32,46 @@ class GgufDownloader(
         data object Cancelled : Result
     }
 
-    private class Remote(val size: Long?, val sha256: String?)
+    data class Metrics(
+        val done: Long,
+        val total: Long,
+        val bytesPerSecond: Long,
+        val etaSeconds: Long,
+        val supportsRange: Boolean,
+    ) {
+        val percent: Int
+            get() = if (total > 0L) ((done * 100L) / total).toInt().coerceIn(0, 100) else 0
+    }
+
+    private class Remote(val size: Long?, val sha256: String?, val acceptsRange: Boolean)
 
     @Volatile private var cancelled = false
+    @Volatile private var deleteOnCancel = false
     fun cancel() { cancelled = true }
+    fun cancelAndDeletePartial() {
+        deleteOnCancel = true
+        cancelled = true
+    }
 
     private val part = File(dest.path + ".part")
     private val marker = File(dest.path + ".ok")
+
+    fun deletePartial() {
+        part.delete()
+    }
 
     /** True when [dest] was fully downloaded and verified earlier (and nothing has changed it since). */
     fun isComplete(): Boolean =
         dest.isFile && marker.isFile && marker.readText().trim() == "${dest.length()}" &&
             (expectedSize == null || dest.length() == expectedSize) && hasGgufHeader(dest)
 
-    fun download(onProgress: (done: Long, total: Long) -> Unit = { _, _ -> }, onPhase: (String) -> Unit = {}): Result {
+    fun download(
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+        onPhase: (String) -> Unit = {},
+        onMetrics: (Metrics) -> Unit = {},
+    ): Result {
         cancelled = false
+        deleteOnCancel = false
         if (isComplete()) return Result.Ok(dest, alreadyPresent = true)
         dest.absoluteFile.parentFile?.mkdirs()
 
@@ -65,29 +90,39 @@ class GgufDownloader(
         var attempt = 0
         var lastError = "unknown error"
         while (attempt < maxAttempts) {
-            if (cancelled) return Result.Cancelled
+            if (cancelled) {
+                if (deleteOnCancel) part.delete()
+                return Result.Cancelled
+            }
             attempt++
             onPhase("Downloading")
             try {
-                if (!fetchInto(part, total, onProgress)) return Result.Cancelled
+                if (!fetchInto(part, total, remote.acceptsRange, onProgress, onMetrics)) {
+                    if (deleteOnCancel) part.delete()
+                    return Result.Cancelled
+                }
                 break
             } catch (e: IOException) {
                 lastError = e.message ?: e.javaClass.simpleName
                 if (attempt >= maxAttempts) return Result.Failed("The download was interrupted ($lastError). It will resume from where it stopped.", true)
                 onPhase("Connection lost, retrying")
-                if (!pause(retryPauseMs * attempt)) return Result.Cancelled
+                if (!pause(retryPauseMs * attempt)) {
+                    if (deleteOnCancel) part.delete()
+                    return Result.Cancelled
+                }
             }
         }
 
         onPhase("Verifying")
         onProgress(total, total)
+        onMetrics(Metrics(total, total, 0L, 0L, remote.acceptsRange))
         if (part.length() != total) {
             part.delete()
             return Result.Failed("The downloaded file has the wrong size.", true)
         }
         if (!hasGgufHeader(part)) {
             part.delete()
-            return Result.Failed("The downloaded file is not a model file.", true)
+            return Result.Failed("The downloaded file is not a valid GGUF model.", true)
         }
         if (sha != null && sha256Of(part) != sha) {
             part.delete()
@@ -130,6 +165,7 @@ class GgufDownloader(
     private fun fetchRemote(): Remote {
         var size: Long? = null
         var sha: String? = null
+        var acceptsRange = false
         val first = URL(url).openConnection() as HttpURLConnection
         try {
             val u = URL(url)
@@ -142,6 +178,7 @@ class GgufDownloader(
             first.responseCode
             size = first.getHeaderField("X-Linked-Size")?.toLongOrNull()
             sha = first.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.length == 64 }
+            acceptsRange = first.getHeaderField("Accept-Ranges")?.equals("bytes", ignoreCase = true) == true
         } finally {
             first.disconnect()
         }
@@ -151,38 +188,63 @@ class GgufDownloader(
                 if (c.responseCode !in 200..299) throw IOException("The server answered ${c.responseCode}")
                 size = c.getHeaderField("Content-Length")?.toLongOrNull()
                 if (sha == null) sha = c.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.length == 64 }
+                if (!acceptsRange) acceptsRange = c.getHeaderField("Accept-Ranges")?.equals("bytes", ignoreCase = true) == true
             } finally {
                 c.disconnect()
             }
         }
-        return Remote(size, sha)
+        return Remote(size, sha, acceptsRange)
     }
 
     /** Returns false if cancelled. Throws IOException when the connection drops. */
-    private fun fetchInto(target: File, total: Long, onProgress: (Long, Long) -> Unit): Boolean {
+    private fun fetchInto(
+        target: File,
+        total: Long,
+        initialAcceptsRange: Boolean,
+        onProgress: (Long, Long) -> Unit,
+        onMetrics: (Metrics) -> Unit,
+    ): Boolean {
         var done = if (target.isFile) target.length() else 0L
         if (done == total) return true
         val c = open(url, "GET", done)
+        var supportsRange = initialAcceptsRange
         try {
             val code = c.responseCode
-            if (code == 200 && done > 0) { target.delete(); done = 0 } // server ignored the Range header: start over
-            else if (code != 200 && code != 206) throw IOException("The server answered $code")
             if (code == 206) {
+                supportsRange = true
                 val start = c.getHeaderField("Content-Range")?.substringAfter("bytes ")?.substringBefore('-')?.trim()?.toLongOrNull()
                 if (start != null && start != done) throw IOException("The server resumed from the wrong place")
+            } else if (code == 200 && done > 0) {
+                supportsRange = false
+                target.delete()
+                done = 0
+            } else if (code != 200) {
+                throw IOException("The server answered $code")
             }
+            if (!supportsRange) {
+                supportsRange = c.getHeaderField("Accept-Ranges")?.equals("bytes", ignoreCase = true) == true
+            }
+            val startBytes = done
+            val startNs = System.nanoTime()
             RandomAccessFile(target, "rw").use { out ->
                 out.seek(done)
                 c.inputStream.use { input ->
                     val buf = ByteArray(64 * 1024)
-                    var lastReport = 0L
+                    var lastReport = done
                     while (true) {
                         if (cancelled) return false
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n
-                        if (done - lastReport >= 256 * 1024 || done == total) { lastReport = done; onProgress(done, total) }
+                        if (done - lastReport >= 256 * 1024 || done == total) {
+                            lastReport = done
+                            val elapsedSec = ((System.nanoTime() - startNs) / 1_000_000_000.0).coerceAtLeast(0.05)
+                            val bps = ((done - startBytes) / elapsedSec).toLong().coerceAtLeast(0L)
+                            val eta = if (bps > 0L && total > done) (total - done) / bps else -1L
+                            onProgress(done, total)
+                            onMetrics(Metrics(done, total, bps, eta, supportsRange))
+                        }
                     }
                 }
             }
@@ -220,6 +282,13 @@ class GgufDownloader(
                 while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) }
             }
             return md.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        fun formatEta(etaSeconds: Long): String = when {
+            etaSeconds < 0L -> "Calculating…"
+            etaSeconds < 60L -> "${etaSeconds}s"
+            etaSeconds < 3600L -> "${etaSeconds / 60}m ${etaSeconds % 60}s"
+            else -> "${etaSeconds / 3600}h ${(etaSeconds % 3600) / 60}m"
         }
     }
 }

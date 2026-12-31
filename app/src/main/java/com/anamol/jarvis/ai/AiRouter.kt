@@ -27,17 +27,29 @@ class AiRouter(
     private fun builtin(): ModelProfile? {
         val rt = runtime ?: return null
         if (!settings.embeddedRuntimeEnabled || !rt.isSupported()) return null
+        val modelName = rt.activeModelName()
+        val modelId = rt.activeModelId() ?: RuntimeConfig.MODEL_NAME
         return ModelProfile(
-            id = RuntimeConfig.BUILTIN_PROFILE_ID, name = "On-device Qwen", providerId = "custom",
-            baseUrl = rt.baseUrl(), apiKey = rt.apiKey(), model = RuntimeConfig.MODEL_NAME, effort = "", runtimeClient = rt.client,
+            id = RuntimeConfig.BUILTIN_PROFILE_ID,
+            name = "On-device $modelName",
+            providerId = "custom",
+            baseUrl = rt.baseUrl(),
+            apiKey = rt.apiKey(),
+            model = modelId,
+            effort = "",
+            runtimeClient = rt.client,
         )
     }
 
     override fun plan(task: String, kind: TaskKind): List<ModelProfile> {
         val embedded = builtin()
-        if (settings.aiMode == AiMode.OFFLINE) return listOfNotNull(embedded)
-        val saved = settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }.let { if (settings.fallbackEnabled) it else it.take(1) }
-        val all = listOfNotNull(embedded) + saved
+        if (settings.aiMode == AiMode.OFFLINE) {
+            // Strict offline privacy boundary: only the embedded on-device runtime is permitted.
+            return listOfNotNull(embedded)
+        }
+        val saved = settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
+        val limitedSaved = if (settings.fallbackEnabled) saved else saved.take(1)
+        val all = listOfNotNull(embedded) + limitedSaved
         val byId = all.associateBy { it.id }
         val candidates = all.map { Candidate(it.id, Endpoints.isLocal(it.baseUrl)) }
         val ordered = RoutePolicy.order(candidates, settings.aiMode, Connectivity.isOnline(context), kind, task, breaker)
@@ -46,11 +58,16 @@ class AiRouter(
 
     override fun ready(profile: ModelProfile, hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         if (profile.runtimeClient != null) return builtinReady(hasAlternative, status)
-        if (settings.aiMode == AiMode.OFFLINE || !Endpoints.secure(profile.toConfig().baseUrl)) {
-            status("This model needs a trusted HTTPS address and an online mode.")
+        if (settings.aiMode == AiMode.OFFLINE) {
+            status("External and saved servers are blocked while Offline Mode is enabled.")
             return false
         }
-        if (!Endpoints.isLoopback(profile.baseUrl)) return true
+        val isLoopback = Endpoints.isLoopback(profile.baseUrl)
+        if (!isLoopback && !Endpoints.secure(profile.toConfig().baseUrl)) {
+            status("This model needs a trusted HTTPS address.")
+            return false
+        }
+        if (!isLoopback) return true
         return server.prepare(profile.baseUrl, hasAlternative, status)
     }
 
@@ -68,7 +85,7 @@ class AiRouter(
         val rt = runtime ?: return false
         if (!rt.hasModel()) {
             if (settings.aiMode == AiMode.OFFLINE) {
-                status("Download the on-device model in Settings to use Offline mode.")
+                status("Download a local model in Offline Model Hub to use Offline Mode.")
                 return false
             }
             // Only download it unasked when it is the only brain Jarvis has; as a fallback it waits until it is wanted.
@@ -87,8 +104,8 @@ class AiRouter(
             }
             return false
         }
-        status("Starting my on-device model…")
-        return rt.ensureRunning()
+        status("Starting ${rt.activeModelName()}…")
+        return rt.ensureRunning(explicitUserStart = settings.aiMode == AiMode.OFFLINE)
     }
 
     /** True when a cloud model is saved, so the on-device model is only a fallback. */
@@ -98,12 +115,16 @@ class AiRouter(
     /** Whether the on-device model is the one that will answer first, so loading it ahead of time pays off. */
     fun localFirst(): Boolean = settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(context) || !hasCloudModel()
 
-    /** Why the local model could not be used, for the spoken error message. */
+    /** Why the local model could not be used, for the spoken or shown error message. */
     fun localFailureHint(): String {
         val rt = runtime
-        if (rt != null && builtin() != null) {
+        if (rt != null) {
+            if (!rt.isSupported()) {
+                return "This build does not include the native on-device runtime binary (libllama_server.so)."
+            }
             val d = rt.status.detail
             if (d.isNotBlank()) return d
+            return rt.engineState().label
         }
         return server.explainFailure()
     }

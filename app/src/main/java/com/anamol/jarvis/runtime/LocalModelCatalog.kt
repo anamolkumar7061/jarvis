@@ -26,6 +26,25 @@ enum class RatingLevel(val label: String) {
     LIMITED("Limited"),
 }
 
+enum class ModelCategory(val label: String) {
+    LIGHTWEIGHT("Lightweight"),
+    BALANCED("Balanced"),
+    ADVANCED("Advanced"),
+    HINDI_MULTILINGUAL("Hindi & Multilingual"),
+    CODING("Coding"),
+    REASONING("Reasoning"),
+    GENERAL_ASSISTANT("General Assistant"),
+    EXPERIMENTAL("Experimental"),
+}
+
+enum class CompatibilityLevel(val label: String) {
+    RECOMMENDED("Recommended"),
+    COMPATIBLE("Compatible"),
+    LIMITED_PERFORMANCE("Limited Performance"),
+    NOT_RECOMMENDED("Not Recommended"),
+    UNSUPPORTED("Unsupported"),
+}
+
 data class LocalModelCandidate(
     val id: String,
     val name: String,
@@ -47,7 +66,50 @@ data class LocalModelCandidate(
     val fileName: String,
     val summary: String,
     val compatibilityWarning: String? = null,
+    val expectedSha256: String? = null,
+    val lastVerifiedDate: String = "Catalog metadata reviewed; verify on device",
 ) {
+    val developer: String
+        get() = when {
+            family.startsWith("Qwen") -> "Alibaba Cloud (Qwen)"
+            family.startsWith("Llama") -> "Meta"
+            family.startsWith("Gemma") -> "Google"
+            family.startsWith("SmolLM") -> "Hugging Face"
+            family.startsWith("TinyLlama") -> "TinyLlama Team"
+            family.startsWith("Phi") -> "Microsoft"
+            family.startsWith("StableLM") -> "Stability AI"
+            family.startsWith("Granite") -> "IBM"
+            family.startsWith("OpenELM") -> "Apple"
+            family.startsWith("MobileLLM") -> "Meta Research"
+            family.startsWith("DeepSeek") -> "DeepSeek"
+            else -> "Unknown"
+        }
+
+    val storageRequiredMb: Int
+        get() = downloadSizeMb + 250
+
+    val supportedLanguages: String
+        get() = when (hindiRating) {
+            RatingLevel.STRONG -> "Multilingual (Strong Hindi & English)"
+            RatingLevel.GOOD -> "Multilingual (Good Hindi & English)"
+            RatingLevel.BASIC -> "English & Basic Hindi"
+            RatingLevel.LIMITED -> "English-first (Limited Hindi)"
+        }
+
+    val categories: Set<ModelCategory>
+        get() = buildSet {
+            when (tier) {
+                LocalModelTier.LOW_RESOURCE -> add(ModelCategory.LIGHTWEIGHT)
+                LocalModelTier.BALANCED -> add(ModelCategory.BALANCED)
+                LocalModelTier.ADVANCED -> add(ModelCategory.ADVANCED)
+            }
+            if (hindiRating == RatingLevel.GOOD || hindiRating == RatingLevel.STRONG) add(ModelCategory.HINDI_MULTILINGUAL)
+            if (id.contains("deepseek") || id.contains("qwen3") || id.contains("phi")) add(ModelCategory.REASONING)
+            if (id.contains("qwen2.5-3b") || id.contains("qwen3-4b") || id.contains("phi-3.5") || id.contains("granite-3.1-2b")) add(ModelCategory.CODING)
+            if (status == ModelSupportStatus.EXPERIMENTAL || status == ModelSupportStatus.REQUIRES_CONVERSION) add(ModelCategory.EXPERIMENTAL)
+            else add(ModelCategory.GENERAL_ASSISTANT)
+        }
+
     fun fileIn(baseDir: File): File = File(baseDir, fileName)
     fun isDownloaded(baseDir: File): Boolean {
         val f = fileIn(baseDir)
@@ -59,6 +121,7 @@ data class LocalModelCandidate(
 data class CompatibilityReport(
     val canRunComfortably: Boolean,
     val warning: String?,
+    val level: CompatibilityLevel = if (canRunComfortably) CompatibilityLevel.COMPATIBLE else CompatibilityLevel.LIMITED_PERFORMANCE,
 )
 
 /**
@@ -113,22 +176,45 @@ object LocalModelCatalog {
         freeStorageMb: Long,
     ): CompatibilityReport {
         val warnings = mutableListOf<String>()
+        var unsupported = false
+        var severeRam = false
+        var lowStorage = false
+        if (model.status == ModelSupportStatus.REQUIRES_CONVERSION) {
+            warnings += "Requires manual GGUF conversion before on-device use."
+            unsupported = true
+        } else if (model.status == ModelSupportStatus.LICENSE_GATED) {
+            warnings += "Accept official license on Hugging Face before manual import."
+        }
         if (totalRamMb > 0L) {
             val safeBudgetMb = (totalRamMb * 0.45).toLong()
-            if (model.estimatedRamMb > safeBudgetMb) {
+            if (model.estimatedRamMb > totalRamMb * 0.70) {
+                severeRam = true
+                warnings += "Very high RAM risk: needs ~${model.estimatedRamMb} MB (device has ${totalRamMb} MB total)."
+            } else if (model.estimatedRamMb > safeBudgetMb) {
                 warnings += "Tight RAM: needs ~${model.estimatedRamMb} MB (safe budget ~${safeBudgetMb} MB of ${totalRamMb} MB total)."
             }
         }
         if (model.tier == LocalModelTier.ADVANCED && (totalRamMb in 1L..8_500L || isSnapdragon4Gen2Class())) {
             warnings += "May run slowly or trigger OOM on Snapdragon 4 Gen 2 / ≤8 GB RAM devices."
         }
-        if (freeStorageMb > 0L && freeStorageMb < model.downloadSizeMb + 250L) {
-            warnings += "Low storage: needs ~${model.downloadSizeMb + 250} MB free (${freeStorageMb} MB available)."
+        if (freeStorageMb > 0L && freeStorageMb < model.storageRequiredMb.toLong()) {
+            lowStorage = true
+            warnings += "Low storage: needs ~${model.storageRequiredMb} MB free (${freeStorageMb} MB available)."
         }
         model.compatibilityWarning?.takeIf { it.isNotBlank() }?.let { warnings += it }
+
+        val level = when {
+            unsupported -> CompatibilityLevel.UNSUPPORTED
+            severeRam || (lowStorage && model.downloadUrl != null) -> CompatibilityLevel.NOT_RECOMMENDED
+            warnings.isNotEmpty() -> CompatibilityLevel.LIMITED_PERFORMANCE
+            model.status == ModelSupportStatus.SUPPORTED_GGUF &&
+                model.tier == recommendTier(totalRamMb) -> CompatibilityLevel.RECOMMENDED
+            else -> CompatibilityLevel.COMPATIBLE
+        }
         return CompatibilityReport(
             canRunComfortably = warnings.isEmpty(),
             warning = warnings.takeIf { it.isNotEmpty() }?.joinToString(" "),
+            level = level,
         )
     }
 
@@ -165,18 +251,18 @@ object LocalModelCatalog {
             repoUrl = "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF",
             license = "Apache 2.0",
             format = "GGUF",
-            quantization = "Q4_K_M / Q8_0",
-            downloadSizeMb = 1110,
-            estimatedRamMb = 1850,
+            quantization = "Q8_0",
+            downloadSizeMb = 1830,
+            estimatedRamMb = 2500,
             contextLength = 32768,
             hindiRating = RatingLevel.GOOD,
             toolCallingRating = RatingLevel.GOOD,
-            acceleratorNotes = "CPU (ARM64 NEON/dotprod); solid balance on 6–8 GB RAM phones.",
+            acceleratorNotes = "CPU (ARM64 NEON/dotprod); Q8_0 gives higher accuracy on 6–8 GB RAM phones.",
             tier = LocalModelTier.BALANCED,
             status = ModelSupportStatus.SUPPORTED_GGUF,
             downloadUrl = "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf",
             fileName = "Qwen3-1.7B-Q8_0.gguf",
-            summary = "Strong compact reasoning and multilingual quality for everyday offline use.",
+            summary = "Strong compact reasoning and multilingual quality (Q8_0 build) for everyday offline use.",
         ),
         // 3
         LocalModelCandidate(
@@ -584,18 +670,22 @@ object LocalModelCatalog {
         tier: LocalModelTier? = null,
         onlyDownloaded: Boolean = false,
         baseDir: File? = null,
+        category: ModelCategory? = null,
     ): List<LocalModelCandidate> {
         val q = query.trim().lowercase(Locale.ROOT)
         return ALL_MODELS.filter { m ->
             val matchTier = tier == null || m.tier == tier
+            val matchCategory = category == null || category in m.categories
             val matchDl = !onlyDownloaded || (baseDir != null && m.isDownloaded(baseDir))
             val matchQuery = q.isEmpty() ||
                 m.name.lowercase(Locale.ROOT).contains(q) ||
                 m.family.lowercase(Locale.ROOT).contains(q) ||
+                m.developer.lowercase(Locale.ROOT).contains(q) ||
                 m.license.lowercase(Locale.ROOT).contains(q) ||
+                m.supportedLanguages.lowercase(Locale.ROOT).contains(q) ||
                 m.summary.lowercase(Locale.ROOT).contains(q) ||
                 m.status.label.lowercase(Locale.ROOT).contains(q)
-            matchTier && matchDl && matchQuery
+            matchTier && matchCategory && matchDl && matchQuery
         }
     }
 }

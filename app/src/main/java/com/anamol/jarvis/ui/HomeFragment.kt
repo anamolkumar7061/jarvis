@@ -206,7 +206,7 @@ class HomeFragment : Fragment() {
         val activeName = if (running) JarvisService.activeModel else null
         val primary = settings.primary()
         ui.modelPill.text = when {
-            offlineForced -> "On-device"
+            offlineForced -> com.anamol.jarvis.runtime.EmbeddedRuntime.get(ctx).activeModelName()
             activeName != null -> activeName
             else -> primary?.name ?: getString(R.string.add_a_model)
         }

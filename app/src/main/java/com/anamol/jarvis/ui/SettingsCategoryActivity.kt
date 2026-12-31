@@ -497,7 +497,7 @@ class SettingsCategoryActivity : AppCompatActivity() {
     }
 
     private fun buildAbout(root: LinearLayout) {
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("0.6.1")
+        val (version, versionCode) = com.anamol.jarvis.update.GitHubReleaseChecker.installedVersion(this)
         val c = card()
         val b = body(c)
         b.addView(android.widget.ImageView(this).apply {
@@ -510,7 +510,7 @@ class SettingsCategoryActivity : AppCompatActivity() {
             }
         })
         b.addView(TextView(this).apply {
-            text = "Anamol Jarvis AI v$version"
+            text = "Anamol Jarvis AI v$version ($versionCode)"
             typeface = ResourcesCompat.getFont(context, R.font.space_grotesk)
             textSize = 19f
             gravity = Gravity.CENTER
@@ -525,15 +525,9 @@ class SettingsCategoryActivity : AppCompatActivity() {
             setPadding(0, dp(4), 0, dp(10))
         })
         b.addView(hint(getString(R.string.about_v4_summary, packageName)))
-        b.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = getString(R.string.offline_center)
+        b.addView(tonalButton(getString(R.string.updates_check_btn)).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
-            setOnClickListener { startActivity(Intent(context, OfflineActivity::class.java)) }
-        })
-        b.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = getString(R.string.rerun_setup)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
-            setOnClickListener { startActivity(Intent(context, OnboardingActivity::class.java)) }
+            setOnClickListener { startActivity(Intent(context, UpdateActivity::class.java)) }
         })
         CrashReporter.pending(this)?.let { report ->
             b.addView(tonalButton(getString(R.string.crash_share)).apply {
@@ -550,6 +544,78 @@ class SettingsCategoryActivity : AppCompatActivity() {
             })
         }
         root.addView(c)
+
+        // Grouped tools & setup card
+        val toolsCard = card()
+        val tb = body(toolsCard).apply { setPadding(dp(16), dp(4), dp(16), dp(4)) }
+        addGroupedRow(tb, getString(R.string.offline_center), true) {
+            startActivity(Intent(this, OfflineActivity::class.java))
+        }
+        addGroupedRow(tb, getString(R.string.storage_manage_title), true) {
+            startActivity(Intent(this, StorageDownloadsActivity::class.java))
+        }
+        addGroupedRow(tb, getString(R.string.rerun_setup), false) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+        }
+        root.addView(toolsCard)
+
+        // Grouped legal & policies card
+        val legalCard = card()
+        val lb = body(legalCard).apply { setPadding(dp(16), dp(4), dp(16), dp(4)) }
+        addGroupedRow(lb, getString(R.string.legal_privacy_title), true) {
+            startActivity(LegalInfoActivity.intent(this, LegalInfoActivity.SECTION_PRIVACY))
+        }
+        addGroupedRow(lb, getString(R.string.legal_model_policy_title), true) {
+            startActivity(LegalInfoActivity.intent(this, LegalInfoActivity.SECTION_MODEL_POLICY))
+        }
+        addGroupedRow(lb, getString(R.string.legal_terms_title), true) {
+            startActivity(LegalInfoActivity.intent(this, LegalInfoActivity.SECTION_TERMS))
+        }
+        addGroupedRow(lb, getString(R.string.legal_licenses_title), true) {
+            startActivity(LegalInfoActivity.intent(this, LegalInfoActivity.SECTION_LICENSES))
+        }
+        addGroupedRow(lb, getString(R.string.legal_permissions_title), true) {
+            startActivity(LegalInfoActivity.intent(this, LegalInfoActivity.SECTION_PERMISSIONS))
+        }
+        addGroupedRow(lb, getString(R.string.legal_support_title), false) {
+            startActivity(LegalInfoActivity.intent(this, LegalInfoActivity.SECTION_SUPPORT))
+        }
+        root.addView(legalCard)
+    }
+
+    private fun addGroupedRow(parent: LinearLayout, title: String, showDivider: Boolean, onClick: () -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(50)
+            isClickable = true
+            isFocusable = true
+            val tv = android.util.TypedValue()
+            if (theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) {
+                setBackgroundResource(tv.resourceId)
+            }
+            setPadding(dp(2), dp(12), dp(2), dp(12))
+            setOnClickListener { onClick() }
+        }
+        row.addView(TextView(this).apply {
+            text = title
+            textSize = 14f
+            setTextColor(color(R.color.text))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        })
+        row.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron)
+            imageTintList = ColorStateList.valueOf(color(R.color.text_dim))
+            contentDescription = null
+            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+        })
+        parent.addView(row)
+        if (showDivider) {
+            parent.addView(View(this).apply {
+                setBackgroundColor(color(R.color.stroke))
+                layoutParams = LinearLayout.LayoutParams(-1, 1)
+            })
+        }
     }
 
     private fun card() = MaterialCardView(this).apply {

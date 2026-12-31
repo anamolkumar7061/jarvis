@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — JARVIS</title>
+  <meta name="description" content="Accurate privacy policy reflecting actual Android data handling in Anamol Jarvis AI." />
+  <link rel="icon" type="image/png" href="assets/jarvis-logo.png" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="index.html"><img src="assets/jarvis-logo.png" alt="JARVIS emblem" /><span>JARVIS</span></a>
+      <nav aria-label="Primary navigation">
+        <ul id="primary-nav" class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="how-it-works.html">How It Works</a></li>
+          <li><a href="download.html">Download</a></li>
+          <li><a href="docs.html">Docs</a></li>
+          <li><a href="support.html">Support</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">&#9728;</button>
+        <button id="menu-toggle" class="icon-btn menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="band" style="border-top:none;">
+      <div class="container prose">
+        <span class="eyebrow">Privacy Policy</span>
+        <h1 style="font-size:clamp(1.9rem,4vw,2.6rem);">Privacy Policy</h1>
+        <p>This policy reflects the actual behavior of the <code>com.anamol.jarvis</code> Android app and this static website.</p>
+
+        <h2>1. Local-First Data Storage</h2>
+        <p>Settings, cursor profiles, saved memories, task history, recordings, and API keys are stored locally in app-private storage. Android cloud backup is explicitly disabled (<code>android:allowBackup="false"</code>).</p>
+
+        <h2>2. Sensitive Input Redaction</h2>
+        <p>Cursor recordings and diagnostic logs automatically redact passwords, OTP fields, and flagged sensitive UI elements. Diagnostic logs never transmit data automatically.</p>
+
+        <h2>3. Voice &amp; Cloud AI Services</h2>
+        <p>When you configure cloud AI providers or cloud voice APIs, your prompts or audio are sent directly from your device to the provider you selected using your credentials. When offline speech models (sherpa-onnx) or a local server are used, processing stays on-device.</p>
+
+        <h2>4. App Update Checks</h2>
+        <p>When automatic or manual update checking is enabled and a GitHub repository is configured, Jarvis sends a standard HTTPS request to GitHub&rsquo;s Releases API and downloads APKs only from official GitHub release hosts. No personal identifiers are sent.</p>
+
+        <h2>5. Permissions Used</h2>
+        <ul>
+          <li><strong>Microphone:</strong> Voice commands and optional wake word listening.</li>
+          <li><strong>Accessibility Service:</strong> Reading visible UI structure and performing approved automation gestures.</li>
+          <li><strong>Install Unknown Apps (REQUEST_INSTALL_PACKAGES):</strong> Opening Android&rsquo;s standard Package Installer for verified update APKs after you tap Install.</li>
+          <li><strong>Notifications:</strong> Foreground listening state, scheduled routines, and deduplicated update notifications.</li>
+          <li><strong>Contacts / Phone (optional):</strong> Only used if you enable Call Assistant or voice dialing.</li>
+        </ul>
+
+        <h2>6. No Ads, Trackers, or Data Sales</h2>
+        <p>Jarvis does not integrate advertising SDKs, behavioral analytics trackers, or sell user data. This website uses only browser <code>localStorage</code> to remember your light/dark theme preference and fetches GitHub Releases directly from your browser when you visit the Download Center.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>JARVIS</strong> &mdash; Privacy First.</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="licenses.html">Licenses</a>
+        <a href="support.html">Support</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
