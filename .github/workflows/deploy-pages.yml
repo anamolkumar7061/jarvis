@@ -28,8 +28,8 @@ jobs:
 
       - name: Verify website files exist
         run: |
+          test -e website/.nojekyll
           for f in \
-            website/.nojekyll \
             website/index.html \
             website/features.html \
             website/how-it-works.html \
