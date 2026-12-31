@@ -297,6 +297,11 @@ class Settings(context: Context) {
         get() = prefs.getString("voice_engine", "kokoro").orEmpty().ifEmpty { "kokoro" }
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
+    /** Selected Piper Hindi neural voice id (default: pratham). */
+    var piperVoiceId: String
+        get() = prefs.getString("piper_voice_id", "hi_in_pratham_command").orEmpty().ifEmpty { "hi_in_pratham_command" }
+        set(v) = prefs.edit().putString("piper_voice_id", v).apply()
+
     var kokoroSpeaker: Int
         get() = prefs.getInt("kokoro_sid", KOKORO_VOICES.first().sid)
         set(v) = prefs.edit().putInt("kokoro_sid", v).apply()
