@@ -7,8 +7,8 @@
         android:shortcutShortLabel="@string/shortcut_talk">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.anamol.jarvis"
-            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            android:targetPackage="com.jarvis.assistant"
+            android:targetClass="com.jarvis.assistant.ui.MainActivity">
             <extra android:name="shortcut" android:value="talk" />
         </intent>
     </shortcut>
@@ -19,8 +19,8 @@
         android:shortcutShortLabel="@string/shortcut_tasks">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.anamol.jarvis"
-            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            android:targetPackage="com.jarvis.assistant"
+            android:targetClass="com.jarvis.assistant.ui.MainActivity">
             <extra android:name="shortcut" android:value="tasks" />
         </intent>
     </shortcut>
@@ -31,8 +31,8 @@
         android:shortcutShortLabel="@string/shortcut_browser">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.anamol.jarvis"
-            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            android:targetPackage="com.jarvis.assistant"
+            android:targetClass="com.jarvis.assistant.ui.MainActivity">
             <extra android:name="shortcut" android:value="browser" />
         </intent>
     </shortcut>
@@ -43,8 +43,8 @@
         android:shortcutShortLabel="@string/shortcut_device">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.anamol.jarvis"
-            android:targetClass="com.anamol.jarvis.ui.MainActivity">
+            android:targetPackage="com.jarvis.assistant"
+            android:targetClass="com.jarvis.assistant.ui.MainActivity">
             <extra android:name="shortcut" android:value="device" />
         </intent>
     </shortcut>

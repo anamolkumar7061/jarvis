@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "com.anamol.jarvis"
+    namespace = "com.jarvis.assistant"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.anamol.jarvis"
+        applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 35
         versionCode = 12
@@ -141,6 +141,8 @@ dependencies {
     // downloaded on the first build (too big to keep in git).
     implementation(files(sherpaAar).builtBy(fetchSherpaOnnx))
     implementation("org.apache.commons:commons-compress:1.27.1")
+    // Vosk streaming speech recognition (Apache-2.0): small Hindi and English offline command models.
+    implementation("com.alphacephei:vosk-android:0.3.75")
 
     // Jetpack Compose + MVVM + DataStore + Coroutines for the J.A.R.V.I.S HUD & modes
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")

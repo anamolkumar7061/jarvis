@@ -1,6 +1,6 @@
-# Privacy Policy — Anamol Jarvis AI
+# Privacy Policy — Jarvis
 
-This policy accurately reflects the actual behavior of `com.anamol.jarvis` and its static companion website (`website/`).
+This policy accurately reflects the actual behavior of `com.jarvis.assistant` and its static companion website (`website/`).
 
 ## Local-First Storage & Privacy Controls
 - DataStore preferences, offline QA cache, notes, app-scoped workspace/trash files, cursor profiles, saved memories, task history, recordings, and API keys stay in app-private storage on the device.

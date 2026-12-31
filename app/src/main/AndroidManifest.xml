@@ -158,6 +158,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.ProfilesActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.VoiceStudioActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -282,7 +286,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:host="oauth2redirect"
-                    android:scheme="com.anamol.jarvis" />
+                    android:scheme="com.jarvis.assistant" />
             </intent-filter>
         </activity>
 
@@ -434,6 +438,17 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Reads notifications aloud when asked; the user grants notification access in system settings. -->
+        <service
+            android:name=".notifications.JarvisNotificationListener"
+            android:exported="true"
+            android:label="Jarvis notifications"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <receiver

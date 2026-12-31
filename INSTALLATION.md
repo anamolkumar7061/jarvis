@@ -1,4 +1,4 @@
-# Installation Guide — Anamol Jarvis AI
+# Installation Guide — Jarvis
 
 ## Requirements
 - Android 8.0 (API 26) or newer (targetSdk 35 / Android 15)

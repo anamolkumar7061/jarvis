@@ -1,4 +1,4 @@
-# Update Guide — Anamol Jarvis AI
+# Update Guide — Jarvis
 
 ## Configuring the Update Repository
 Before publishing releases, update these two centralized config files so they match your GitHub repository:

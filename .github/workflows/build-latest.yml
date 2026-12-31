@@ -159,7 +159,7 @@ jobs:
           TAG="v${VERSION}"
           shopt -s nullglob
           assets=(Jarvis-v"${VERSION}"*.apk "Jarvis-v${VERSION}-SHA256SUMS.txt")
-          NOTES="$(printf 'Verified build from `%s` (%s).\n\nversionCode: %s\n\n### SHA-256 Checksums\n```\n%s\n```' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$VERSION_CODE" "$(cat "Jarvis-v${VERSION}-SHA256SUMS.txt")")"
+          NOTES="$(printf 'Verified signed build from `%s` (%s).\n\n- **App name:** Jarvis (`com.jarvis.assistant`)\n- **versionCode:** %s\n- **Website:** https://anamolkumar7061.github.io/jarvis/\n\n### Highlights\n- Restored original **Jarvis** name & `com.jarvis.assistant` package ID\n- Restored classic v0.3.0 systems: Offline Vosk Hindi/English STT, Notification Reader, DeviceHealth (low-battery/RAM heads-ups), Incremental Command Planner, Profiles/Orb & Wake-Word Validation, SecretStore, and Qwen3.5 Offline Catalog\n- Multi-agent HUD, Visual Cursor Engine, Piper Hindi voices, and verified ABI-split signed APKs\n\n### SHA-256 Checksums\n```\n%s\n```' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$VERSION_CODE" "$(cat "Jarvis-v${VERSION}-SHA256SUMS.txt")")"
           published=0
           for attempt in 1 2 3 4; do
             if gh release view "$TAG" >/dev/null 2>&1; then

@@ -1,15 +1,15 @@
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Anamol Jarvis AI official emblem" width="180" />
+<img src="docs/images/icon.png" alt="Jarvis official emblem" width="180" />
 
-# Anamol Jarvis AI
+# Jarvis
 
 **THINK • PLAN • EXECUTE**
 
 *A modular, privacy-first Android AI assistant with a central cognitive brain, multi-agent orchestration, customizable AI profiles & animated Orbs, offline neural speech, Accessibility phone control, and an OpenCode-compatible localhost agent runtime.*
 
 [![Version](https://img.shields.io/badge/Version-0.6.1-E4E4E7?style=flat-square&labelColor=050505)](CHANGELOG.md)
-[![Package](https://img.shields.io/badge/Package-com.anamol.jarvis-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
+[![Package](https://img.shields.io/badge/Package-com.jarvis.assistant-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
 [![Android](https://img.shields.io/badge/Android-SDK%2026%E2%80%9335-A1A1AA?style=flat-square&labelColor=050505)](app/build.gradle.kts)
 [![License](https://img.shields.io/badge/License-GPLv3-E4E4E7?style=flat-square&labelColor=050505)](LICENSE)
 
@@ -50,7 +50,7 @@
 
 ## A. Introduction
 
-**Anamol Jarvis AI** (`com.anamol.jarvis`, short launcher label **Jarvis**) is an on-device and cloud-hybrid personal Android AI agent designed to **Think, Plan, and Execute** tasks directly on your phone.
+**Jarvis** (`com.jarvis.assistant`, short launcher label **Jarvis**) is an on-device and cloud-hybrid personal Android AI agent designed to **Think, Plan, and Execute** tasks directly on your phone.
 
 Instead of wrapping a single cloud chat box, Jarvis brings together:
 
@@ -61,7 +61,7 @@ Instead of wrapping a single cloud chat box, Jarvis brings together:
 - **OpenCode-Compatible Localhost Runtime (`runtime/`)**: Compatibility detector, verified downloader (`SHA-256`), and token-protected `127.0.0.1` HTTP + MCP JSON-RPC agent server.
 - **Hardware-Backed Credential Storage (`security/`)**: API keys encrypted at rest with Android Keystore (`AES-256-GCM`) and scrubbed from diagnostic logs.
 
-> **Important upgrade note (from `v0.1.0`):** Changing the Android application ID from `com.jarvis.assistant` (`v0.1.0`) to `com.anamol.jarvis` (`v0.2.0+`) causes Android to install Anamol Jarvis AI alongside older `v0.1.0` builds as a separate app. Export memories from `v0.1.0` if you want to carry them over.
+> **Important upgrade note (from `v0.1.0`):** Changing the Android application ID from `com.jarvis.assistant` (`v0.1.0`) to `com.jarvis.assistant` (`v0.2.0+`) causes Android to install Jarvis alongside older `v0.1.0` builds as a separate app. Export memories from `v0.1.0` if you want to carry them over.
 
 ---
 
@@ -69,7 +69,7 @@ Instead of wrapping a single cloud chat box, Jarvis brings together:
 
 ### Brand System
 
-Anamol Jarvis AI follows a high-contrast **Super-Black & Metallic Silver** design language paired with bundled geometric and monospace typography (`Space Grotesk`, `Inter`, `JetBrains Mono`):
+Jarvis follows a high-contrast **Super-Black & Metallic Silver** design language paired with bundled geometric and monospace typography (`Space Grotesk`, `Inter`, `JetBrains Mono`):
 
 | Token | Dark Default (`values-night`) | Light Alternative (`values`) | Role |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Anamol Jarvis AI follows a high-contrast **Super-Black & Metallic Silver** desig
 | `accent` | `#E4E4E7` | `#18181B` | High-contrast metallic silver primary accent |
 | `accent_silver` | `#A1A1AA` | `#71717A` | Secondary indicators & metadata badges |
 
-The official Anamol Jarvis AI crest sits across the adaptive Android launcher icon, `SplashActivity`, Home dashboard header, Settings header, About screen, AI profile identity, and monochrome notification silhouette.
+The official Jarvis crest sits across the adaptive Android launcher icon, `SplashActivity`, Home dashboard header, Settings header, About screen, AI profile identity, and monochrome notification silhouette.
 
 ### Existing UI Screenshots
 
@@ -123,7 +123,7 @@ The official Anamol Jarvis AI crest sits across the adaptive Android launcher ic
 | **Custom AI & Visual Orbs** | Create unlimited named AI profiles (Jarvis, Ultron, Friday presets or custom identities) with custom greetings, language, instructions, avatars, 15 Orb designs, 7 geometric shapes, and Floating Orb controls | `AiProfileStore`, `AiProfilesActivity`, `OrbStudioActivity`, `ArcReactorView`, `FloatingBubble` |
 | **Cursor & Screen Intelligence** | Animated Accessibility-backed overlay cursor with audio feedback + structured accessibility screen analysis | `CursorOverlayController`, `CursorStudioActivity`, `ScreenIntelligence`, `ScreenIntelActivity` |
 | **Productivity & Device** | Persistent SQLite + FTS4 memory with JSON export/import, Skills Store, File Intelligence, Browser Assistant (HTTPS-only + private-IP blocking), App Manager, Daily Routines, Task Replay History, Performance Center, and Notification Center | `MemoryStore`, `SkillStore`, `FileIntelligence`, `BrowserAssistantActivity`, `AppManagerActivity`, `RoutinesActivity`, `PerformanceCenterActivity`, `NotificationCenterActivity` |
-| **Universal Connector Hub** | 140+ categorized integrations across A–L (`Live Ready`, `Needs Setup`, honest `Planned` notes), Multi-Account Keystore vault, OAuth 2.0 PKCE (`com.anamol.jarvis://oauth2redirect`), OpenAPI 3.x/Custom REST/GraphQL Builder, MCP Manager with per-tool approvals, and JobScheduler Workflows | `ConnectorCatalog`, `ConnectorExecutor`, `ConnectorRouter`, `OAuthPkceManager`, `OpenApiImporter`, `McpManager`, `WorkflowEngine`, `WorkflowSchedulerService` |
+| **Universal Connector Hub** | 140+ categorized integrations across A–L (`Live Ready`, `Needs Setup`, honest `Planned` notes), Multi-Account Keystore vault, OAuth 2.0 PKCE (`com.jarvis.assistant://oauth2redirect`), OpenAPI 3.x/Custom REST/GraphQL Builder, MCP Manager with per-tool approvals, and JobScheduler Workflows | `ConnectorCatalog`, `ConnectorExecutor`, `ConnectorRouter`, `OAuthPkceManager`, `OpenApiImporter`, `McpManager`, `WorkflowEngine`, `WorkflowSchedulerService` |
 | **Security & Hardening** | Android Keystore (`AES-256-GCM`) secret encryption, secret redaction in logs/notifications, loop-back localhost binding, confirmation gates (`Send`/`Call`/`Pay`/`Delete`), and password-window redaction | `CredentialCipher`, `SensitiveActions`, `DiagnosticLog`, `SecurityActivity` |
 
 ### Device-Dependent & Experimental Capabilities
@@ -331,7 +331,7 @@ Open **Home → Connectors** or **Settings → Intelligence → Jarvis Connector
 | Tier | Behavior | Examples |
 |---|---|---|
 | **Live Ready** | Verified REST / GraphQL / Bot / Public API execution via user API key, PAT, webhook, or zero-auth endpoint | OpenAI, Anthropic, OpenRouter, Gemini, DeepSeek, Groq, GitHub, GitLab, Telegram, Discord, Slack, Notion, Todoist, Trello, Linear, Airtable, Home Assistant, n8n, Wikipedia, arXiv, Hacker News, Stripe, Razorpay |
-| **Needs Setup** | Standard OAuth 2.0 PKCE (`com.anamol.jarvis://oauth2redirect`) with your own public OAuth Client ID (zero embedded third-party client secrets in the APK) or Bearer token | Gmail, Google Drive, Docs, Sheets, Calendar, Contacts, Tasks, Outlook, OneDrive, Microsoft Teams, Dropbox, Spotify, Canva, QuickBooks |
+| **Needs Setup** | Standard OAuth 2.0 PKCE (`com.jarvis.assistant://oauth2redirect`) with your own public OAuth Client ID (zero embedded third-party client secrets in the APK) or Bearer token | Gmail, Google Drive, Docs, Sheets, Calendar, Contacts, Tasks, Outlook, OneDrive, Microsoft Teams, Dropbox, Spotify, Canva, QuickBooks |
 | **Planned / Platform-Restricted** | Clearly labeled where upstream services do not provide public consumer APIs or prohibit third-party bots | Signal, iCloud Drive, Google Keep (consumer), MEGA (zero-knowledge SDK), Google Scholar, YouTube Music |
 
 ### Key Capabilities
@@ -511,7 +511,7 @@ Completed full integration of **PART A (Intelligence)**, **PART B (Movement, Ani
 
 ### First-Launch Setup (`SplashActivity` → `OnboardingActivity`)
 
-1. **Splash Initialization**: On launch, Anamol Jarvis AI displays its super-black opening screen while verifying device compatibility and starting the localhost agent server (if auto-start is enabled).
+1. **Splash Initialization**: On launch, Jarvis displays its super-black opening screen while verifying device compatibility and starting the localhost agent server (if auto-start is enabled).
 2. **Microphone Permission**: Required for wake-word detection and voice commands.
 3. **Accessibility Service ("Jarvis phone control")**: Required to read UI hierarchy, draw the Floating Orb / Task Island / Cursor, and tap/type/scroll on your behalf.
    - *Android 13+ note:* If Accessibility is greyed out as a **Restricted setting**, open Android **App Info → Jarvis → ⋮ menu (top right) → Allow restricted settings**, then return to Accessibility settings.
@@ -650,4 +650,4 @@ Contributions — bug reports, device compatibility reports, translations, docum
   - **[anthropic-java](https://github.com/anthropics/anthropic-sdk-java)** & **[OkHttp](https://square.github.io/okhttp/)** (`MIT` / `Apache-2.0`) — networking & SDK support
   - **[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/)** (`Apache-2.0`) — verified runtime archive extraction
   - **Bundled Fonts**: `Space Grotesk`, `Inter`, `JetBrains Mono`
-  - **Project Origin**: Built upon the open-source *Jarvis* foundation by **Mohammad Joud Julius** and upgraded into **Anamol Jarvis AI** (`com.anamol.jarvis`).
+  - **Project Origin**: Built upon the open-source *Jarvis* foundation by **Mohammad Joud Julius** and upgraded into **Jarvis** (`com.jarvis.assistant`).

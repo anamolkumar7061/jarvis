@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="active">Active</string>
+    <string name="add_group">+ New group</string>
+    <string name="add_profile">+ New assistant</string>
+    <string name="all">All</string>
+    <string name="copy">Copy</string>
+    <string name="group_exists">That group already exists.</string>
+    <string name="group_label">Group</string>
+    <string name="group_name">Group name</string>
+    <string name="orb_style_label">Orb style</string>
+    <string name="profile_delete_last">Keep at least one assistant.</string>
+    <string name="profile_name">Assistant name</string>
+    <string name="profile_name_required">Enter a name for this assistant.</string>
+    <string name="profiles_intro">Give each assistant its own name, wake word, voice, speaking style and orb. Groups keep Work and Home separate.</string>
+    <string name="profiles_title">Assistant Profiles</string>
+    <string name="select">Select</string>
+    <string name="wake_unsupported">This phrase cannot be encoded by the offline wake-word model. Try English words such as “Hey Nova”.</string>
+</resources>

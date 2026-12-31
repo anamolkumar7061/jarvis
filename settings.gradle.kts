@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Anamol Jarvis AI"
+rootProject.name = "Jarvis"
 include(":app")

@@ -190,7 +190,7 @@
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Interactive Jarvis Voice Orb -->
-        <com.anamol.jarvis.ui.ArcReactorView
+        <com.jarvis.assistant.ui.ArcReactorView
             android:id="@+id/reactor"
             android:layout_width="204dp"
             android:layout_height="204dp"

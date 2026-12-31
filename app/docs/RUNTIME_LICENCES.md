@@ -1,10 +1,10 @@
 # Runtime Dependency & Licence Report (`v0.4.0`)
 
-Anamol Jarvis AI (`com.anamol.jarvis`) bundles only open-source libraries and never embeds proprietary AntiGem code, credentials, branding, or private assets.
+Jarvis (`com.jarvis.assistant`) bundles only open-source libraries and never embeds proprietary AntiGem code, credentials, branding, or private assets.
 
 | Component | Source / Purpose | Licence |
 |---|---|---|
-| **Anamol Jarvis AI** | Application source code | GPL-3.0-only (earlier commits MIT; see `NOTICE`) |
+| **Jarvis** | Application source code | GPL-3.0-only (earlier commits MIT; see `NOTICE`) |
 | **OpenCode (optional runtime)** | `https://github.com/anomalyco/opencode` (downloaded on user request from official GitHub releases; not bundled in APK) | MIT (verify current upstream `LICENSE` on release page) |
 | **AndroidX Core / AppCompat** | Core Android UI & lifecycle APIs | Apache-2.0 |
 | **Material Components** | Material 3 widgets & theming | Apache-2.0 |

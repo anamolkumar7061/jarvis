@@ -70,7 +70,7 @@
     document.querySelectorAll("[data-config-text]").forEach(function (el) {
       var kind = el.getAttribute("data-config-text");
       if (kind === "version") el.textContent = "v" + (cfg.currentVersion || "0.6.6");
-      else if (kind === "packageId") el.textContent = cfg.packageId || "com.anamol.jarvis";
+      else if (kind === "packageId") el.textContent = cfg.packageId || "com.jarvis.assistant";
       else if (kind === "repo") el.textContent = repoUrl || "Configure assets/config.js";
       else if (kind === "email") el.textContent = cfg.contactEmail || "GitHub Issues (configured above)";
       else if (kind === "abiCount") el.textContent = "5";

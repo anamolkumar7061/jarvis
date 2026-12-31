@@ -1,4 +1,4 @@
-# Model Policy & Privacy — Anamol Jarvis AI
+# Model Policy & Privacy — Jarvis
 
 This policy documents exactly how Jarvis downloads, verifies, stores, and executes local (offline) AI models in the Android application.
 

@@ -1,4 +1,4 @@
-# Offline Model Catalogue — Anamol Jarvis AI
+# Offline Model Catalogue — Jarvis
 
 Honest catalog of all **20 evaluated candidate models** in `LocalModelCatalog.kt`. Device compatibility (`Recommended`, `Compatible`, `Limited Performance`, `Not Recommended`, `Unsupported`) is computed dynamically from your device's total RAM and available free storage.
 

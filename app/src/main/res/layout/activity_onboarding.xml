@@ -59,7 +59,7 @@
                 android:src="@drawable/jarvis_brand_logo"
                 android:visibility="gone" />
 
-            <com.anamol.jarvis.ui.ArcReactorView
+            <com.jarvis.assistant.ui.ArcReactorView
                 android:id="@+id/reactor"
                 android:layout_width="96dp"
                 android:layout_height="96dp" />
