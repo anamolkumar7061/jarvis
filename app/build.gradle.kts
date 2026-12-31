@@ -94,7 +94,8 @@ android {
     }
     packaging {
         jniLibs {
-            // Keep x86 libs so x86/x86_64 emulator and device builds work.
+            // Keep x86 libs so x86/x86_64 emulator and device builds work, but drop legacy ABIs from JNA/Vosk.
+            excludes += listOf("**/armeabi/*.so", "**/mips/*.so", "**/mips64/*.so")
             useLegacyPackaging = true // compress native libraries: much smaller APK to sideload
         }
         resources {
