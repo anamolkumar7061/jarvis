@@ -5,6 +5,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
 import java.io.IOException
@@ -32,6 +33,10 @@ object ModelDownloader {
     /** The ~100 MB Kokoro voice. */
     fun downloadKokoro(context: Context, progress: (Int) -> Unit) =
         download(context, Kokoro.MODEL_URL, Kokoro.modelDir(context), progress, ::openTarBz2)
+
+    /** Offline Vosk streaming speech recognition model (Hindi / English). */
+    fun downloadVosk(context: Context, info: VoskModelInfo, progress: (Int) -> Unit) =
+        download(context, info.url, VoskModels.dir(context, info), progress, ::openZip)
 
     private fun download(
         context: Context,
@@ -100,4 +105,7 @@ object ModelDownloader {
 
     internal fun openTarBz2(input: InputStream): ArchiveInputStream<*> =
         TarArchiveInputStream(BZip2CompressorInputStream(input.buffered()))
+
+    internal fun openZip(input: InputStream): ArchiveInputStream<*> =
+        ZipArchiveInputStream(input.buffered())
 }

@@ -100,6 +100,33 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("screenshots", true) // on by default, as in the first versions
         set(v) = prefs.edit().putBoolean("screenshots", v).apply()
 
+    // ---- Classic v0.3.0 Profiles ----
+
+    var profileDataJson: String
+        get() = prefs.getString("profile_data_v1", "").orEmpty()
+        set(v) = prefs.edit().putString("profile_data_v1", v).apply()
+
+    val profileData: com.jarvis.assistant.profile.ProfileData
+        get() = com.jarvis.assistant.profile.ProfileStore.decode(profileDataJson)
+
+    val activeProfile: com.jarvis.assistant.profile.AssistantProfile
+        get() = profileData.profiles.firstOrNull { it.id == profileData.activeId }
+            ?: com.jarvis.assistant.profile.ProfileStore.JARVIS
+
+    fun saveProfileData(data: com.jarvis.assistant.profile.ProfileData) {
+        profileDataJson = com.jarvis.assistant.profile.ProfileStore.encode(data)
+    }
+
+    fun updateActiveProfile(
+        transform: (com.jarvis.assistant.profile.AssistantProfile) -> com.jarvis.assistant.profile.AssistantProfile,
+    ) {
+        val data = profileData
+        val updated = data.copy(profiles = data.profiles.map { p ->
+            if (p.id == data.activeId) transform(p) else p
+        })
+        saveProfileData(updated)
+    }
+
     var customWakePhrase: String
         get() = prefs.getString("custom_wake_phrase", "").orEmpty()
         set(v) = prefs.edit().putString("custom_wake_phrase", v).apply()
