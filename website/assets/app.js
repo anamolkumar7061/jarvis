@@ -322,10 +322,15 @@
           root.appendChild(el("div", "section-kicker", "LATEST VERIFIED BUILD"));
           renderReleaseCard(latestStable, root, true);
           readChecksumMap(latestStable);
-          // Update version telemetry pills
+          // Update version telemetry pills + example verification command
           document.querySelectorAll("[data-live-version]").forEach(function (n) {
             n.textContent = latestStable.tag_name;
           });
+          var shaEx = document.getElementById("sha-example");
+          var arm = (latestStable.assets || []).find(function (a) {
+            return /arm64-v8a.*\.apk$/i.test(a.name || "");
+          });
+          if (shaEx && arm) shaEx.textContent = "sha256sum " + arm.name;
         }
         var others = releases.filter(function (r) { return r !== latestStable; });
         if (others.length > 0) {
@@ -353,6 +358,9 @@
       .then(function (rel) {
         if (!rel || !rel.tag_name) return;
         document.querySelectorAll("[data-live-version]").forEach(function (n) { n.textContent = rel.tag_name; });
+        var shaEx = document.getElementById("sha-example");
+        var arm = (rel.assets || []).find(function (a) { return /arm64-v8a.*\.apk$/i.test(a.name || ""); });
+        if (shaEx && arm) shaEx.textContent = "sha256sum " + arm.name;
       })
       .catch(function () {});
   }

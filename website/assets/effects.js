@@ -73,6 +73,9 @@
       });
     }, { threshold: 0.12, rootMargin: "0px 0px -30px 0px" });
     revealEls.forEach(function (el) { revObs.observe(el); });
+    window.scrollRevealRefresh = function () {
+      document.querySelectorAll("[data-reveal]:not(.visible)").forEach(function (el) { revObs.observe(el); });
+    };
   }
 
   /* ---------------- Mobile menu ---------------- */
@@ -386,7 +389,9 @@
       var sc = scenarios[key] || scenarios.voice;
       var token = ++runToken;
       consoleBody.textContent = "";
-      addLine("USER", (customCmd || sc.cmd).replace(/</g, "&lt;"));
+      var rawCmd = String(customCmd || sc.cmd);
+      var safeCmd = rawCmd.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      addLine("USER", safeCmd);
       var stepIdx = 0;
       function next() {
         if (token !== runToken || stepIdx >= sc.steps.length) {
