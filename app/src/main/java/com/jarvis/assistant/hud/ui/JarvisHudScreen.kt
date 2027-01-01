@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -87,6 +88,7 @@ fun JarvisHudScreen(
     onPasteClick: () -> Unit,
     onOpenModes: () -> Unit,
     onOpenTools: () -> Unit,
+    onToggleIdentity: () -> Unit,
     onAcceptSuggestion: (AppEntry) -> Unit,
     onConfirmWhatsApp: () -> Unit,
     onCancelWhatsApp: () -> Unit,
@@ -125,138 +127,171 @@ fun JarvisHudScreen(
             snackbarHost = { SnackbarHost(snackHost) },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { innerPadding ->
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .imePadding(),
-                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                val wideLayout = maxWidth >= 760.dp
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 640.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // 1. Top Telemetry Bar
-                    TopTelemetryBar(
-                        state = state,
-                        onOpenModes = onOpenModes,
-                        onOpenTools = onOpenTools,
-                    )
-
-                    // 2. Central Animated HUD Core + TALK button
-                    val followFraction = if (state.followUpRemainingMs > 0L) {
-                        state.followUpRemainingMs.toFloat() / ListeningMode.SHAKE_FOLLOW_UP_WINDOW_MS.toFloat()
-                    } else 0f
-
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxSize()
+                            .widthIn(max = if (wideLayout) 1120.dp else 640.dp),
                     ) {
-                        AnimatedHudCore(
-                            mode = mode,
-                            isListening = state.isListening,
-                            isSpeaking = state.isSpeaking,
-                            followUpFraction = followFraction,
-                            animate = true,
-                            modifier = Modifier.size(168.dp),
+                        TopTelemetryBar(
+                            state = state,
+                            onOpenModes = onOpenModes,
+                            onOpenTools = onOpenTools,
+                            onToggleIdentity = onToggleIdentity,
                         )
-                        Surface(
-                            onClick = onTalkClick,
-                            shape = CircleShape,
-                            color = if (state.isListening) mode.primaryColor else mode.surfaceColor.copy(alpha = 0.88f),
-                            border = BorderStroke(1.5.dp, mode.primaryColor),
-                            modifier = Modifier
-                                .size(76.dp)
-                                .testTag("talk_button"),
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
+
+                        if (wideLayout) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Icon(
-                                    Icons.Rounded.Mic,
-                                    contentDescription = "Talk to Jarvis",
-                                    tint = if (state.isListening) Color(0xFF05080B) else mode.primaryColor,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Text(
-                                    text = if (state.isListening) "LIVE" else "TALK",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (state.isListening) Color(0xFF05080B) else mode.primaryColor,
+                                Column(
+                                    modifier = Modifier.weight(0.9f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    HudCoreAndStatus(state, onTalkClick)
+                                    WhatsAppFlowSection(state, onConfirmWhatsApp, onCancelWhatsApp)
+                                }
+                                ChatHistory(
+                                    state = state,
+                                    listState = listState,
+                                    onAcceptSuggestion = onAcceptSuggestion,
+                                    modifier = Modifier.weight(1.1f),
                                 )
                             }
-                        }
-                    }
-
-                    // Active listening mode / 8s shake follow-up badge
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val badgeText = when {
-                            state.followUpRemainingMs > 0L -> "SHAKE WAKE · ${(state.followUpRemainingMs / 1000L) + 1}s FOLLOW-UP"
-                            state.isSpeaking -> "${mode.displayName} SPEAKING"
-                            state.isListening -> "LISTENING..."
-                            else -> "${mode.displayName} · MIC: ${state.prefs.listeningMode.label}"
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = mode.primaryColor.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, mode.primaryColor.copy(alpha = 0.4f)),
-                        ) {
-                            Text(
-                                text = badgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = mode.primaryColor,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-
-                    // 3. Inline WhatsApp Step Progress Confirmation Card
-                    AnimatedVisibility(visible = state.whatsAppFlow != null) {
-                        state.whatsAppFlow?.let { wa ->
-                            WhatsAppConfirmationCard(
-                                flow = wa,
-                                onConfirm = onConfirmWhatsApp,
-                                onCancel = onCancelWhatsApp,
-                            )
-                        }
-                    }
-
-                    // 4. Chat Messages
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(state.messages, key = { it.id }) { msg ->
-                            ChatBubble(
-                                msg = msg,
+                        } else {
+                            HudCoreAndStatus(state, onTalkClick)
+                            WhatsAppFlowSection(state, onConfirmWhatsApp, onCancelWhatsApp)
+                            ChatHistory(
+                                state = state,
+                                listState = listState,
                                 onAcceptSuggestion = onAcceptSuggestion,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
                             )
                         }
-                    }
 
-                    // 5. Bottom "Type a command..." Bar
-                    CommandInputBar(
-                        value = state.inputText,
-                        onValueChange = onInputChange,
-                        onPasteClick = onPasteClick,
-                        onMicClick = onTalkClick,
-                        onSendClick = onSendCommand,
-                    )
+                        CommandInputBar(
+                            value = state.inputText,
+                            onValueChange = onInputChange,
+                            onPasteClick = onPasteClick,
+                            onMicClick = onTalkClick,
+                            onSendClick = onSendCommand,
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HudCoreAndStatus(state: HudUiState, onTalkClick: () -> Unit) {
+    val mode = state.prefs.personalityMode
+    val followFraction = if (state.followUpRemainingMs > 0L) {
+        state.followUpRemainingMs.toFloat() / ListeningMode.SHAKE_FOLLOW_UP_WINDOW_MS.toFloat()
+    } else 0f
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedHudCore(
+            mode = mode,
+            isListening = state.isListening,
+            isSpeaking = state.isSpeaking,
+            followUpFraction = followFraction,
+            animate = true,
+            modifier = Modifier.size(168.dp),
+        )
+        Surface(
+            onClick = onTalkClick,
+            shape = CircleShape,
+            color = if (state.isListening) mode.primaryColor else mode.surfaceColor.copy(alpha = 0.88f),
+            border = BorderStroke(1.5.dp, mode.primaryColor),
+            modifier = Modifier.size(76.dp).testTag("talk_button"),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(
+                    Icons.Rounded.Mic,
+                    contentDescription = "Talk to Jarvis",
+                    tint = if (state.isListening) Color(0xFF05080B) else mode.primaryColor,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = if (state.isListening) "LIVE" else "TALK",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (state.isListening) Color(0xFF05080B) else mode.primaryColor,
+                )
+            }
+        }
+    }
+
+    val badgeText = when {
+        state.followUpRemainingMs > 0L -> "SHAKE WAKE · ${(state.followUpRemainingMs / 1000L) + 1}s FOLLOW-UP"
+        state.isSpeaking -> "${mode.displayName} SPEAKING"
+        state.isListening -> "LISTENING..."
+        else -> "${mode.displayName} · MIC: ${state.prefs.listeningMode.label}"
+    }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = mode.primaryColor.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, mode.primaryColor.copy(alpha = 0.4f)),
+        modifier = Modifier.padding(bottom = 6.dp),
+    ) {
+        Text(
+            text = badgeText,
+            style = MaterialTheme.typography.labelSmall,
+            color = mode.primaryColor,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun WhatsAppFlowSection(
+    state: HudUiState,
+    onConfirmWhatsApp: () -> Unit,
+    onCancelWhatsApp: () -> Unit,
+) {
+    AnimatedVisibility(visible = state.whatsAppFlow != null) {
+        state.whatsAppFlow?.let { flow ->
+            WhatsAppConfirmationCard(flow, onConfirmWhatsApp, onCancelWhatsApp)
+        }
+    }
+}
+
+@Composable
+private fun ChatHistory(
+    state: HudUiState,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onAcceptSuggestion: (AppEntry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(state.messages, key = { it.id }) { message ->
+            ChatBubble(message, onAcceptSuggestion)
         }
     }
 }
@@ -266,6 +301,7 @@ private fun TopTelemetryBar(
     state: HudUiState,
     onOpenModes: () -> Unit,
     onOpenTools: () -> Unit,
+    onToggleIdentity: () -> Unit,
 ) {
     val tele = state.telemetry
     val mode = state.prefs.personalityMode
@@ -281,11 +317,30 @@ private fun TopTelemetryBar(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "J.A.R.V.I.S",
+                text = if (mode == PersonalityMode.JARVIS) "J.A.R.V.I.S" else mode.displayName,
                 style = MaterialTheme.typography.headlineMedium,
                 color = mode.primaryColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    onClick = onToggleIdentity,
+                    shape = RoundedCornerShape(10.dp),
+                    color = PersonalityMode.ULTRON.primaryColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, PersonalityMode.ULTRON.primaryColor.copy(alpha = 0.48f)),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_ultron_jarvis_button"),
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (mode == PersonalityMode.ULTRON) "JARVIS" else "ULTRON",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (mode == PersonalityMode.ULTRON) PersonalityMode.JARVIS.primaryColor else PersonalityMode.ULTRON.primaryColor,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
                 Surface(
                     onClick = onOpenModes,
                     shape = RoundedCornerShape(10.dp),

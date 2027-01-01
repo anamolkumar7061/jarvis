@@ -44,17 +44,18 @@ class JarvisHudFeaturesTest {
     }
 
     @Test
-    fun allEightPersonalityModesHaveUniqueIdsAndVoiceProfiles() {
+    fun allNinePersonalityModesHaveUniqueIdsAndVoiceProfiles() {
         val modes = PersonalityMode.entries
-        assertEquals(8, modes.size)
-        assertEquals(8, modes.map { it.id }.toSet().size)
-        assertEquals(8, modes.map { it.greeting }.toSet().size)
+        assertEquals(9, modes.size)
+        assertEquals(9, modes.map { it.id }.toSet().size)
+        assertEquals(9, modes.map { it.greeting }.toSet().size)
         assertTrue(PersonalityMode.AFFILIATION_DISCLAIMER.contains("not affiliated", ignoreCase = true))
 
         assertEquals(PersonalityMode.SPIDER, PersonalityMode.parseSwitchCommand("switch to Spider mode"))
         assertEquals(PersonalityMode.DOOM, PersonalityMode.parseSwitchCommand("activate Doom mode"))
         assertEquals(PersonalityMode.MYSTIC, PersonalityMode.parseSwitchCommand("change to Mystic mode"))
         assertEquals(PersonalityMode.JARVIS, PersonalityMode.parseSwitchCommand("back to Jarvis"))
+        assertEquals(PersonalityMode.ULTRON, PersonalityMode.parseSwitchCommand("activate Ultron mode"))
         assertNull(PersonalityMode.parseSwitchCommand("what time is it"))
     }
 

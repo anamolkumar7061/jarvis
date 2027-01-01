@@ -72,7 +72,7 @@ import com.jarvis.assistant.hud.PersonalityMode
 import com.jarvis.assistant.hud.TrashedFileMeta
 
 /**
- * 8 Personality Mode selector with live accent ring preview, greeting line,
+ * 9 Personality Mode selector with live accent ring preview, greeting line,
  * TTS pitch/rate profile, "HEAR VOICE" button, and "ACTIVATE" persistence button.
  */
 @OptIn(ExperimentalMaterial3Api::class)

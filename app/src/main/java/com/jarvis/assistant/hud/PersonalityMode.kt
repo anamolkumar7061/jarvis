@@ -3,7 +3,7 @@ package com.jarvis.assistant.hud
 import androidx.compose.ui.graphics.Color
 
 /**
- * 8 fan-inspired HUD personality modes with distinct neon accent palettes,
+ * 9 HUD personality modes with distinct neon accent palettes,
  * animated radar/background geometry, custom greetings, and TTS voice profiles.
  * Not affiliated with, endorsed by, or sponsored by Marvel.
  */
@@ -55,6 +55,25 @@ enum class PersonalityMode(
         ttsLocaleTag = "en-GB",
         voiceProfileLabel = "Composed British · 0.96p / 1.02x",
         aliases = listOf("jarvis", "default", "classic", "iron"),
+    ),
+    ULTRON(
+        id = "ultron",
+        displayName = "ULTRON",
+        shortCode = "ULT",
+        subtitle = "Sentinel Protocol · Red Arc Reactor",
+        greeting = "Ultron systems online. State your objective.",
+        acknowledgeOpen = "Executing now.",
+        primaryHex = 0xFFFF334F,
+        secondaryHex = 0xFF27D9FF,
+        glowHex = 0xFFE11D48,
+        surfaceHex = 0xFF17080D,
+        backgroundHex = 0xFF070306,
+        pattern = HudPattern.FRACTURE_PULSE,
+        ttsPitch = 0.78f,
+        ttsRate = 0.94f,
+        ttsLocaleTag = "en-US",
+        voiceProfileLabel = "Direct Synthetic · 0.78p / 0.94x",
+        aliases = listOf("ultron", "sentinel", "red mode"),
     ),
     SPIDER(
         id = "spider",

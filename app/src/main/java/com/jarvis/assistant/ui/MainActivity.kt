@@ -123,6 +123,14 @@ class MainActivity : AppCompatActivity() {
                     onTalkClick = { requestVoiceOrTalk() },
                     onPasteClick = hudViewModel::pasteFromClipboard,
                     onOpenModes = { hudViewModel.setShowModesSheet(true) },
+                    onToggleIdentity = {
+                        val next = if (state.prefs.personalityMode == com.jarvis.assistant.hud.PersonalityMode.ULTRON) {
+                            com.jarvis.assistant.hud.PersonalityMode.JARVIS
+                        } else {
+                            com.jarvis.assistant.hud.PersonalityMode.ULTRON
+                        }
+                        hudViewModel.activateMode(next, speakGreeting = true)
+                    },
                     onOpenTools = {
                         hudViewModel.refreshTelemetryAndCounts()
                         hudViewModel.setShowToolsSheet(true)

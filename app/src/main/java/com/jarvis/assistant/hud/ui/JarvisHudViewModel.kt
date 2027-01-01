@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.jarvis.assistant.Settings
 import com.jarvis.assistant.hud.FileActionService
 import com.jarvis.assistant.hud.FileDetailsReport
 import com.jarvis.assistant.hud.HudOverlayService
@@ -83,7 +82,6 @@ data class HudUiState(
 class JarvisHudViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application
     private val prefsRepo = HudPreferences(app)
-    private val legacySettings = Settings(app)
     private val offlineEngine = OfflineCommandEngine(app)
     private val fileService = FileActionService(app)
     private val qaCache = LocalQaCache.get(app)
@@ -116,7 +114,6 @@ class JarvisHudViewModel(application: Application) : AndroidViewModel(applicatio
             prefsRepo.snapshot.collect { snap ->
                 _uiState.update { it.copy(prefs = snap) }
                 syncShakeSensor(snap.listeningMode)
-                legacySettings.assistantName = snap.personalityMode.displayName
             }
         }
 
