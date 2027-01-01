@@ -94,6 +94,73 @@
                 tools:text="Claude" />
         </LinearLayout>
 
+        <!-- Iron Man HUD Live Telemetry Strip (OpenJarvis efficiency view) -->
+        <LinearLayout
+            android:id="@+id/hudTelemetryBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_hud_panel"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp">
+
+            <TextView
+                android:id="@+id/hudBattery"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/jetbrains_mono"
+                android:letterSpacing="0.04"
+                android:text="PWR --%"
+                android:textColor="@color/ok"
+                android:textSize="11sp"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:id="@+id/hudRam"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/jetbrains_mono"
+                android:gravity="center"
+                android:letterSpacing="0.04"
+                android:text="MEM --%"
+                android:textColor="@color/accent_silver"
+                android:textSize="11sp"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:id="@+id/hudMode"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/jetbrains_mono"
+                android:gravity="center"
+                android:letterSpacing="0.04"
+                android:text="CORE AUTO"
+                android:textColor="@color/accent"
+                android:textSize="11sp"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:id="@+id/hudBriefing"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill"
+                android:fontFamily="@font/jetbrains_mono"
+                android:letterSpacing="0.06"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:text="BRIEF"
+                android:textColor="@color/accent"
+                android:textSize="10sp"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+
         <!-- Crash recovery card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/crashCard"

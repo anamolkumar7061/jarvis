@@ -35,11 +35,11 @@
     </style>
 
     <style name="Jarvis.Section" parent="">
-        <item name="android:fontFamily">@font/space_grotesk</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:textSize">11sp</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.12</item>
-        <item name="android:textColor">@color/text_dim</item>
+        <item name="android:letterSpacing">0.16</item>
+        <item name="android:textColor">@color/accent_silver</item>
         <item name="android:layout_marginTop">24dp</item>
         <item name="android:layout_marginBottom">8dp</item>
         <item name="android:layout_marginStart">4dp</item>
@@ -48,7 +48,7 @@
     <style name="Jarvis.PageTitle" parent="">
         <item name="android:fontFamily">@font/space_grotesk</item>
         <item name="android:textSize">26sp</item>
-        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:letterSpacing">0.02</item>
         <item name="android:textColor">@color/text</item>
     </style>
 
@@ -68,9 +68,9 @@
     <style name="Jarvis.PrimaryButton" parent="Widget.Material3.Button">
         <item name="android:fontFamily">@font/space_grotesk</item>
         <item name="android:textSize">14sp</item>
-        <item name="android:letterSpacing">0.02</item>
+        <item name="android:letterSpacing">0.06</item>
         <item name="android:minHeight">52dp</item>
-        <item name="cornerRadius">14dp</item>
+        <item name="cornerRadius">12dp</item>
     </style>
 
     <style name="Jarvis.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
@@ -80,17 +80,17 @@
     <style name="Jarvis.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="cardBackgroundColor">@color/surface</item>
         <item name="strokeColor">@color/stroke</item>
-        <item name="cardCornerRadius">16dp</item>
+        <item name="cardCornerRadius">12dp</item>
         <item name="strokeWidth">1dp</item>
         <item name="contentPadding">16dp</item>
     </style>
 
     <style name="Jarvis.Field" parent="Widget.Material3.TextInputLayout.OutlinedBox">
-        <item name="boxCornerRadiusTopStart">14dp</item>
-        <item name="boxCornerRadiusTopEnd">14dp</item>
-        <item name="boxCornerRadiusBottomStart">14dp</item>
-        <item name="boxCornerRadiusBottomEnd">14dp</item>
-        <item name="boxStrokeColor">@color/stroke</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="boxStrokeColor">@color/accent_dim</item>
         <item name="hintTextColor">@color/text_dim</item>
         <item name="android:layout_marginTop">12dp</item>
     </style>
