@@ -23,6 +23,7 @@ import com.jarvis.assistant.hud.HudPattern
 import com.jarvis.assistant.hud.PersonalityMode
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.sqrt
 import kotlin.math.sin
 
 /**
@@ -236,6 +237,15 @@ fun AnimatedHudCore(
         ),
         label = "hud_pulse",
     )
+    val surfaceTurn by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isListening || isSpeaking) 7200 else 18000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "orb_surface_turn",
+    )
     val activeSpin = if (animate) spin else 0f
     val activePulse = if (animate) pulse else 1f
     val primary = mode.primaryColor
@@ -308,15 +318,89 @@ fun AnimatedHudCore(
         // Central energized ring
         val coreR = maxR * 0.48f * activePulse
         drawCircle(
-            color = primary.copy(alpha = 0.20f),
-            radius = coreR,
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF07121A),
+                    mode.surfaceColor.copy(alpha = 0.94f),
+                    primary.copy(alpha = 0.24f),
+                    Color(0xFF020407),
+                ),
+                center = Offset(cx - coreR * 0.24f, cy - coreR * 0.30f),
+                radius = coreR * 1.55f,
+            ),
+            radius = coreR * 1.12f,
             center = Offset(cx, cy),
         )
         drawCircle(
-            color = primary,
-            radius = coreR,
+            color = primary.copy(alpha = 0.74f),
+            radius = coreR * 1.12f,
             center = Offset(cx, cy),
-            style = Stroke(width = 3f),
+            style = Stroke(width = 1.5f),
+        )
+
+        // A compact 3D neural shell: Fibonacci-distributed nodes rotate over a glass core.
+        // The two red/blue modes use different mesh geometry, like the supplied identity orbs.
+        val turn = if (animate) Math.toRadians(surfaceTurn.toDouble()) else 0.0
+        val tilt = if (mode == PersonalityMode.ULTRON) 0.48 else 0.30
+        val surfaceR = coreR * 0.94f
+        val nodeCount = 96
+        val points = ArrayList<OrbPoint>(nodeCount)
+        for (i in 0 until nodeCount) {
+            val y = 1.0 - 2.0 * (i + 0.5) / nodeCount
+            val ringR = sqrt((1.0 - y * y).coerceAtLeast(0.0))
+            val angle = i * 2.399963229728653 + turn
+            val x0 = cos(angle) * ringR
+            val z0 = sin(angle) * ringR
+            val y1 = y * cos(tilt) - z0 * sin(tilt)
+            val z1 = y * sin(tilt) + z0 * cos(tilt)
+            val x = x0 * cos(turn * 0.18) - z1 * sin(turn * 0.18)
+            val z = x0 * sin(turn * 0.18) + z1 * cos(turn * 0.18)
+            val wave = if (isListening || isSpeaking) {
+                sin(angle * 3.0 + turn * 1.8) * 0.055
+            } else sin(angle * 2.0 + turn) * 0.018
+            val perspective = 1.0 / (1.0 - z * 0.16)
+            points += OrbPoint(
+                Offset(cx + (x * (1.0 + wave) * perspective * surfaceR).toFloat(), cy + (y1 * (1.0 + wave) * perspective * surfaceR).toFloat()),
+                z.toFloat(),
+            )
+        }
+
+        // Sparse triangulated filaments recall the neural and metallic WebGL references.
+        for (i in points.indices) {
+            val p = points[i]
+            val neighborA = i + 1
+            val neighborB = i + 8
+            if (neighborA < points.size && (i % 2 == 0)) {
+                val q = points[neighborA]
+                val depth = ((p.depth + q.depth + 2f) / 4f).coerceIn(0.05f, 1f)
+                drawLine(secondary.copy(alpha = 0.08f + depth * 0.18f), p.position, q.position, strokeWidth = 0.65f)
+            }
+            if (neighborB < points.size && (i % 3 == 0)) {
+                val q = points[neighborB]
+                val depth = ((p.depth + q.depth + 2f) / 4f).coerceIn(0.05f, 1f)
+                val meshColor = if (mode == PersonalityMode.ULTRON && i % 2 == 0) primary else secondary
+                drawLine(meshColor.copy(alpha = 0.06f + depth * 0.16f), p.position, q.position, strokeWidth = 0.55f)
+            }
+        }
+        points.forEachIndexed { i, p ->
+            val depth = ((p.depth + 1f) / 2f).coerceIn(0f, 1f)
+            val listeningBoost = if (isListening || isSpeaking) 0.9f else 0f
+            val dotColor = if (i % 5 == 0) Color.White else if (i % 3 == 0) secondary else primary
+            val radius = (0.75f + depth * 1.15f + listeningBoost * (i % 4) / 4f).coerceAtMost(2.5f)
+            drawCircle(dotColor.copy(alpha = 0.24f + depth * 0.66f), radius = radius, center = p.position)
+        }
+
+        // Soft specular glint gives the shell a glass/metal finish without a costly bitmap shader.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.32f), primary.copy(alpha = 0.08f), Color.Transparent),
+                center = Offset(cx - surfaceR * 0.35f, cy - surfaceR * 0.42f),
+                radius = surfaceR * 0.62f,
+            ),
+            radius = surfaceR * 0.62f,
+            center = Offset(cx - surfaceR * 0.18f, cy - surfaceR * 0.25f),
         )
     }
 }
+
+private data class OrbPoint(val position: Offset, val depth: Float)
