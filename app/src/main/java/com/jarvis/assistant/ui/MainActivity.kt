@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
                     onTalkClick = { requestVoiceOrTalk() },
                     onPasteClick = hudViewModel::pasteFromClipboard,
                     onOpenModes = { hudViewModel.setShowModesSheet(true) },
+                    onCycleLanguage = hudViewModel::cycleResponseLanguage,
                     onToggleIdentity = {
                         val next = if (state.prefs.personalityMode == com.jarvis.assistant.hud.PersonalityMode.ULTRON) {
                             com.jarvis.assistant.hud.PersonalityMode.JARVIS
@@ -250,6 +251,7 @@ class MainActivity : AppCompatActivity() {
     private fun launchVoicePrompt() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, com.jarvis.assistant.persona.ReplyLanguage.recognizerTag(Settings(this@MainActivity).speechLanguage))
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your J.A.R.V.I.S command...")
         }
         hudViewModel.setListeningState(true)

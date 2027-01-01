@@ -90,6 +90,7 @@ fun JarvisHudScreen(
     onOpenModes: () -> Unit,
     onOpenTools: () -> Unit,
     onToggleIdentity: () -> Unit,
+    onCycleLanguage: () -> Unit,
     onAcceptSuggestion: (AppEntry) -> Unit,
     onConfirmWhatsApp: () -> Unit,
     onCancelWhatsApp: () -> Unit,
@@ -150,6 +151,7 @@ fun JarvisHudScreen(
                             onOpenModes = onOpenModes,
                             onOpenTools = onOpenTools,
                             onToggleIdentity = onToggleIdentity,
+                            onCycleLanguage = onCycleLanguage,
                         )
 
                         if (wideLayout) {
@@ -303,6 +305,7 @@ private fun TopTelemetryBar(
     onOpenModes: () -> Unit,
     onOpenTools: () -> Unit,
     onToggleIdentity: () -> Unit,
+    onCycleLanguage: () -> Unit,
 ) {
     val tele = state.telemetry
     val mode = state.prefs.personalityMode
@@ -385,10 +388,26 @@ private fun TopTelemetryBar(
             modifier = Modifier.fillMaxWidth().testTag("telemetry_bar"),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val languageTag = when (state.responseLanguage) {
+                    com.jarvis.assistant.persona.LanguagePreference.HINDI -> "हिंदी"
+                    com.jarvis.assistant.persona.LanguagePreference.ENGLISH -> "EN"
+                    com.jarvis.assistant.persona.LanguagePreference.HINGLISH -> "HINGLISH"
+                    com.jarvis.assistant.persona.LanguagePreference.AUTO_DETECT -> "AUTO"
+                    com.jarvis.assistant.persona.LanguagePreference.CUSTOM -> "CUSTOM"
+                }
+                Surface(
+                    onClick = onCycleLanguage,
+                    shape = RoundedCornerShape(8.dp),
+                    color = mode.primaryColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, mode.primaryColor.copy(alpha = 0.35f)),
+                    modifier = Modifier.heightIn(min = 32.dp).testTag("reply_language_button"),
+                ) {
+                    Text(languageTag, style = MaterialTheme.typography.labelSmall, color = mode.primaryColor, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                }
                 val linkColor = if (tele.online) Color(0xFF00E676) else Color(0xFFFFB74D)
                 Text(
                     text = if (tele.online) "● LINK ONLINE" else "○ LINK OFFLINE",

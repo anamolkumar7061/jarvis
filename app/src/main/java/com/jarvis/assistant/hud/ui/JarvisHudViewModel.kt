@@ -26,6 +26,8 @@ import com.jarvis.assistant.hud.WhatsAppCommand
 import com.jarvis.assistant.hud.WhatsAppFlow
 import com.jarvis.assistant.hud.WhatsAppFlowState
 import com.jarvis.assistant.hud.WhatsAppStep
+import com.jarvis.assistant.persona.LanguageManager
+import com.jarvis.assistant.persona.LanguagePreference
 import com.jarvis.assistant.router.AppEntry
 import com.jarvis.assistant.voice.SystemVoice
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,7 @@ data class HudChatMessage(
 
 data class HudUiState(
     val prefs: HudPrefsSnapshot = HudPrefsSnapshot(),
+    val responseLanguage: LanguagePreference = LanguagePreference.HINDI,
     val telemetry: HudTelemetry = HudTelemetry(),
     val messages: List<HudChatMessage> = emptyList(),
     val inputText: String = "",
@@ -92,6 +95,7 @@ class JarvisHudViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _uiState = MutableStateFlow(
         HudUiState(
+            responseLanguage = LanguageManager.getPreference(application),
             messages = listOf(
                 HudChatMessage(
                     isUser = false,
@@ -147,6 +151,19 @@ class JarvisHudViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onInputChanged(value: String) {
         _uiState.update { it.copy(inputText = value) }
+    }
+
+    fun cycleResponseLanguage() {
+        val choices = listOf(
+            LanguagePreference.HINDI,
+            LanguagePreference.ENGLISH,
+            LanguagePreference.HINGLISH,
+            LanguagePreference.AUTO_DETECT,
+        )
+        val current = _uiState.value.responseLanguage
+        val next = choices[(choices.indexOf(current).coerceAtLeast(0) + 1) % choices.size]
+        LanguageManager.setPreference(app, next)
+        _uiState.update { it.copy(responseLanguage = next, snackMessage = "Reply language: ${next.nativeLabel}") }
     }
 
     fun setShowModesSheet(show: Boolean) { _uiState.update { it.copy(showModesSheet = show) } }
@@ -519,7 +536,17 @@ class JarvisHudViewModel(application: Application) : AndroidViewModel(applicatio
         val v = voice ?: return
         v.pitch = mode.ttsPitch
         v.speechRate = mode.ttsRate
-        v.locale = Locale.forLanguageTag(mode.ttsLocaleTag)
+        val language = _uiState.value.responseLanguage
+        val ttsTag = when (language) {
+            LanguagePreference.HINDI, LanguagePreference.HINGLISH -> "hi-IN"
+            LanguagePreference.ENGLISH -> mode.ttsLocaleTag
+            LanguagePreference.AUTO_DETECT -> {
+                val lastUserText = _uiState.value.messages.lastOrNull { it.isUser }?.text.orEmpty()
+                if (LanguageManager.detectInputLanguage(lastUserText) == LanguagePreference.ENGLISH) mode.ttsLocaleTag else "hi-IN"
+            }
+            LanguagePreference.CUSTOM -> "hi-IN"
+        }
+        v.locale = Locale.forLanguageTag(ttsTag)
         _uiState.update { it.copy(isSpeaking = true) }
         v.speak(text) {
             _uiState.update { it.copy(isSpeaking = false) }
