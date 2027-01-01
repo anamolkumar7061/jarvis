@@ -113,7 +113,7 @@ fun ModesBottomSheet(
                     val isActive = mode == activeMode
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = mode.surfaceColor,
+                        color = mode.surfaceColor.copy(alpha = 0.72f),
                         border = BorderStroke(
                             width = if (isActive) 2.dp else 1.dp,
                             color = if (isActive) mode.primaryColor else mode.primaryColor.copy(alpha = 0.25f),
@@ -234,7 +234,7 @@ fun ToolsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
     ) {
         Column(
             modifier = Modifier
@@ -427,7 +427,7 @@ fun FilesBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
     ) {
         Column(
             modifier = Modifier

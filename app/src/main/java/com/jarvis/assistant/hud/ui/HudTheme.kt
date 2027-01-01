@@ -73,9 +73,9 @@ private val HudTypography = Typography(
 )
 
 private val HudShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
 )
 
 @Composable
@@ -92,12 +92,12 @@ fun JarvisHudTheme(
         onSecondary = Color(0xFF021019),
         background = mode.backgroundColor,
         onBackground = Color(0xFFE8F8FF),
-        surface = mode.surfaceColor,
+        surface = mode.surfaceColor.copy(alpha = 0.76f),
         onSurface = Color(0xFFE8F8FF),
-        surfaceVariant = mode.surfaceColor.copy(alpha = 0.92f),
+        surfaceVariant = mode.surfaceColor.copy(alpha = 0.56f),
         onSurfaceVariant = mode.secondaryColor.copy(alpha = 0.82f),
-        outline = mode.primaryColor.copy(alpha = 0.44f),
-        outlineVariant = mode.primaryColor.copy(alpha = 0.22f),
+        outline = Color.White.copy(alpha = 0.32f),
+        outlineVariant = mode.primaryColor.copy(alpha = 0.24f),
         error = Color(0xFFFF4D6D),
         onError = Color(0xFF0A0202),
     )

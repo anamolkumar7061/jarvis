@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -122,7 +123,7 @@ fun JarvisHudScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HudPatternBackdrop(mode = mode, modifier = Modifier.fillMaxSize())
+        HudPatternBackdrop(mode = mode, modifier = Modifier.fillMaxSize().blur(22.dp))
 
         Scaffold(
             containerColor = Color.Transparent,
@@ -225,8 +226,8 @@ private fun HudCoreAndStatus(state: HudUiState, onTalkClick: () -> Unit) {
         Surface(
             onClick = onTalkClick,
             shape = CircleShape,
-            color = if (state.isListening) mode.primaryColor else mode.surfaceColor.copy(alpha = 0.88f),
-            border = BorderStroke(1.5.dp, mode.primaryColor),
+            color = if (state.isListening) mode.primaryColor else mode.surfaceColor.copy(alpha = 0.62f),
+            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.30f)),
             modifier = Modifier.size(76.dp).testTag("talk_button"),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -254,8 +255,8 @@ private fun HudCoreAndStatus(state: HudUiState, onTalkClick: () -> Unit) {
     }
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = mode.primaryColor.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, mode.primaryColor.copy(alpha = 0.4f)),
+        color = mode.primaryColor.copy(alpha = 0.09f),
+        border = BorderStroke(1.dp, mode.primaryColor.copy(alpha = 0.28f)),
         modifier = Modifier.padding(bottom = 6.dp),
     ) {
         Text(
@@ -309,12 +310,16 @@ private fun TopTelemetryBar(
 ) {
     val tele = state.telemetry
     val mode = state.prefs.personalityMode
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -331,9 +336,9 @@ private fun TopTelemetryBar(
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     onClick = onToggleIdentity,
-                    shape = RoundedCornerShape(10.dp),
-                    color = PersonalityMode.ULTRON.primaryColor.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, PersonalityMode.ULTRON.primaryColor.copy(alpha = 0.48f)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = PersonalityMode.ULTRON.primaryColor.copy(alpha = 0.09f),
+                    border = BorderStroke(1.dp, PersonalityMode.ULTRON.primaryColor.copy(alpha = 0.36f)),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_ultron_jarvis_button"),
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -347,9 +352,9 @@ private fun TopTelemetryBar(
                 }
                 Surface(
                     onClick = onOpenModes,
-                    shape = RoundedCornerShape(10.dp),
-                    color = mode.primaryColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, mode.primaryColor.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = mode.primaryColor.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, mode.primaryColor.copy(alpha = 0.34f)),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("open_modes_button"),
                 ) {
                     Row(
@@ -363,7 +368,7 @@ private fun TopTelemetryBar(
                 }
                 Surface(
                     onClick = onOpenTools,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("open_tools_button"),
@@ -382,9 +387,9 @@ private fun TopTelemetryBar(
 
         // Compact Telemetry Readout: LINK ONLINE/OFFLINE | BAT % | MEM %
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.56f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
             modifier = Modifier.fillMaxWidth().testTag("telemetry_bar"),
         ) {
             Row(
@@ -426,7 +431,8 @@ private fun TopTelemetryBar(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-            }
+      }
+    }
         }
     }
 }
@@ -440,7 +446,7 @@ private fun ChatBubble(
     val bubbleBg = if (msg.isUser) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.90f)
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.68f)
     }
     val borderColor = if (msg.isUser) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
@@ -507,8 +513,8 @@ private fun WhatsAppConfirmationCard(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF0A1D13),
-        border = BorderStroke(1.5.dp, Color(0xFF00E676)),
+        color = Color(0xB810291F),
+        border = BorderStroke(1.dp, Color(0x6600E676)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -561,9 +567,9 @@ private fun CommandInputBar(
     onSendClick: () -> Unit,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.74f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+        shape = RoundedCornerShape(28.dp),
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
