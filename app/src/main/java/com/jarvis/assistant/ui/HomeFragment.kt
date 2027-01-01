@@ -82,6 +82,8 @@ class HomeFragment : Fragment() {
         ui.connectorsQuickButton.setOnClickListener { startActivity(Intent(requireContext(), SkillsStoreActivity::class.java)) }
         ui.historyButton.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_activity) }
         ui.networkPill.setOnClickListener { startActivity(Intent(requireContext(), OfflineActivity::class.java)) }
+        ui.hudTelemetryBar.setOnClickListener { showSystemBriefingDialog() }
+        ui.hudBriefing.setOnClickListener { showSystemBriefingDialog() }
         ui.sendButton.setOnClickListener { runTypedCommand() }
         ui.commandInput.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEND) { runTypedCommand(); true } else false
@@ -215,6 +217,94 @@ class HomeFragment : Fragment() {
             (if (primary == null && !offlineForced) listOf(getString(R.string.setup_needs_model)) else emptyList())
         ui.setupBanner.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
         ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
+
+        updateHudTelemetry(ctx, offlineForced)
+    }
+
+    private fun updateHudTelemetry(ctx: android.content.Context, offlineForced: Boolean) {
+        val bm = ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        val bat = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        ui.hudBattery.text = if (bat != null) "PWR $bat%" else "PWR --%"
+        ui.hudBattery.setTextColor(ctx.color(when {
+            bat == null -> R.color.text_dim
+            bat <= 20 -> R.color.danger
+            bat <= 40 -> R.color.warn
+            else -> R.color.ok
+        }))
+
+        val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val memInfo = android.app.ActivityManager.MemoryInfo()
+        val ramPct = if (am != null) {
+            am.getMemoryInfo(memInfo)
+            if (memInfo.totalMem > 0L) {
+                (((memInfo.totalMem - memInfo.availMem) * 100L) / memInfo.totalMem).toInt().coerceIn(0, 100)
+            } else null
+        } else null
+        ui.hudRam.text = if (ramPct != null) "MEM $ramPct%" else "MEM --%"
+        ui.hudRam.setTextColor(ctx.color(when {
+            ramPct == null -> R.color.text_dim
+            ramPct >= 88 -> R.color.danger
+            ramPct >= 72 -> R.color.warn
+            else -> R.color.accent_silver
+        }))
+
+        val modeLabel = when {
+            offlineForced -> "LOCAL"
+            settings.aiMode == AiMode.ONLINE -> "CLOUD"
+            else -> "AUTO"
+        }
+        ui.hudMode.text = "CORE $modeLabel"
+    }
+
+    private fun showSystemBriefingDialog() {
+        val ctx = context ?: return
+        val bm = ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        val bat = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val memInfo = android.app.ActivityManager.MemoryInfo()
+        val ramLine = if (am != null) {
+            am.getMemoryInfo(memInfo)
+            val freeMb = memInfo.availMem / (1024L * 1024L)
+            val totalMb = memInfo.totalMem / (1024L * 1024L)
+            "$freeMb MB free / $totalMb MB total"
+        } else "Unavailable"
+        val online = Connectivity.isOnline(ctx)
+        val modelName = ui.modelPill.text?.toString().orEmpty()
+        val mode = settings.aiMode.name
+        val unread = runCatching { com.jarvis.assistant.notifications.NotificationLog.unreadCount(ctx) }.getOrDefault(0)
+        val latestNote = runCatching { com.jarvis.assistant.notifications.NotificationLog.all(ctx).firstOrNull() }.getOrNull()
+        val connected = runCatching { com.jarvis.assistant.connectors.ConnectorAccountStore(ctx).connectedConnectorIds() }.getOrDefault(emptySet())
+        val calConnected = connected.contains("google_calendar") || connected.contains("ms_calendar")
+        val gmailConnected = connected.contains("gmail")
+        val summary = buildString {
+            appendLine("• Power: ${bat?.let { "$it%" } ?: "N/A"}")
+            appendLine("• Memory: $ramLine")
+            appendLine("• Network: ${if (online) "Online" else "Offline"}")
+            appendLine("• AI Core: $mode ($modelName)")
+            appendLine("• Service: ${if (JarvisService.running) "Active" else "Standby"}")
+            appendLine("• Notifications: $unread unread")
+            appendLine("• Connectors: Calendar ${if (calConnected) "connected" else "not connected"} · Gmail ${if (gmailConnected) "connected" else "not connected"}")
+            append("• Latest alert: ${latestNote?.let { "${it.title}${if (it.detail.isNotBlank()) " — ${it.detail}" else ""}" } ?: "None"}")
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("JARVIS Morning Digest")
+            .setMessage(summary)
+            .setPositiveButton("Run Digest") { _, _ ->
+                val prompt = buildString {
+                    append("Give me a concise JARVIS morning digest. ")
+                    append("System: battery ${bat ?: "unknown"}%, memory $ramLine, network ${if (online) "online" else "offline"}, AI core $mode ($modelName), service ${if (JarvisService.running) "active" else "standby"}. ")
+                    append("Notifications: $unread unread. ")
+                    if (latestNote != null) append("Latest alert: ${latestNote.title}. ${latestNote.detail}. ")
+                    if (calConnected) append("Google/Microsoft calendar is connected; mention checking next events. ") else append("Calendar not connected. ")
+                    if (gmailConnected) append("Gmail is connected; mention checking unread mail if relevant. ") else append("Gmail not connected. ")
+                    append("Keep it short, actionable, in Hindi+English mix, and end with 2 suggested next actions.")
+                }
+                if (startJarvis(JarvisService.ACTION_RUN, prompt)) {
+                    activity?.moveTaskToBack(true)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun loadRecentTasks() {

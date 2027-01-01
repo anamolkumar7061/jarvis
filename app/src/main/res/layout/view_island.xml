@@ -40,7 +40,7 @@
             android:ellipsize="end"
             android:maxWidth="210dp"
             android:maxLines="1"
-            android:textColor="#FFFFFF"
+            android:textColor="#E8F8FF"
             android:textSize="13sp"
             tools:text="Opening WhatsApp…" />
 
@@ -78,18 +78,20 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
-                android:fontFamily="sans-serif-medium"
-                android:text="Jarvis"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:fontFamily="@font/space_grotesk"
+                android:letterSpacing="0.08"
+                android:text="JARVIS"
+                android:textColor="#00E5FF"
+                android:textSize="14sp"
                 tools:ignore="HardcodedText" />
 
             <TextView
                 android:id="@+id/expState"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#8E8E93"
-                android:textSize="13sp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:textColor="#6C93AB"
+                android:textSize="12sp"
                 tools:text="Working" />
 
             <com.jarvis.assistant.ui.LevelBars
@@ -107,7 +109,7 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:maxLines="2"
-            android:textColor="#FFFFFF"
+            android:textColor="#E8F8FF"
             android:textSize="17sp"
             tools:text="Send my wife a message on WhatsApp and tell her I love her" />
 
@@ -119,7 +121,7 @@
             android:ellipsize="end"
             android:lineSpacingExtra="2dp"
             android:maxLines="3"
-            android:textColor="#A1A1A6"
+            android:textColor="#58B8D8"
             android:textSize="14sp"
             tools:text="Opening WhatsApp…" />
 
@@ -135,10 +137,10 @@
                 android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_island_button"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/jetbrains_mono"
                 android:gravity="center"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textColor="#E8F8FF"
+                android:textSize="13sp"
                 tools:text="Stop" />
 
             <TextView
@@ -148,10 +150,10 @@
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_island_button"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/jetbrains_mono"
                 android:gravity="center"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textColor="#00E5FF"
+                android:textSize="13sp"
                 tools:text="Open Jarvis" />
         </LinearLayout>
     </LinearLayout>
