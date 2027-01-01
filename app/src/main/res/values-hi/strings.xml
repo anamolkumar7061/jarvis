@@ -165,6 +165,7 @@
     <string name="help_openrouter">openrouter.ai/keys पर API कुंजी बनाएं। साइट पर दी गई कोई भी मॉडल ID इस्तेमाल करें।</string>
     <string name="help_gemini">aistudio.google.com → Get API key पर API कुंजी बनाएं। मॉडल को auto रहने दें, Jarvis आपकी कुंजी के लिए सबसे नया समर्थित Gemini मॉडल खुद चुनेगा; या खुद चुनने के लिए मॉडल ID लिखें।</string>
     <string name="help_groq">console.groq.com/keys पर API कुंजी बनाएं।</string>
+    <string name="help_openjarvis">इस फ़ोन पर `jarvis serve` से OpenJarvis शुरू करें और localhost:8000/v1 इस्तेमाल करें। डिफ़ॉल्ट मॉडल qwen3:8b है; इसे अपने OpenJarvis server पर उपलब्ध मॉडल ID से बदलें। Remote server के लिए भरोसेमंद HTTPS जरूरी है।</string>
     <string name="help_custom">OpenAI-संगत /chat/completions endpoint और tool calling वाला कोई भी सर्वर।</string>
     <string name="skip_for_now">अभी छोड़ें</string>
     <string name="skip_activation">चालू किए बिना ऐप पर जाएं</string>

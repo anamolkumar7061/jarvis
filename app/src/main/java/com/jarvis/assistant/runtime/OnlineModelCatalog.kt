@@ -13,9 +13,14 @@ data class HubModelEntry(
 )
 
 object OnlineModelCatalog {
-    val CATEGORIES = listOf("All", "OpenRouter", "DeepSeek", "Gemini", "OpenAI", "Anthropic", "Local", "Custom")
+    val CATEGORIES = listOf("All", "OpenJarvis", "OpenRouter", "DeepSeek", "Gemini", "OpenAI", "Anthropic", "Local", "Custom")
 
     val ENTRIES: List<HubModelEntry> = listOf(
+        HubModelEntry(
+            "openjarvis", "OpenJarvis", "OpenJarvis", "qwen3:8b", "OpenJarvis Local Agent",
+            "Connects Jarvis to an OpenJarvis server using its OpenAI-compatible API. Change the model ID to one available on your server.", false,
+            "No cloud API key required. OpenJarvis must already be running on this phone or at a trusted HTTPS endpoint.",
+        ),
         HubModelEntry(
             "openrouter", "OpenRouter", "OpenRouter", "openrouter/auto", "OpenRouter Auto",
             "Routes across supported models via OpenRouter API.", true,

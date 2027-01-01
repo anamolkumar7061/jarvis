@@ -68,6 +68,11 @@ class AiRouter(
             return false
         }
         if (!isLoopback) return true
+        if (profile.providerId == "openjarvis") {
+            if (server.health(profile.baseUrl) == ServerHealth.State.OK) return true
+            status("OpenJarvis is not running at this address. Start its API server, then try again.")
+            return false
+        }
         return server.prepare(profile.baseUrl, hasAlternative, status)
     }
 

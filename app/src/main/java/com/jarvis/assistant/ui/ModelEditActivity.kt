@@ -91,10 +91,10 @@ class ModelEditActivity : AppCompatActivity() {
     }
 
     private fun showFieldsFor(p: ProviderPreset) {
-        val local = p.id in setOf("lmstudio", "ollama", "custom")
+        val local = p.id in setOf("lmstudio", "ollama", "openjarvis", "custom")
         // Cloud providers have a fixed address, so only local/custom servers show it.
         ui.baseUrlLayout.visibility = if (local) View.VISIBLE else View.GONE
-        ui.apiKeyLayout.visibility = if (p.needsKey || p.id == "custom") View.VISIBLE else View.GONE
+        ui.apiKeyLayout.visibility = if (p.needsKey || p.id in setOf("custom", "openjarvis")) View.VISIBLE else View.GONE
         ui.apiKeyLayout.hint = getString(if (p.needsKey) R.string.api_key else R.string.api_key_optional)
         ui.effortSection.visibility = if (p.kind == ApiKind.ANTHROPIC) View.VISIBLE else View.GONE
         ui.providerHint.text = HINTS[p.id]?.let(::getString).orEmpty()
@@ -104,12 +104,12 @@ class ModelEditActivity : AppCompatActivity() {
         ui.apiKeyLayout.error = null
         ui.name.error = null
         val url = if (preset.needsKey) preset.defaultBaseUrl else ui.baseUrl.text.toString().trim().ifBlank { preset.defaultBaseUrl }
-        if (!Endpoints.secure(url)) {
+        if (!Endpoints.secure(url) && !Endpoints.isLoopback(url)) {
             ui.baseUrlLayout.error = "Use an HTTPS address with a trusted certificate."
             return null
         }
         ui.baseUrlLayout.error = null
-        val key = if (preset.needsKey || preset.id == "custom") ui.apiKey.text.toString().trim() else ""
+        val key = if (preset.needsKey || preset.id in setOf("custom", "openjarvis")) ui.apiKey.text.toString().trim() else ""
         // Gemini picks its own model when the field is left empty or says "auto".
         val model = ui.model.text.toString().trim().ifBlank { if (preset.id == "gemini") GeminiModels.AUTO else "" }
         if (preset.needsKey && key.isBlank()) { ui.apiKeyLayout.error = getString(R.string.paste_api_key); return null }
@@ -206,6 +206,7 @@ class ModelEditActivity : AppCompatActivity() {
             "deepseek" to R.string.help_deepseek,
             "gemini" to R.string.help_gemini,
             "groq" to R.string.help_groq,
+            "openjarvis" to R.string.help_openjarvis,
             "custom" to R.string.help_custom,
         )
     }

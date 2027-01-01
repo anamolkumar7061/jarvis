@@ -32,6 +32,7 @@ val PROVIDERS = listOf(
     // "auto": Jarvis picks the newest supported Gemini model for the key (see GeminiModels); a model ID can still be typed.
     ProviderPreset("gemini", "Google Gemini", ApiKind.OPENAI_COMPATIBLE, "https://generativelanguage.googleapis.com/v1beta/openai", "auto", true),
     ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", true),
+    ProviderPreset("openjarvis", "OpenJarvis (local server)", ApiKind.OPENAI_COMPATIBLE, "http://localhost:8000/v1", "qwen3:8b", false),
     ProviderPreset("custom", "Custom (OpenAI-compatible)", ApiKind.OPENAI_COMPATIBLE, "https://localhost:8080/v1", "", false),
 )
 
@@ -52,7 +53,7 @@ data class ModelProfile(
         val url = if (fixed) preset.defaultBaseUrl else baseUrl
         val key = when {
             fixed && !Endpoints.sameOrigin(baseUrl, url) -> ""
-            !fixed && providerId != "custom" -> ""
+            !fixed && providerId !in setOf("custom", "openjarvis") -> ""
             else -> apiKey
         }
         return ProviderConfig(preset, url, key, model, if (preset.kind == ApiKind.ANTHROPIC) effort else "", runtimeClient)
