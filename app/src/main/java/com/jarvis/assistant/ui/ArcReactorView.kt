@@ -26,7 +26,7 @@ import kotlin.math.sqrt
 
 /**
  * Hardware-accelerated procedural AI Orb renderer supporting:
- * - 15 distinct [OrbDesign] styles
+ * - 16 distinct [OrbDesign] styles
  * - 7 structural [OrbShape] geometries
  * - 5 [OrbBorderStyle] rim treatments
  * - Full color/HEX, glow, light, shadow, particle density, and animation controls
@@ -232,7 +232,7 @@ class ArcReactorView @JvmOverloads constructor(
         // 3. Border / architectural rim treatment.
         drawBorder(canvas, cx, cy, fullR * 0.78f, primary, secondary, border, t * rotMul)
 
-        // 4. Design-specific core & decorative visual system (all 15 distinct styles).
+        // 4. Design-specific core & decorative visual system (all 16 distinct styles).
         when (design) {
             OrbDesign.CLASSIC_SPHERE -> drawClassic(canvas, cx, cy, coreR, fullR, primary, secondary, lightI)
             OrbDesign.GLASS_SPHERE -> drawGlass(canvas, cx, cy, coreR, fullR, primary, secondary, lightI)
@@ -249,6 +249,7 @@ class ArcReactorView @JvmOverloads constructor(
             OrbDesign.NEURAL_NETWORK -> drawNeuralNetwork(canvas, cx, cy, coreR, fullR, primary, secondary, t * partMove, particleMul)
             OrbDesign.CRYSTAL -> drawCrystal(canvas, cx, cy, coreR, fullR, primary, secondary, t * rotMul, lightI)
             OrbDesign.FUTURISTIC_3D -> drawFuturistic3D(canvas, cx, cy, coreR, fullR, primary, secondary, t * rotMul)
+            OrbDesign.NEBULA -> drawNebula(canvas, cx, cy, coreR, fullR, primary, secondary, t * rotMul, particleMul)
         }
 
         // 5. Structural shape overlay modifier (all 7 shapes visibly modify the geometry).
@@ -473,6 +474,29 @@ class ArcReactorView @JvmOverloads constructor(
             val dotR = (fullR * (0.010f + (1f - frac) * 0.018f)).coerceAtLeast(1.3f)
             dotPaint.color = withAlpha(if (i % 3 == 0) Color.WHITE else if (i % 2 == 0) primary else secondary, (80 + 165 * (1f - frac * 0.6f)).toInt())
             canvas.drawCircle(x, y, dotR, dotPaint)
+        }
+    }
+
+    private fun drawNebula(canvas: Canvas, cx: Float, cy: Float, coreR: Float, fullR: Float, primary: Int, secondary: Int, rot: Float, density: Float) {
+        // Layered translucent cloud bands and a sparse star field give this design its own silhouette.
+        fillPaint.shader = coreShader
+        canvas.drawCircle(cx, cy, coreR * 0.58f, fillPaint)
+        fillPaint.shader = null
+        for (i in 0 until 5) {
+            val phase = rot * (0.22f + i * 0.035f) + i * 1.25f
+            val rx = fullR * (0.24f + i * 0.075f)
+            val ry = rx * (0.40f + (i % 3) * 0.12f)
+            strokePaint.color = withAlpha(if (i % 2 == 0) primary else secondary, 36 + i * 7)
+            strokePaint.strokeWidth = fullR * (0.055f + (i % 2) * 0.018f)
+            arcRect.set(cx - rx, cy - ry, cx + rx, cy + ry)
+            canvas.drawArc(arcRect, phase * 57.3f, 118f + (i % 3) * 24f, false, strokePaint)
+        }
+        val stars = ((if (compact) 18 else 38) * density).toInt().coerceAtLeast(10)
+        for (i in 0 until stars) {
+            val angle = (i * 2.39996f) + rot * 0.08f
+            val dist = fullR * (0.18f + ((i * 37 % 83) / 100f) * 0.60f)
+            dotPaint.color = withAlpha(if (i % 4 == 0) Color.WHITE else if (i % 2 == 0) primary else secondary, 120 + (i % 3) * 40)
+            canvas.drawCircle(cx + cos(angle) * dist, cy + sin(angle * 1.13f) * dist * 0.72f, (fullR * (0.008f + (i % 4) * 0.003f)).coerceAtLeast(1.2f), dotPaint)
         }
     }
 

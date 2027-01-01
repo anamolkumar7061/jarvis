@@ -108,8 +108,8 @@ class AiCreatorOrbStudioTest {
     }
 
     @Test
-    fun orbConfigRoundTripsAll15DesignsAnd7ShapesAndParsesHexSafely() {
-        assertEquals(15, OrbDesign.entries.size)
+    fun orbConfigRoundTripsAll16DesignsAnd7ShapesAndParsesHexSafely() {
+        assertEquals(16, OrbDesign.entries.size)
         assertEquals(7, OrbShape.entries.size)
         assertEquals(5, OrbBorderStyle.entries.size)
 

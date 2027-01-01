@@ -30,7 +30,8 @@ enum class OrbDesign(
     AURORA("aurora", "Aurora Orb", "Flowing layered spectral ribbons", "#6EE7B7", "#60A5FA", "#34D399"),
     NEURAL_NETWORK("neural", "Neural Network", "Connected nodes & pulse edges", "#93C5FD", "#6366F1", "#818CF8"),
     CRYSTAL("crystal", "Crystal Orb", "Faceted prism refraction geometry", "#E0F2FE", "#64748B", "#7DD3FC"),
-    FUTURISTIC_3D("futuristic_3d", "Futuristic 3D", "Tilted latitude/longitude gyro", "#F4F4F5", "#71717A", "#E4E4E7");
+    FUTURISTIC_3D("futuristic_3d", "Futuristic 3D", "Tilted latitude/longitude gyro", "#F4F4F5", "#71717A", "#E4E4E7"),
+    NEBULA("nebula", "Nebula Orb", "Cosmic gas clouds & star clusters", "#C084FC", "#38BDF8", "#A855F7");
 
     companion object {
         fun fromId(id: String?): OrbDesign = entries.firstOrNull { it.id == id } ?: CLASSIC_SPHERE
@@ -123,6 +124,7 @@ data class OrbConfig(
         pulseIntensity = pulseIntensity.coerceIn(0f, 2.0f),
         particleMovement = particleMovement.coerceIn(0f, 2.0f),
         waveformResponse = waveformResponse.coerceIn(0f, 2.0f),
+        disableAnimations = disableAnimations,
     )
 
     fun toJson(): JSONObject = JSONObject()

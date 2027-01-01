@@ -1,6 +1,7 @@
 package com.jarvis.assistant.ui
 
 import android.content.Intent
+import android.graphics.Color
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -26,6 +27,7 @@ import com.jarvis.assistant.service.JarvisService.Companion.Phase
 import com.jarvis.assistant.voice.VoiceTypingHelper
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class HomeFragment : Fragment() {
@@ -155,9 +157,17 @@ class HomeFragment : Fragment() {
         val isSpeaking = running && JarvisService.speaking
         val isPaused = running && JarvisService.paused
         val isThinking = phase == Phase.WORKING && statusTextNow.contains("Thinking", ignoreCase = true)
+        val offlineForced = settings.aiMode == AiMode.OFFLINE
 
-        ui.reactor.orbConfig = activeProfile.orbConfig
-        ui.reactor.animate = !settings.lowPowerMode && !activeProfile.orbConfig.disableAnimations
+        val activeModel = settings.profiles().firstOrNull { it.name == JarvisService.activeModel } ?: settings.primary()
+        val providerId = if (offlineForced) "offline" else activeModel?.providerId ?: "auto"
+        val orbModelName = if (offlineForced) com.jarvis.assistant.runtime.EmbeddedRuntime.get(ctx).activeModelName() else activeModel?.model
+        val modelOrb = activeProfile.orbConfig.withProviderAccent(providerId, orbModelName)
+        ui.reactor.orbConfig = modelOrb
+        ui.reactor.animate = !settings.lowPowerMode && !modelOrb.disableAnimations
+        ui.modelIdentity.text = if (offlineForced) "CORE / LOCAL" else activeModel?.let {
+            "CORE / ${it.providerId.uppercase()} · ${it.model.uppercase().take(18)}"
+        } ?: "CORE / AUTO"
         ui.reactor.amplitude = JarvisService.audioLevel
         ui.reactor.mode = when {
             !running || phase == Phase.OFF -> ArcReactorView.Mode.OFF
@@ -197,7 +207,6 @@ class HomeFragment : Fragment() {
         ui.crashCard.visibility = if (CrashReporter.pending(ctx) != null) View.VISIBLE else View.GONE
 
         val online = Connectivity.isOnline(ctx)
-        val offlineForced = settings.aiMode == AiMode.OFFLINE
         ui.networkPill.text = when {
             offlineForced -> getString(R.string.mode_offline)
             online -> getString(R.string.status_online)
@@ -219,6 +228,32 @@ class HomeFragment : Fragment() {
         ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
 
         updateHudTelemetry(ctx, offlineForced)
+    }
+
+
+    /** Keep Orb Studio geometry while assigning every configured model a stable color identity. */
+    private fun com.jarvis.assistant.orb.OrbConfig.withProviderAccent(provider: String, modelName: String?): com.jarvis.assistant.orb.OrbConfig {
+        val baseHue = when (provider.lowercase()) {
+            "anthropic" -> 32f
+            "openai" -> 154f
+            "gemini" -> 218f
+            "openrouter" -> 292f
+            "deepseek" -> 202f
+            "groq" -> 18f
+            "ollama", "lmstudio", "offline" -> 174f
+            else -> 260f
+        }
+        val seed = "$provider:${modelName.orEmpty()}".hashCode()
+        val hue = (baseHue + kotlin.math.abs(seed % 360)).rem(360f)
+        fun hex(offset: Float, saturation: Float, value: Float): String {
+            val color = Color.HSVToColor(floatArrayOf((hue + offset).rem(360f), saturation, value))
+            return String.format(Locale.US, "#%06X", color and 0xFFFFFF)
+        }
+        return copy(
+            primaryHex = hex(0f, 0.68f, 0.96f),
+            secondaryHex = hex(34f, 0.62f, 0.88f),
+            glowHex = hex(-18f, 0.76f, 0.98f),
+        ).normalized()
     }
 
     private fun updateHudTelemetry(ctx: android.content.Context, offlineForced: Boolean) {

@@ -23,7 +23,7 @@ import kotlin.math.abs
 
 /**
  * Floating customizable AI Orb shown over other apps while you are not inside Jarvis.
- * Renders the active AI profile's live [ArcReactorView] (all 15 designs, 7 shapes, colors,
+ * Renders the active AI profile's live [ArcReactorView] (all 16 designs, 7 shapes, colors,
  * size, and transparency). Tap to talk/stop, drag anywhere with edge-snapping & position
  * persistence, long-press to open the app (or quick access to profiles/Orb Studio from inside).
  *

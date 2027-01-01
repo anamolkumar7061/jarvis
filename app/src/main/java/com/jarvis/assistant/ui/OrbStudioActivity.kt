@@ -33,7 +33,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 
 /**
  * Advanced Orb Studio providing real-time interactive preview and full control over:
- * - 15 distinct Orb designs (with live miniature previews)
+ * - 16 distinct Orb designs (with live miniature previews)
  * - 7 structural shapes & 5 border styles
  * - Color presets + custom HEX inputs (Primary, Secondary, Glow, Gradient, Background)
  * - Appearance sliders (size, transparency, glow, particle density, light, shadow)
