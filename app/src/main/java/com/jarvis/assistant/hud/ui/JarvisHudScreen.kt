@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jarvis.assistant.hud.ListeningMode
+import com.jarvis.assistant.hud.PersonalityMode
 import com.jarvis.assistant.hud.WhatsAppFlowState
 import com.jarvis.assistant.hud.WhatsAppStep
 import com.jarvis.assistant.router.AppEntry
