@@ -27,12 +27,37 @@ val PROVIDERS = listOf(
     ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-5", true),
     ProviderPreset("lmstudio", "LM Studio (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:1234/v1", "local-model", false),
     ProviderPreset("ollama", "Ollama (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:11434/v1", "qwen2.5:14b", false),
-    ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "anthropic/claude-opus-5-5", true),
+    ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct:free", true),
     ProviderPreset("deepseek", "DeepSeek", ApiKind.OPENAI_COMPATIBLE, "https://api.deepseek.com/v1", "deepseek-chat", true),
     // "auto": Jarvis picks the newest supported Gemini model for the key (see GeminiModels); a model ID can still be typed.
     ProviderPreset("gemini", "Google Gemini", ApiKind.OPENAI_COMPATIBLE, "https://generativelanguage.googleapis.com/v1beta/openai", "auto", true),
     ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", true),
     ProviderPreset("openjarvis", "OpenJarvis (local server)", ApiKind.OPENAI_COMPATIBLE, "http://localhost:8000/v1", "qwen3:8b", false),
+    ProviderPreset("nvidia", "NVIDIA NIM", ApiKind.OPENAI_COMPATIBLE, "https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct", true),
+    ProviderPreset("huggingface", "Hugging Face", ApiKind.OPENAI_COMPATIBLE, "https://router.huggingface.co/v1", "meta-llama/Llama-3.3-70B-Instruct", true),
+    ProviderPreset("mistral", "Mistral AI", ApiKind.OPENAI_COMPATIBLE, "https://api.mistral.ai/v1", "mistral-small-latest", true),
+    ProviderPreset("cohere", "Cohere", ApiKind.OPENAI_COMPATIBLE, "https://api.cohere.ai/compatibility/v1", "command-a-03-2025", true),
+    ProviderPreset("cerebras", "Cerebras", ApiKind.OPENAI_COMPATIBLE, "https://api.cerebras.ai/v1", "llama-3.3-70b", true),
+    ProviderPreset("sambanova", "SambaNova", ApiKind.OPENAI_COMPATIBLE, "https://api.sambanova.ai/v1", "Meta-Llama-3.3-70B-Instruct", true),
+    ProviderPreset("together", "Together AI", ApiKind.OPENAI_COMPATIBLE, "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo-Free", true),
+    ProviderPreset("fireworks", "Fireworks AI", ApiKind.OPENAI_COMPATIBLE, "https://api.fireworks.ai/inference/v1", "accounts/fireworks/models/llama-v3p3-70b-instruct", true),
+    ProviderPreset("cloudflare", "Cloudflare Workers AI", ApiKind.OPENAI_COMPATIBLE, "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", true),
+    ProviderPreset("github", "GitHub Models", ApiKind.OPENAI_COMPATIBLE, "https://models.inference.ai.azure.com", "gpt-4o-mini", true),
+    ProviderPreset("ai21", "AI21 Labs", ApiKind.OPENAI_COMPATIBLE, "https://api.ai21.com/studio/v1", "jamba-large-1.6", true),
+    ProviderPreset("xai", "xAI Grok", ApiKind.OPENAI_COMPATIBLE, "https://api.x.ai/v1", "grok-2-latest", true),
+    ProviderPreset("perplexity", "Perplexity", ApiKind.OPENAI_COMPATIBLE, "https://api.perplexity.ai", "sonar", true),
+    ProviderPreset("siliconflow", "SiliconFlow", ApiKind.OPENAI_COMPATIBLE, "https://api.siliconflow.cn/v1", "Qwen/Qwen2.5-7B-Instruct", true),
+    ProviderPreset("hyperbolic", "Hyperbolic", ApiKind.OPENAI_COMPATIBLE, "https://api.hyperbolic.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct", true),
+    ProviderPreset("nebius", "Nebius AI Studio", ApiKind.OPENAI_COMPATIBLE, "https://api.studio.nebius.ai/v1", "meta-llama/Llama-3.3-70B-Instruct", true),
+    ProviderPreset("deepinfra", "DeepInfra", ApiKind.OPENAI_COMPATIBLE, "https://api.deepinfra.com/v1/openai", "meta-llama/Llama-3.3-70B-Instruct", true),
+    ProviderPreset("novita", "Novita AI", ApiKind.OPENAI_COMPATIBLE, "https://api.novita.ai/v3/openai", "meta-llama/llama-3.3-70b-instruct", true),
+    ProviderPreset("chutes", "Chutes AI", ApiKind.OPENAI_COMPATIBLE, "https://llm.chutes.ai/v1", "deepseek-ai/DeepSeek-V3-0324", true),
+    ProviderPreset("kluster", "Kluster AI", ApiKind.OPENAI_COMPATIBLE, "https://api.kluster.ai/v1", "klusterai/Meta-Llama-3.3-70B-Instruct-Turbo", true),
+    ProviderPreset("scaleway", "Scaleway GenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.scaleway.ai/v1", "llama-3.3-70b-instruct", true),
+    ProviderPreset("dashscope", "Qwen (DashScope)", ApiKind.OPENAI_COMPATIBLE, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen-plus", true),
+    ProviderPreset("zhipu", "Zhipu GLM", ApiKind.OPENAI_COMPATIBLE, "https://open.bigmodel.cn/api/paas/v4", "glm-4-flash", true),
+    ProviderPreset("moonshot", "Moonshot Kimi", ApiKind.OPENAI_COMPATIBLE, "https://api.moonshot.cn/v1", "moonshot-v1-8k", true),
+    ProviderPreset("minimax", "MiniMax", ApiKind.OPENAI_COMPATIBLE, "https://api.minimax.chat/v1", "MiniMax-Text-01", true),
     ProviderPreset("custom", "Custom (OpenAI-compatible)", ApiKind.OPENAI_COMPATIBLE, "https://localhost:8080/v1", "", false),
 )
 
@@ -49,11 +74,11 @@ data class ModelProfile(
 ) {
     val preset get() = PROVIDERS.firstOrNull { it.id == providerId } ?: PROVIDERS.last()
     fun toConfig(): ProviderConfig {
-        val fixed = preset.needsKey
-        val url = if (fixed) preset.defaultBaseUrl else baseUrl
+        val fixed = preset.needsKey && preset.id != "cloudflare"
+        val url = if (fixed) preset.defaultBaseUrl else baseUrl.ifBlank { preset.defaultBaseUrl }
         val key = when {
             fixed && !Endpoints.sameOrigin(baseUrl, url) -> ""
-            !fixed && providerId !in setOf("custom", "openjarvis") -> ""
+            !fixed && providerId !in setOf("custom", "openjarvis", "cloudflare") -> ""
             else -> apiKey
         }
         return ProviderConfig(preset, url, key, model, if (preset.kind == ApiKind.ANTHROPIC) effort else "", runtimeClient)

@@ -384,10 +384,11 @@ class LocalModelHubActivity : AppCompatActivity() {
             top.addView(badge)
             body.addView(top)
 
-            // Concise spec line
+            // Concise spec & speed line
             body.addView(TextView(this).apply {
-                text = "${model.developer} · ${model.downloadSizeMb} MB · RAM ~${model.estimatedRamMb} MB · ${model.contextLength / 1024}k ctx\n" +
-                    "${compat.level.label} · Hindi: ${model.hindiRating.label} · ${model.license}"
+                text = "Speed: ${model.tokPerSecEstimate} (${model.speedLabel}) · Hindi: ${model.hindiRating.label}\n" +
+                    "${model.developer} · ${model.downloadSizeMb} MB · RAM ~${model.estimatedRamMb} MB · ${model.contextLength / 1024}k ctx\n" +
+                    "${compat.level.label} · ${model.license}"
                 typeface = mono
                 textSize = 10.5f
                 setLineSpacing(dp(2).toFloat(), 1f)
@@ -675,6 +676,7 @@ class LocalModelHubActivity : AppCompatActivity() {
 
         val rows = listOf(
             "Family / Size" to "${model.family} (${model.paramsLabel})",
+            "Est. Speed" to "${model.tokPerSecEstimate} (${model.speedLabel} · device dependent)",
             "Format / Quant" to "${model.format} · ${model.quantization}",
             "Download Size" to "${model.downloadSizeMb} MB",
             "Storage Needed" to "~${model.storageRequiredMb} MB free",

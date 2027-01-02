@@ -29,7 +29,7 @@ import com.jarvis.assistant.databinding.ViewIslandBinding
  */
 class TaskIsland(private val service: AccessibilityService) {
 
-    enum class Mode { LISTENING, WORKING, DONE, FAILED }
+    enum class Mode { STANDBY, LISTENING, WORKING, DONE, FAILED }
 
     private val wm = service.getSystemService(WindowManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -38,10 +38,11 @@ class TaskIsland(private val service: AccessibilityService) {
     private var params: WindowManager.LayoutParams? = null
     private var animator: ValueAnimator? = null
 
-    private var mode = Mode.WORKING
+    private var mode = Mode.STANDBY
     private var task: String? = null
     private var status = ""
     private var speaking = false
+    private var activeCursorCount = 0
     private var partial: (() -> String)? = null
     private var micLevel: (() -> Float)? = null
 
@@ -51,12 +52,36 @@ class TaskIsland(private val service: AccessibilityService) {
     /** Stop the current task (or cancel listening, or stop talking). */
     var onStop: () -> Unit = {}
 
+    /** Quick actions triggered directly from the expanded camera-cutout Dynamic Island. */
+    var onListenAction: () -> Unit = { openAppWithShortcut("talk") }
+    var onReadScreenAction: () -> Unit = {}
+    var onTypeAction: () -> Unit = { openAppWithShortcut("chat") }
+    var onCodeAction: () -> Unit = { openAppWithShortcut("coding") }
+
     private val dismiss = Runnable { hide() }
     private val autoCollapse = Runnable { collapse() }
 
     val isShowing get() = ui != null
 
     // ---- States ----
+
+    /** Docks the monochrome glass Dynamic Island near the camera cutout in interactive standby mode. */
+    fun showStandby(cursorCount: Int = 1) {
+        mode = Mode.STANDBY
+        task = "Ready · Touch, Read, Type & Code"
+        status = "Tap Listen, Screen, Type or Code"
+        activeCursorCount = cursorCount.coerceIn(0, 5)
+        partial = null
+        micLevel = null
+        main.removeCallbacks(dismiss)
+        render()
+    }
+
+    /** Updates the live multi-cursor indicator badge (e.g. 1C / 2C / 3C) without expanding. */
+    fun updateCursorBadge(count: Int) {
+        activeCursorCount = count.coerceIn(0, 5)
+        if (ui != null) main.post { render() }
+    }
 
     /** Jarvis heard "Hey Jarvis" (or asked a question) and is listening. */
     fun listening(partialText: (() -> String)? = null, level: (() -> Float)? = null) {
@@ -151,6 +176,7 @@ class TaskIsland(private val service: AccessibilityService) {
     private fun render() {
         val b = ui ?: create() ?: return
         val done = mode == Mode.DONE || mode == Mode.FAILED
+        val isStandby = mode == Mode.STANDBY
 
         b.islandOrb.visibility = if (done) View.GONE else View.VISIBLE
         b.islandResult.visibility = if (done) View.VISIBLE else View.GONE
@@ -158,16 +184,27 @@ class TaskIsland(private val service: AccessibilityService) {
             b.islandResult.setImageResource(if (mode == Mode.DONE) R.drawable.ic_check else R.drawable.ic_stop)
             b.islandResult.imageTintList = ColorStateList.valueOf(service.color(if (mode == Mode.DONE) R.color.ok else R.color.warn))
         }
-        val orbMode = if (mode == Mode.LISTENING) ArcReactorView.Mode.LISTENING else ArcReactorView.Mode.WORKING
+        val orbMode = when (mode) {
+            Mode.LISTENING -> ArcReactorView.Mode.LISTENING
+            Mode.WORKING -> ArcReactorView.Mode.WORKING
+            else -> ArcReactorView.Mode.IDLE
+        }
         b.islandOrb.mode = orbMode
         b.expOrb.mode = if (done) ArcReactorView.Mode.IDLE else orbMode
 
         val heard = partial?.invoke().orEmpty()
         b.islandText.text = when {
+            isStandby -> "Jarvis"
             mode == Mode.LISTENING -> heard.ifEmpty { service.getString(R.string.island_listening) }
             status.isNotEmpty() -> status
             else -> task ?: service.getString(R.string.island_working)
         }
+
+        // Live companion cursor badge (1C / 2C / 3C)
+        val showCursorBadge = activeCursorCount >= 1
+        b.islandCursorBadge.visibility = if (showCursorBadge) View.VISIBLE else View.GONE
+        b.islandCursorBadge.text = "${activeCursorCount}C"
+        b.expCursorBadge.text = if (activeCursorCount == 1) "1 Cursor" else "$activeCursorCount Cursors"
 
         // Sound bars: your voice while listening, Jarvis's while speaking.
         val showBars = mode == Mode.LISTENING || speaking
@@ -181,17 +218,25 @@ class TaskIsland(private val service: AccessibilityService) {
 
         b.expState.text = when {
             speaking -> service.getString(R.string.state_speaking)
+            isStandby -> "Standby"
             mode == Mode.LISTENING -> service.getString(R.string.phase_listening)
             mode == Mode.WORKING -> service.getString(R.string.phase_working)
             mode == Mode.DONE -> service.getString(R.string.done)
             else -> service.getString(R.string.state_failed)
         }
         b.expTask.text = when (mode) {
-            Mode.LISTENING -> heard.ifEmpty { if (task != null) status.ifEmpty { service.getString(R.string.go_ahead) } else service.getString(R.string.go_ahead) }
+            Mode.LISTENING -> heard.ifEmpty { service.getString(R.string.go_ahead) }
+            Mode.STANDBY -> "Ready · Touch, Read, Type & Code"
             else -> task ?: status
         }
         b.expStatus.text = if (mode == Mode.LISTENING) "" else status.takeIf { it != b.expTask.text }.orEmpty()
         b.expStatus.visibility = if (b.expStatus.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+
+        // SkyDrive quick actions
+        b.expListen.setOnClickListener { collapse(); onListenAction() }
+        b.expRead.setOnClickListener { onReadScreenAction() }
+        b.expType.setOnClickListener { collapse(); onTypeAction() }
+        b.expCode.setOnClickListener { collapse(); onCodeAction() }
 
         // Buttons
         val stopLabel = when {
@@ -213,10 +258,15 @@ class TaskIsland(private val service: AccessibilityService) {
         b.expSecondary.setOnClickListener { openApp() }
     }
 
-    private fun openApp() {
+    private fun openApp() = openAppWithShortcut(null)
+
+    private fun openAppWithShortcut(shortcut: String?) {
         collapse()
         runCatching {
-            service.startActivity(Intent(service, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val intent = Intent(service, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            if (!shortcut.isNullOrBlank()) intent.putExtra("shortcut", shortcut)
+            service.startActivity(intent)
         }
     }
 

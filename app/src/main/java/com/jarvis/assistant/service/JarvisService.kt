@@ -102,6 +102,7 @@ class JarvisService : Service() {
     private lateinit var voice: VoiceInput
     /** Fallback when the offline speech model isn't downloaded. */
     private lateinit var google: CommandListener
+    private lateinit var wakeTriggers: com.jarvis.assistant.voice.WakeTriggerEngine
 
     // The assistant's brain. Created on first use so starting the service stays cheap.
     private val memoryStore by lazy { MemoryStore.get(this) }
@@ -218,6 +219,13 @@ class JarvisService : Service() {
         voice = VoiceInput(this) { onWakeWord() }
         voice.customWakePhrase = settings.customWakePhrase
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
+        wakeTriggers = com.jarvis.assistant.voice.WakeTriggerEngine(this) { source ->
+            main.post {
+                if (destroyed) return@post
+                update("Woke via ${source.labelEn}")
+                onWakeWord()
+            }
+        }
         runCatching { setupRuntime() }.onFailure { Log.w(TAG, "runtime setup skipped", it) }
         runCatching { com.jarvis.assistant.call.JarvisPhoneCallManager.get(this).startTelephonyMonitor() }
         worker.execute {
@@ -271,6 +279,7 @@ class JarvisService : Service() {
             ACTION_RUN -> intent.getStringExtra(EXTRA_TASK)?.let { runTask(it) }
             ACTION_WAKE_SETTINGS -> {
                 voice.customWakePhrase = settings.customWakePhrase
+                if (::wakeTriggers.isInitialized) wakeTriggers.reloadConfig()
                 if (state == State.IDLE && voice.hasWakeWord && settings.wakeWordEnabled) {
                     update("Say \"${settings.wakePromptPhrase}\"")
                 }
@@ -354,6 +363,7 @@ class JarvisService : Service() {
         activeSession?.cancel()
         activeSession = null
         island { it.hide() }
+        if (::wakeTriggers.isInitialized) runCatching { wakeTriggers.stop() }
         if (::voice.isInitialized) runCatching { voice.release() }
         if (::google.isInitialized) runCatching { google.cancel() }
         if (::speaker.isInitialized) runCatching { speaker.shutdown() }
@@ -500,6 +510,7 @@ class JarvisService : Service() {
      */
     private fun listen(promptIfQuiet: Boolean, followUp: Boolean = false, interrupted: Boolean = false) {
         state = State.LISTENING_COMMAND
+        if (::wakeTriggers.isInitialized) wakeTriggers.setAudioPaused(true)
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
@@ -1319,6 +1330,10 @@ class JarvisService : Service() {
     /** Goes back to waiting for "Hey Jarvis" (loading any models downloaded since). */
     private fun resumeListening() {
         if (destroyed || !settings.switchedOn || state != State.IDLE) return
+        if (::wakeTriggers.isInitialized) {
+            wakeTriggers.setAudioPaused(false)
+            wakeTriggers.start()
+        }
         voice.echoCancellation = settings.interruptByTalking
         voice.load { error ->
             if (destroyed || state != State.IDLE) return@load

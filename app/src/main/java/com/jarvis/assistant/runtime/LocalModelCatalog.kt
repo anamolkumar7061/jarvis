@@ -82,7 +82,9 @@ data class LocalModelCandidate(
             family.startsWith("OpenELM") -> "Apple"
             family.startsWith("MobileLLM") -> "Meta Research"
             family.startsWith("DeepSeek") -> "DeepSeek"
-            else -> "Unknown"
+            family.startsWith("Sarvam") -> "Sarvam AI (India)"
+            family.startsWith("Airavata") -> "AI4Bharat (IIT Madras)"
+            else -> "Community / Open Source"
         }
 
     val storageRequiredMb: Int
@@ -94,6 +96,27 @@ data class LocalModelCandidate(
             RatingLevel.GOOD -> "Multilingual (Good Hindi & English)"
             RatingLevel.BASIC -> "English & Basic Hindi"
             RatingLevel.LIMITED -> "English-first (Limited Hindi)"
+        }
+
+    /** Honest on-device CPU speed tier estimate for mid-range 6–8 GB RAM Android phones. */
+    val speedLabel: String
+        get() = when {
+            downloadSizeMb <= 480 -> "Ultra Fast"
+            downloadSizeMb <= 1150 -> "Fast"
+            downloadSizeMb <= 2100 -> "Balanced"
+            downloadSizeMb <= 3000 -> "Slow"
+            else -> "Heavy"
+        }
+
+    /** Typical CPU tokens/sec band (actual speed depends on SoC & free RAM). */
+    val tokPerSecEstimate: String
+        get() = when {
+            downloadSizeMb <= 480 -> "~22–40 tok/s"
+            downloadSizeMb <= 900 -> "~12–22 tok/s"
+            downloadSizeMb <= 1500 -> "~8–15 tok/s"
+            downloadSizeMb <= 2200 -> "~5–10 tok/s"
+            downloadSizeMb <= 3000 -> "~3–6 tok/s"
+            else -> "~1.5–3.5 tok/s"
         }
 
     val categories: Set<ModelCategory>
@@ -662,6 +685,142 @@ object LocalModelCatalog {
             downloadUrl = "https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
             fileName = "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
             summary = "Step-by-step math & reasoning distill on Qwen2.5 1.5B base under MIT license.",
+        ),
+        // 21 — Indian AI Hindi model!
+        LocalModelCandidate(
+            id = "sarvam-2b-v0.5",
+            name = "Sarvam 2B v0.5 (Indic Hindi)",
+            family = "Sarvam AI",
+            paramsLabel = "2B",
+            repoUrl = "https://huggingface.co/QuantFactory/sarvam-2b-v0.5-GGUF",
+            license = "Apache 2.0",
+            format = "GGUF",
+            quantization = "Q4_K_M",
+            downloadSizeMb = 1520,
+            estimatedRamMb = 2300,
+            contextLength = 4096,
+            hindiRating = RatingLevel.STRONG,
+            toolCallingRating = RatingLevel.BASIC,
+            acceleratorNotes = "Built by Sarvam AI specifically for Hindi & 10 Indian languages on CPU.",
+            tier = LocalModelTier.BALANCED,
+            status = ModelSupportStatus.SUPPORTED_GGUF,
+            downloadUrl = "https://huggingface.co/QuantFactory/sarvam-2b-v0.5-GGUF/resolve/main/sarvam-2b-v0.5.Q4_K_M.gguf",
+            fileName = "sarvam-2b-v0.5.Q4_K_M.gguf",
+            summary = "Made in India for natural Hindi, Hinglish & Indic language understanding offline.",
+        ),
+        // 22 — Dedicated Offline Coding Assistant
+        LocalModelCandidate(
+            id = "qwen2.5-coder-1.5b",
+            name = "Qwen2.5 Coder 1.5B Instruct",
+            family = "Qwen2.5 Coder",
+            paramsLabel = "1.5B",
+            repoUrl = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
+            license = "Apache 2.0",
+            format = "GGUF",
+            quantization = "Q4_K_M",
+            downloadSizeMb = 986,
+            estimatedRamMb = 1650,
+            contextLength = 32768,
+            hindiRating = RatingLevel.GOOD,
+            toolCallingRating = RatingLevel.GOOD,
+            acceleratorNotes = "Fast ARM64 CPU code generation; pairs nicely with Dynamic Island coding mode.",
+            tier = LocalModelTier.BALANCED,
+            status = ModelSupportStatus.SUPPORTED_GGUF,
+            downloadUrl = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            fileName = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            summary = "Compact offline coding specialist for Python, Kotlin, JS & debugging.",
+        ),
+        // 23 — High-capability Hindi + Reasoning
+        LocalModelCandidate(
+            id = "qwen2.5-7b",
+            name = "Qwen2.5 7B Instruct",
+            family = "Qwen2.5",
+            paramsLabel = "7B",
+            repoUrl = "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF",
+            license = "Apache 2.0",
+            format = "GGUF",
+            quantization = "Q4_K_M",
+            downloadSizeMb = 4680,
+            estimatedRamMb = 6200,
+            contextLength = 32768,
+            hindiRating = RatingLevel.STRONG,
+            toolCallingRating = RatingLevel.STRONG,
+            acceleratorNotes = "Requires flagship SoC with 12 GB+ RAM for comfortable offline speed.",
+            tier = LocalModelTier.ADVANCED,
+            status = ModelSupportStatus.SUPPORTED_GGUF,
+            downloadUrl = "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+            fileName = "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+            summary = "Flagship 7B multilingual powerhouse with top-tier Hindi comprehension & tool use.",
+            compatibilityWarning = "Heavy 7B model — use 12 GB+ RAM flagship device.",
+        ),
+        // 24 — Phi-4 Mini (MIT)
+        LocalModelCandidate(
+            id = "phi-4-mini",
+            name = "Phi-4 Mini Instruct",
+            family = "Phi-4",
+            paramsLabel = "3.8B",
+            repoUrl = "https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+            license = "MIT",
+            format = "GGUF",
+            quantization = "Q4_K_M",
+            downloadSizeMb = 2490,
+            estimatedRamMb = 3650,
+            contextLength = 131072,
+            hindiRating = RatingLevel.GOOD,
+            toolCallingRating = RatingLevel.STRONG,
+            acceleratorNotes = "Strong math, logic & tool calling; best on 8–12 GB RAM devices.",
+            tier = LocalModelTier.ADVANCED,
+            status = ModelSupportStatus.SUPPORTED_GGUF,
+            downloadUrl = "https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF/resolve/main/Phi-4-mini-instruct-Q4_K_M.gguf",
+            fileName = "Phi-4-mini-instruct-Q4_K_M.gguf",
+            summary = "Microsoft MIT-licensed reasoning & coding model with multilingual support.",
+            compatibilityWarning = "3.8B model — expect slower tokens/sec on budget CPUs.",
+        ),
+        // 25 — AI4Bharat Airavata (Hindi Instruct)
+        LocalModelCandidate(
+            id = "airavata-7b",
+            name = "Airavata 7B (AI4Bharat Hindi)",
+            family = "Airavata",
+            paramsLabel = "7B",
+            repoUrl = "https://huggingface.co/mradermacher/Airavata-GGUF",
+            license = "Open Research",
+            format = "GGUF (Repo)",
+            quantization = "Q4_K_M",
+            downloadSizeMb = 4350,
+            estimatedRamMb = 5900,
+            contextLength = 4096,
+            hindiRating = RatingLevel.STRONG,
+            toolCallingRating = RatingLevel.LIMITED,
+            acceleratorNotes = "Fine-tuned on IndicInstruct Hindi/English by AI4Bharat (IIT Madras).",
+            tier = LocalModelTier.ADVANCED,
+            status = ModelSupportStatus.EXPERIMENTAL,
+            downloadUrl = null,
+            fileName = "Airavata.Q4_K_M.gguf",
+            summary = "Dedicated Indian Hindi instruction-tuned 7B model; download variant from repo.",
+            compatibilityWarning = "Heavy 7B model — recommended for flagship phones or Termux desktop.",
+        ),
+        // 26 — Qwen3 8B Flagship
+        LocalModelCandidate(
+            id = "qwen3-8b",
+            name = "Qwen3 8B (Multilingual)",
+            family = "Qwen3",
+            paramsLabel = "8B",
+            repoUrl = "https://huggingface.co/Qwen/Qwen3-8B-GGUF",
+            license = "Apache 2.0",
+            format = "GGUF",
+            quantization = "Q4_K_M",
+            downloadSizeMb = 5030,
+            estimatedRamMb = 6800,
+            contextLength = 32768,
+            hindiRating = RatingLevel.STRONG,
+            toolCallingRating = RatingLevel.STRONG,
+            acceleratorNotes = "Top-tier open local Hindi, coding & thinking model; heavy RAM use.",
+            tier = LocalModelTier.ADVANCED,
+            status = ModelSupportStatus.SUPPORTED_GGUF,
+            downloadUrl = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+            fileName = "Qwen3-8B-Q4_K_M.gguf",
+            summary = "Maximum offline intelligence & Hindi fluency for high-RAM flagship devices.",
+            compatibilityWarning = "Very heavy 8B model — requires 12 GB+ RAM & ~5.3 GB storage.",
         ),
     )
 

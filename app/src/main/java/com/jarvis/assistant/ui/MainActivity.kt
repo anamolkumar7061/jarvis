@@ -2,43 +2,40 @@ package com.jarvis.assistant.ui
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings as AndroidSettings
 import android.speech.RecognizerIntent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.hud.HudPreferences
 import com.jarvis.assistant.hud.PrivacyGuard
-import com.jarvis.assistant.hud.ui.ClearDataConfirmDialog
-import com.jarvis.assistant.hud.ui.FileDetailsDialog
-import com.jarvis.assistant.hud.ui.FilesBottomSheet
-import com.jarvis.assistant.hud.ui.JarvisHudScreen
-import com.jarvis.assistant.hud.ui.JarvisHudTheme
-import com.jarvis.assistant.hud.ui.ModesBottomSheet
-import com.jarvis.assistant.hud.ui.ToolsBottomSheet
+import com.jarvis.assistant.ui.future.FutureJarvisApp
+import com.jarvis.assistant.ui.future.FutureJarvisTheme
+import com.jarvis.assistant.ui.future.FutureJarvisViewModel
+import com.jarvis.assistant.ui.future.FutureTab
 
 /**
- * Primary J.A.R.V.I.S Jetpack Compose HUD shell backed by [JarvisHudViewModel].
- * Preserves access to all existing Jarvis studios (Local Model Hub, Smart Updates,
- * Security Center, Settings, Browser Assistant, Device Intelligence, and Activity).
+ * Primary Jarvis Future AI Jetpack Compose shell backed by [FutureJarvisViewModel].
+ * Features the 5-engine Unified Orb & Neural Brain, 8 AI personas, Hindi-first voice assistant,
+ * 35+ AI Provider Hub, and Future AI Lab connecting all existing Jarvis studios.
  */
 class MainActivity : AppCompatActivity() {
 
-    private val hudViewModel: com.jarvis.assistant.hud.ui.JarvisHudViewModel by viewModels()
-    private var pendingSafSourceUri: Uri? = null
+    private val viewModel: FutureJarvisViewModel by viewModels()
 
     private val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        hudViewModel.setListeningState(false)
+        viewModel.setOrbListening(false)
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) {
-            hudViewModel.submitCommand(spoken)
+            viewModel.sendPrompt(overridePrompt = spoken, openChatTab = true)
         }
     }
 
@@ -46,34 +43,22 @@ class MainActivity : AppCompatActivity() {
         if (granted) launchVoicePrompt()
     }
 
-    private val overlayPermLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (AndroidSettings.canDrawOverlays(this)) {
-            hudViewModel.setOverlayEnabled(true)
-        }
-    }
-
-    private val importFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) hudViewModel.importFileFromSaf(uri)
-    }
-
-    private val safZipSourceLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    private val pickDocumentLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            pendingSafSourceUri = uri
-            safZipDestLauncher.launch("jarvis_archive.zip")
+            viewModel.attachDocument(uri, switchToChat = true)
         }
     }
 
-    private val safZipDestLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
-        val src = pendingSafSourceUri
-        pendingSafSourceUri = null
-        if (src != null && target != null) {
-            hudViewModel.compressSafUri(src, target)
+    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            viewModel.attachImage(uri, switchToChat = true)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
         val settings = Settings(this)
         if (!settings.onboarded) {
             startActivity(Intent(this, OnboardingActivity::class.java))
@@ -83,146 +68,68 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             handleShortcut(intent)
-            if (!Setup.isDone(this, Setup.Item.MICROPHONE)) {
-                requestPermissions(Setup.PERMISSIONS, 1)
-            }
-            val server = com.jarvis.assistant.runtime.LocalAgentServer.get(this)
-            if (server.runtimeManager.autoStartEnabled && !server.isRunning) {
-                Thread({ runCatching { server.start() } }, "jarvis-runtime-autostart").apply {
-                    isDaemon = true
-                    start()
+            val appCtx = applicationContext
+            Thread({
+                runCatching {
+                    val server = com.jarvis.assistant.runtime.LocalAgentServer.get(appCtx)
+                    if (server.runtimeManager.autoStartEnabled && !server.isRunning) {
+                        server.start()
+                    }
                 }
+                runCatching { com.jarvis.assistant.update.UpdateSchedulerService.syncSchedule(appCtx) }
+                runCatching { com.jarvis.assistant.update.UpdateSchedulerService.maybeRunStartupCheck(appCtx) }
+            }, "jarvis-main-startup").apply {
+                isDaemon = true
+                start()
             }
-            com.jarvis.assistant.update.UpdateSchedulerService.syncSchedule(this)
-            com.jarvis.assistant.update.UpdateSchedulerService.maybeRunStartupCheck(this)
         }
 
         setContent {
-            val state by hudViewModel.uiState.collectAsStateWithLifecycle()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-            LaunchedEffect(state.prefs.hideRecentsSecure) {
-                PrivacyGuard.applySecureFlag(this@MainActivity, state.prefs.hideRecentsSecure)
-            }
-
-            LaunchedEffect(state.overlayPermissionMissing) {
-                if (state.overlayPermissionMissing) {
-                    hudViewModel.consumeOverlayPermissionPrompt()
-                    val permIntent = Intent(
-                        AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName"),
-                    )
-                    runCatching { overlayPermLauncher.launch(permIntent) }
+            LaunchedEffect(Unit) {
+                HudPreferences(this@MainActivity).snapshot.collect { snap ->
+                    PrivacyGuard.applySecureFlag(this@MainActivity, snap.hideRecentsSecure)
                 }
             }
 
-            JarvisHudTheme(mode = state.prefs.personalityMode) {
-                JarvisHudScreen(
+            FutureJarvisTheme(themeMode = state.themeMode) {
+                val isLight = !com.jarvis.assistant.ui.future.GlassTheme.colors.isDark
+                val view = androidx.compose.ui.platform.LocalView.current
+                LaunchedEffect(isLight) {
+                    val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = isLight
+                    controller.isAppearanceLightNavigationBars = isLight
+                }
+
+                FutureJarvisApp(
                     state = state,
-                    onInputChange = hudViewModel::onInputChanged,
-                    onSendCommand = { hudViewModel.submitCommand() },
-                    onTalkClick = { requestVoiceOrTalk() },
-                    onPasteClick = hudViewModel::pasteFromClipboard,
-                    onOpenModes = { hudViewModel.setShowModesSheet(true) },
-                    onCycleLanguage = hudViewModel::cycleResponseLanguage,
-                    onToggleIdentity = {
-                        val next = if (state.prefs.personalityMode == com.jarvis.assistant.hud.PersonalityMode.ULTRON) {
-                            com.jarvis.assistant.hud.PersonalityMode.JARVIS
-                        } else {
-                            com.jarvis.assistant.hud.PersonalityMode.ULTRON
-                        }
-                        hudViewModel.activateMode(next, speakGreeting = true)
+                    vm = viewModel,
+                    onVoiceClick = ::requestVoiceOrTalk,
+                    onPickDocument = {
+                        pickDocumentLauncher.launch(
+                            arrayOf(
+                                "application/pdf",
+                                "text/*",
+                                "application/json",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                "*/*",
+                            ),
+                        )
                     },
-                    onOpenTools = {
-                        hudViewModel.refreshTelemetryAndCounts()
-                        hudViewModel.setShowToolsSheet(true)
+                    onPickImage = {
+                        pickImageLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
                     },
-                    onAcceptSuggestion = hudViewModel::acceptAppSuggestion,
-                    onConfirmWhatsApp = hudViewModel::confirmWhatsAppSend,
-                    onCancelWhatsApp = hudViewModel::cancelWhatsAppFlow,
-                    onUndoLastDelete = hudViewModel::undoLastDelete,
-                    onConsumeSnack = hudViewModel::consumeSnack,
                 )
-
-                if (state.showModesSheet) {
-                    ModesBottomSheet(
-                        activeMode = state.prefs.personalityMode,
-                        onHearVoice = hudViewModel::previewModeVoice,
-                        onActivate = { mode ->
-                            hudViewModel.activateMode(mode, speakGreeting = true)
-                            hudViewModel.setShowModesSheet(false)
-                        },
-                        onDismiss = { hudViewModel.setShowModesSheet(false) },
-                    )
-                }
-
-                if (state.showToolsSheet) {
-                    ToolsBottomSheet(
-                        state = state,
-                        onSelectListeningMode = hudViewModel::setListeningMode,
-                        onToggleOverlay = hudViewModel::setOverlayEnabled,
-                        onToggleOfflineFirst = hudViewModel::setOfflineFirst,
-                        onToggleHideRecents = hudViewModel::setHideRecentsSecure,
-                        onToggleAutoClearClipboard = hudViewModel::setAutoClearClipboard,
-                        onOpenFiles = {
-                            hudViewModel.setShowToolsSheet(false)
-                            hudViewModel.setShowFilesSheet(true)
-                        },
-                        onRequestClearData = {
-                            hudViewModel.setShowToolsSheet(false)
-                            hudViewModel.setShowClearDataDialog(true)
-                        },
-                        onOpenOfflineHub = {
-                            hudViewModel.setShowToolsSheet(false)
-                            startActivity(Intent(this@MainActivity, LocalModelHubActivity::class.java))
-                        },
-                        onOpenUpdates = {
-                            hudViewModel.setShowToolsSheet(false)
-                            startActivity(Intent(this@MainActivity, UpdateActivity::class.java))
-                        },
-                        onOpenSecurity = {
-                            hudViewModel.setShowToolsSheet(false)
-                            startActivity(Intent(this@MainActivity, SecurityActivity::class.java))
-                        },
-                        onOpenSettings = {
-                            hudViewModel.setShowToolsSheet(false)
-                            startActivity(Intent(this@MainActivity, SettingsCategoryActivity::class.java))
-                        },
-                        onDismiss = { hudViewModel.setShowToolsSheet(false) },
-                    )
-                }
-
-                if (state.showFilesSheet) {
-                    FilesBottomSheet(
-                        files = state.workspaceFiles,
-                        trash = state.trashFiles,
-                        onImportSaf = { importFileLauncher.launch(arrayOf("*/*")) },
-                        onCreateNoteFile = hudViewModel::createQuickNoteFile,
-                        onCompressViaSaf = { safZipSourceLauncher.launch(arrayOf("*/*")) },
-                        onOpen = { hudViewModel.openManagedFile(it.file) },
-                        onDetails = { hudViewModel.inspectFileDetails(it.file) },
-                        onCompress = { hudViewModel.compressManagedFile(it.file) },
-                        onDeleteToTrash = { hudViewModel.deleteFileToTrash(it.file) },
-                        onRestore = hudViewModel::restoreFromTrash,
-                        onEmptyTrash = hudViewModel::emptyTrash,
-                        onDismiss = { hudViewModel.setShowFilesSheet(false) },
-                    )
-                }
-
-                state.fileDetails?.let { details ->
-                    FileDetailsDialog(report = details, onDismiss = hudViewModel::dismissFileDetails)
-                }
-
-                if (state.showClearDataDialog) {
-                    ClearDataConfirmDialog(
-                        onConfirm = {
-                            hudViewModel.setShowClearDataDialog(false)
-                            hudViewModel.secureClearAllData()
-                        },
-                        onDismiss = { hudViewModel.setShowClearDataDialog(false) },
-                    )
-                }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshAllData()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -235,8 +142,14 @@ class MainActivity : AppCompatActivity() {
         when (intent?.getStringExtra("shortcut")) {
             "browser" -> startActivity(Intent(this, BrowserAssistantActivity::class.java))
             "device" -> startActivity(Intent(this, DeviceIntelligenceActivity::class.java))
-            "tasks" -> hudViewModel.setShowToolsSheet(true)
+            "tasks" -> viewModel.selectTab(FutureTab.LAB)
             "talk" -> requestVoiceOrTalk()
+            "hub" -> viewModel.selectTab(FutureTab.HUB)
+            "chat" -> viewModel.selectTab(FutureTab.CHAT)
+            "coding" -> {
+                if (!viewModel.uiState.value.codingMode) viewModel.toggleCodingMode()
+                viewModel.selectTab(FutureTab.CHAT)
+            }
         }
     }
 
@@ -249,23 +162,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchVoicePrompt() {
+        val isHi = viewModel.uiState.value.isHindiUi
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, com.jarvis.assistant.persona.ReplyLanguage.recognizerTag(Settings(this@MainActivity).speechLanguage))
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your J.A.R.V.I.S command...")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isHi) "hi-IN" else "en-IN")
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                if (isHi) "अपना जर्विस कमांड बोलें…" else "Speak your Jarvis command…",
+            )
         }
-        hudViewModel.setListeningState(true)
+        viewModel.setOrbListening(true)
         runCatching { speechLauncher.launch(intent) }.onFailure {
-            hudViewModel.setListeningState(false)
+            viewModel.setOrbListening(false)
         }
     }
 
     /** Kept for compatibility with fragments referencing MainActivity.goTo(tabId). */
     fun goTo(tabId: Int) {
         when (tabId) {
-            com.jarvis.assistant.R.id.nav_models -> startActivity(Intent(this, LocalModelHubActivity::class.java))
-            com.jarvis.assistant.R.id.nav_settings -> startActivity(Intent(this, SettingsCategoryActivity::class.java))
-            else -> hudViewModel.setShowToolsSheet(true)
+            R.id.nav_models -> viewModel.selectTab(FutureTab.HUB)
+            R.id.nav_settings -> viewModel.selectTab(FutureTab.LAB)
+            else -> viewModel.selectTab(FutureTab.CORE)
         }
     }
 

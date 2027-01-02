@@ -55,6 +55,29 @@ class OAuthCallbackActivity : AppCompatActivity() {
         }
 
         io.execute {
+            val isOpenRouter = uri.getQueryParameter("provider") == "openrouter" ||
+                com.jarvis.assistant.connectors.OpenRouterAuthManager.hasPendingSession(this) &&
+                uri.getQueryParameter("state").isNullOrBlank()
+
+            if (isOpenRouter) {
+                val orResult = com.jarvis.assistant.connectors.OpenRouterAuthManager.handleCallbackOrCode(this, uri.toString())
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    orResult.onSuccess { profile ->
+                        Toast.makeText(this, "Signed in to ${profile.name}!", Toast.LENGTH_LONG).show()
+                        startActivity(
+                            Intent(this, MainActivity::class.java)
+                                .putExtra("shortcut", "hub")
+                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        )
+                    }.onFailure { err ->
+                        Toast.makeText(this, err.message ?: "OpenRouter sign-in failed.", Toast.LENGTH_LONG).show()
+                    }
+                    finish()
+                }
+                return@execute
+            }
+
             val result = OAuthPkceManager.handleRedirectUri(this, uri)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread

@@ -142,7 +142,7 @@ class MultiCursorManager {
         preferredStyle: CursorStyle = CursorStyle.FUTURISTIC_AI,
         preferredShape: CursorShape = CursorShape.CLASSIC_POINTER,
         agentName: String = "Jarvis",
-        maxCursors: Int = 5,
+        maxCursors: Int = 1000,
         sizeScale: Float = 1.0f,
         soundProfileName: String = "Minimal Digital",
         movementProfileName: String = "Professional",
@@ -175,7 +175,7 @@ class MultiCursorManager {
         }
 
         pruneTerminal()
-        val cap = maxCursors.coerceIn(1, 5)
+        val cap = maxCursors.coerceIn(1, 1000)
         if (cursors.size >= cap) {
             val victim = cursors.entries
                 .filter { !it.value.isPrimary }
@@ -222,7 +222,7 @@ class MultiCursorManager {
 
     /** Synchronizes active descriptors from TaskOrchestrator while preserving sibling cursors. */
     @Synchronized
-    fun syncDescriptors(descriptors: List<CursorTaskDescriptor>, maxCursors: Int = 5): List<ManagedCursor> {
+    fun syncDescriptors(descriptors: List<CursorTaskDescriptor>, maxCursors: Int = 1000): List<ManagedCursor> {
         val activeTaskIds = descriptors.map { it.taskId }.toSet()
         cursors.values.filter { it.taskId !in activeTaskIds && !it.lifecycle.isTerminal }.forEach {
             it.lifecycle = CursorLifecycleState.COMPLETED

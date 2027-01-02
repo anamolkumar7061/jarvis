@@ -711,6 +711,16 @@ class CursorOverlayView @JvmOverloads constructor(
             effectiveStyle
         }
         when (resolvedStyle) {
+            CursorStyle.SPARKLE_CAT -> drawSparkleCat(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.MINI_ROBOT -> drawMiniRobot(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.PAPER_PLANE -> drawPaperPlane(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.STAR_WAND -> drawStarWand(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.HEART_ARROW -> drawHeartArrow(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.PIXEL_GHOST -> drawPixelGhost(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.GLASS_DROP -> drawGlassDrop(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.CLOUD_PUFF -> drawCloudPuff(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.BUNNY_PAW -> drawBunnyPaw(canvas, x, y, size, cPrimary, cSec)
+            CursorStyle.DIAMOND_ORB -> drawDiamondOrb(canvas, x, y, size, cPrimary, cSec)
             CursorStyle.CUSTOM -> {
                 val bmp = customBitmap
                 if (bmp != null) {
@@ -804,6 +814,222 @@ class CursorOverlayView @JvmOverloads constructor(
                 }
             }
         }
+    }
+
+    private fun drawSparkleCat(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val cx = x + size * 0.42f
+        val cy = y + size * 0.46f
+        val r = size * 0.38f
+        val darkInk = Color.argb(Color.alpha(fill), 18, 18, 22)
+        // Ears
+        pointerPath.reset()
+        pointerPath.moveTo(cx - r * 0.85f, cy - r * 0.15f)
+        pointerPath.lineTo(cx - r * 0.65f, cy - r * 1.18f)
+        pointerPath.lineTo(cx - r * 0.12f, cy - r * 0.72f)
+        pointerPath.close()
+        fillPaint.color = fill
+        canvas.drawPath(pointerPath, fillPaint)
+        pointerPath.reset()
+        pointerPath.moveTo(cx + r * 0.85f, cy - r * 0.15f)
+        pointerPath.lineTo(cx + r * 0.65f, cy - r * 1.18f)
+        pointerPath.lineTo(cx + r * 0.12f, cy - r * 0.72f)
+        pointerPath.close()
+        canvas.drawPath(pointerPath, fillPaint)
+        // Head
+        canvas.drawCircle(cx, cy, r, fillPaint)
+        strokePaint.strokeWidth = (size * 0.06f).coerceAtLeast(1.2f)
+        strokePaint.color = stroke
+        canvas.drawCircle(cx, cy, r, strokePaint)
+        // Cute eyes & nose
+        fillPaint.color = darkInk
+        canvas.drawCircle(cx - r * 0.34f, cy - r * 0.06f, r * 0.13f, fillPaint)
+        canvas.drawCircle(cx + r * 0.34f, cy - r * 0.06f, r * 0.13f, fillPaint)
+        canvas.drawCircle(cx, cy + r * 0.18f, r * 0.09f, fillPaint)
+        // Precision tip dot at (x, y)
+        fillPaint.color = fill
+        canvas.drawCircle(x, y, size * 0.09f, fillPaint)
+    }
+
+    private fun drawMiniRobot(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val cx = x + size * 0.45f
+        val cy = y + size * 0.50f
+        val hw = size * 0.40f
+        val hh = size * 0.31f
+        val darkInk = Color.argb(Color.alpha(fill), 18, 18, 22)
+        // Antenna
+        strokePaint.strokeWidth = (size * 0.06f).coerceAtLeast(1.2f)
+        strokePaint.color = fill
+        canvas.drawLine(cx, cy - hh, cx, cy - hh - size * 0.22f, strokePaint)
+        fillPaint.color = fill
+        canvas.drawCircle(cx, cy - hh - size * 0.25f, size * 0.09f, fillPaint)
+        // Visor head
+        pillRect.set(cx - hw, cy - hh, cx + hw, cy + hh)
+        fillPaint.color = fill
+        canvas.drawRoundRect(pillRect, size * 0.16f, size * 0.16f, fillPaint)
+        strokePaint.color = stroke
+        canvas.drawRoundRect(pillRect, size * 0.16f, size * 0.16f, strokePaint)
+        // Screen face
+        pillRect.set(cx - hw * 0.72f, cy - hh * 0.55f, cx + hw * 0.72f, cy + hh * 0.55f)
+        fillPaint.color = darkInk
+        canvas.drawRoundRect(pillRect, size * 0.10f, size * 0.10f, fillPaint)
+        // Eyes
+        fillPaint.color = fill
+        canvas.drawCircle(cx - hw * 0.30f, cy, size * 0.075f, fillPaint)
+        canvas.drawCircle(cx + hw * 0.30f, cy, size * 0.075f, fillPaint)
+        // Tip dot
+        canvas.drawCircle(x, y, size * 0.08f, fillPaint)
+    }
+
+    private fun drawPaperPlane(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        pointerPath.reset()
+        pointerPath.moveTo(x, y)
+        pointerPath.lineTo(x + size * 0.96f, y + size * 0.38f)
+        pointerPath.lineTo(x + size * 0.50f, y + size * 0.54f)
+        pointerPath.lineTo(x + size * 0.36f, y + size * 0.98f)
+        pointerPath.close()
+        fillPaint.color = fill
+        canvas.drawPath(pointerPath, fillPaint)
+        strokePaint.strokeWidth = (size * 0.055f).coerceAtLeast(1.1f)
+        strokePaint.color = Color.argb((Color.alpha(stroke) * 0.8f).toInt(), 20, 20, 24)
+        canvas.drawLine(x, y, x + size * 0.50f, y + size * 0.54f, strokePaint)
+        canvas.drawPath(pointerPath, strokePaint)
+    }
+
+    private fun drawStarWand(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        // Stem
+        strokePaint.strokeWidth = (size * 0.08f).coerceAtLeast(1.5f)
+        strokePaint.color = stroke
+        canvas.drawLine(x + size * 0.22f, y + size * 0.22f, x + size * 0.88f, y + size * 0.88f, strokePaint)
+        // 4-point sparkle star right at tip (x, y)
+        val r = size * 0.36f
+        val inner = r * 0.30f
+        pointerPath.reset()
+        pointerPath.moveTo(x, y - r)
+        pointerPath.lineTo(x + inner, y - inner)
+        pointerPath.lineTo(x + r, y)
+        pointerPath.lineTo(x + inner, y + inner)
+        pointerPath.lineTo(x, y + r)
+        pointerPath.lineTo(x - inner, y + inner)
+        pointerPath.lineTo(x - r, y)
+        pointerPath.lineTo(x - inner, y - inner)
+        pointerPath.close()
+        fillPaint.color = fill
+        canvas.drawPath(pointerPath, fillPaint)
+    }
+
+    private fun drawHeartArrow(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val cx = x + size * 0.36f
+        val cy = y + size * 0.42f
+        val s = size * 0.36f
+        pointerPath.reset()
+        pointerPath.moveTo(x, y)
+        pointerPath.cubicTo(cx - s * 1.15f, cy - s * 0.75f, cx - s * 1.1f, cy + s * 0.55f, cx, cy + s * 1.05f)
+        pointerPath.cubicTo(cx + s * 1.1f, cy + s * 0.55f, cx + s * 1.15f, cy - s * 0.75f, x, y)
+        pointerPath.close()
+        fillPaint.color = fill
+        canvas.drawPath(pointerPath, fillPaint)
+        strokePaint.strokeWidth = (size * 0.055f).coerceAtLeast(1.1f)
+        strokePaint.color = stroke
+        canvas.drawPath(pointerPath, strokePaint)
+    }
+
+    private fun drawPixelGhost(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val cx = x + size * 0.42f
+        val top = y + size * 0.08f
+        val w = size * 0.36f
+        val h = size * 0.76f
+        val darkInk = Color.argb(Color.alpha(fill), 18, 18, 22)
+        pointerPath.reset()
+        pointerPath.moveTo(cx - w, top + h * 0.46f)
+        pointerPath.cubicTo(cx - w, top, cx + w, top, cx + w, top + h * 0.46f)
+        pointerPath.lineTo(cx + w, top + h)
+        pointerPath.lineTo(cx + w * 0.45f, top + h * 0.80f)
+        pointerPath.lineTo(cx, top + h)
+        pointerPath.lineTo(cx - w * 0.45f, top + h * 0.80f)
+        pointerPath.lineTo(cx - w, top + h)
+        pointerPath.close()
+        fillPaint.color = fill
+        canvas.drawPath(pointerPath, fillPaint)
+        strokePaint.strokeWidth = (size * 0.05f).coerceAtLeast(1f)
+        strokePaint.color = stroke
+        canvas.drawPath(pointerPath, strokePaint)
+        fillPaint.color = darkInk
+        canvas.drawCircle(cx - w * 0.36f, top + h * 0.42f, w * 0.16f, fillPaint)
+        canvas.drawCircle(cx + w * 0.36f, top + h * 0.42f, w * 0.16f, fillPaint)
+    }
+
+    private fun drawGlassDrop(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val r = size * 0.38f
+        val cx = x + size * 0.34f
+        val cy = y + size * 0.48f
+        pointerPath.reset()
+        pointerPath.moveTo(x, y)
+        pointerPath.cubicTo(cx - r * 1.1f, cy - r * 0.1f, cx - r * 0.9f, cy + r * 1.15f, cx, cy + r * 1.15f)
+        pointerPath.cubicTo(cx + r * 0.95f, cy + r * 1.15f, cx + r * 1.15f, cy - r * 0.05f, x, y)
+        pointerPath.close()
+        fillPaint.color = withAlpha(fill, (Color.alpha(fill) * 0.72f).toInt())
+        canvas.drawPath(pointerPath, fillPaint)
+        strokePaint.strokeWidth = (size * 0.07f).coerceAtLeast(1.3f)
+        strokePaint.color = stroke
+        canvas.drawPath(pointerPath, strokePaint)
+        fillPaint.color = Color.argb((Color.alpha(fill) * 0.85f).toInt(), 255, 255, 255)
+        canvas.drawCircle(cx - r * 0.25f, cy + r * 0.20f, r * 0.18f, fillPaint)
+    }
+
+    private fun drawCloudPuff(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val cx = x + size * 0.44f
+        val cy = y + size * 0.48f
+        val r = size * 0.26f
+        fillPaint.color = fill
+        canvas.drawCircle(cx - r * 0.85f, cy + r * 0.18f, r * 0.82f, fillPaint)
+        canvas.drawCircle(cx + r * 0.85f, cy + r * 0.18f, r * 0.82f, fillPaint)
+        canvas.drawCircle(cx, cy - r * 0.35f, r * 1.05f, fillPaint)
+        canvas.drawRoundRect(
+            RectF(cx - r * 1.45f, cy, cx + r * 1.45f, cy + r * 1.0f),
+            r * 0.5f, r * 0.5f, fillPaint,
+        )
+        fillPaint.color = Color.argb(Color.alpha(fill), 20, 20, 24)
+        canvas.drawCircle(cx - r * 0.38f, cy + r * 0.12f, r * 0.18f, fillPaint)
+        canvas.drawCircle(cx + r * 0.38f, cy + r * 0.12f, r * 0.18f, fillPaint)
+        fillPaint.color = stroke
+        canvas.drawCircle(x, y, size * 0.09f, fillPaint)
+    }
+
+    private fun drawBunnyPaw(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val cx = x + size * 0.44f
+        val cy = y + size * 0.54f
+        val r = size * 0.24f
+        fillPaint.color = fill
+        canvas.drawCircle(cx, cy, r * 1.02f, fillPaint)
+        canvas.drawCircle(cx - r * 1.1f, cy - r * 0.9f, r * 0.48f, fillPaint)
+        canvas.drawCircle(cx - r * 0.35f, cy - r * 1.45f, r * 0.48f, fillPaint)
+        canvas.drawCircle(cx + r * 0.45f, cy - r * 1.42f, r * 0.48f, fillPaint)
+        canvas.drawCircle(cx + r * 1.12f, cy - r * 0.82f, r * 0.45f, fillPaint)
+        strokePaint.strokeWidth = 1f
+        strokePaint.color = stroke
+        canvas.drawCircle(x, y, size * 0.08f, fillPaint)
+    }
+
+    private fun drawDiamondOrb(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {
+        val cx = x + size * 0.38f
+        val cy = y + size * 0.44f
+        val rx = size * 0.36f
+        val ry = size * 0.46f
+        pointerPath.reset()
+        pointerPath.moveTo(cx, cy - ry)
+        pointerPath.lineTo(cx + rx, cy)
+        pointerPath.lineTo(cx, cy + ry)
+        pointerPath.lineTo(cx - rx, cy)
+        pointerPath.close()
+        fillPaint.color = withAlpha(fill, (Color.alpha(fill) * 0.85f).toInt())
+        canvas.drawPath(pointerPath, fillPaint)
+        strokePaint.strokeWidth = (size * 0.06f).coerceAtLeast(1.2f)
+        strokePaint.color = stroke
+        canvas.drawPath(pointerPath, strokePaint)
+        canvas.drawLine(cx - rx, cy, cx + rx, cy, strokePaint)
+        canvas.drawLine(cx, cy - ry, cx, cy + ry, strokePaint)
+        fillPaint.color = fill
+        canvas.drawCircle(x, y, size * 0.09f, fillPaint)
     }
 
     private fun drawClassicArrow(canvas: Canvas, x: Float, y: Float, size: Float, fill: Int, stroke: Int) {

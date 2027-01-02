@@ -434,6 +434,56 @@ class CursorOverlayController(private val service: AccessibilityService) {
         }
     }
 
+    fun demoMultiCursors(count: Int) {
+        val logicalTotal = count.coerceIn(1, 1000)
+        // Render up to 64 live Canvas sprites simultaneously for silky 60fps overlay performance
+        // while tracking the full requested swarm count (up to 1000) on the Dynamic Island badge.
+        val visualTarget = logicalTotal.coerceAtMost(64)
+        val cfg = store.load().copy(visualCursorCount = maxOf(store.load().visualCursorCount, logicalTotal))
+        store.save(cfg)
+        val palette = CursorConfig.MULTI_CURSOR_PALETTE
+        val goldenAngle = 2.3999632f
+        val descriptors = (0 until visualTarget).map { idx ->
+            val fx: Float
+            val fy: Float
+            if (visualTarget == 1) {
+                fx = 0.50f; fy = 0.45f
+            } else if (visualTarget <= 3) {
+                val preset = listOf(0.32f to 0.42f, 0.72f to 0.34f, 0.54f to 0.64f)
+                fx = preset[idx].first; fy = preset[idx].second
+            } else {
+                val frac = (idx + 0.5f) / visualTarget.toFloat()
+                val radius = kotlin.math.sqrt(frac) * 0.40f
+                val theta = idx * goldenAngle
+                fx = (0.50f + kotlin.math.cos(theta) * radius).coerceIn(0.08f, 0.92f)
+                fy = (0.48f + kotlin.math.sin(theta) * radius).coerceIn(0.14f, 0.86f)
+            }
+            val label = when {
+                idx == 0 && logicalTotal > 64 -> "Swarm $logicalTotal"
+                idx == 0 -> "Primary"
+                idx == 1 -> "Scanner"
+                idx == 2 -> "Typer"
+                else -> "Unit #${idx + 1}"
+            }
+            CursorTaskDescriptor(
+                cursorId = "demo-$idx",
+                taskId = "demo-task-$idx",
+                label = label,
+                agentName = if (idx == 0) "Jarvis" else "Node ${idx + 1}",
+                colorHex = palette[idx % palette.size],
+                shape = cfg.shape,
+                style = cfg.style,
+                targetXNorm = fx,
+                targetYNorm = fy,
+                status = if (idx % 3 == 2) CursorActionState.TYPING else CursorActionState.CLICKING,
+                isPrimary = idx == 0,
+                progressPct = ((idx + 1) * 100 / visualTarget).coerceIn(5, 100),
+            )
+        }
+        syncTasks(descriptors)
+        main.postDelayed({ syncTasks(emptyList()) }, 5000L)
+    }
+
     fun runSelfCheck(): String = manager.runSelfCheck(store.load())
 
     fun diagnostics(): CursorDiagnosticsSnapshot = manager.diagnosticsSnapshot(view != null, store.load())

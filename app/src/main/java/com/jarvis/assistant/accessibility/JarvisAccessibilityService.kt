@@ -80,6 +80,21 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (Settings(this).wakeWordEnabled) runCatching { JarvisService.startIfSwitchedOn(this) }
         bubble.foreground = foregroundApp()
         bubble.refresh()
+        island.onReadScreenAction = {
+            runCatching {
+                val snap = readScreen(60)
+                val labels = snap.elements.values
+                    .mapNotNull { (it.text ?: it.contentDescription)?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+                    .distinct()
+                    .take(5)
+                    .joinToString(" · ")
+                island.working("Screen Reader")
+                island.status(if (labels.isNotBlank()) "${snap.elements.size} items: $labels" else "Screen scanned (${snap.elements.size} elements)")
+                island.updateCursorBadge(cursorOverlay.manager.multi.activeCount().coerceAtLeast(1))
+            }.onFailure { err ->
+                island.finish(false, err.message ?: "Screen read unavailable")
+            }
+        }
         cursorOverlay.manager.attachIntelligence(cursorIntelligence)
         cursorOverlay.onReconnected()
         runCatching { refreshCursorContext() }

@@ -73,8 +73,10 @@ class OpenAiCompatibleSession(
     override fun send(userText: String?, toolOutputs: List<ToolOutput>): AssistantTurn {
         val images = mutableListOf<ByteArray>()
         for (out in toolOutputs) {
-            messages += JSONObject().put("role", "tool").put("tool_call_id", out.callId)
-                .put("content", if (out.isError) "ERROR: ${out.text}" else out.text)
+            if (out.callId != USER_IMAGE_CALL_ID) {
+                messages += JSONObject().put("role", "tool").put("tool_call_id", out.callId)
+                    .put("content", if (out.isError) "ERROR: ${out.text}" else out.text)
+            }
             out.imageJpeg?.let { images += it }
         }
         if (userText != null || images.isNotEmpty()) {
@@ -319,6 +321,7 @@ class OpenAiCompatibleSession(
         private const val MAX_RATE_WAIT_MS = 30_000L
         private const val DEFAULT_RATE_WAIT_MS = 10_000L
         const val SCREEN_MARKER = "=== SCREEN"
+        const val USER_IMAGE_CALL_ID = "__user_image__"
         private val SHARED_CLIENT: OkHttpClient by lazy { OkHttpClient.Builder().build() }
 
         /** The OpenAI "tools" array for [specs]. Also used to warm the local model's prompt cache. */

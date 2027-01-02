@@ -4,8 +4,26 @@ import com.jarvis.assistant.orb.OrbConfig
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Eleven distinct visual cursor styles for the Jarvis Multi-Cursor Studio. */
-enum class CursorStyle(val id: String, val displayName: String, val description: String) {
+/** Twenty-one visual cursor styles (11 sleek + 10 cute designs) for the Jarvis Multi-Cursor Studio. */
+enum class CursorStyle(
+    val id: String,
+    val displayName: String,
+    val description: String,
+    val isCute: Boolean = false,
+) {
+    // Cute SkyDrive-inspired companion designs
+    SPARKLE_CAT("sparkle_cat", "Sparkle Cat", "Cute kitty ears & winking face", isCute = true),
+    MINI_ROBOT("mini_robot", "Mini Bot", "Friendly micro robot with antenna", isCute = true),
+    PAPER_PLANE("paper_plane", "Paper Plane", "Crisp origami glider pointer", isCute = true),
+    STAR_WAND("star_wand", "Star Wand", "Twinkle four-point magic tip", isCute = true),
+    HEART_ARROW("heart_arrow", "Heart Tip", "Minimal sweet heart pointer", isCute = true),
+    PIXEL_GHOST("pixel_ghost", "Mini Ghost", "Floating cute ghostie companion", isCute = true),
+    GLASS_DROP("glass_drop", "Glass Drop", "Smooth liquid frosted teardrop", isCute = true),
+    CLOUD_PUFF("cloud_puff", "Cloud Puff", "Soft floating puff cursor", isCute = true),
+    BUNNY_PAW("bunny_paw", "Bunny Paw", "Tiny playful paw print", isCute = true),
+    DIAMOND_ORB("diamond_orb", "Gem Orb", "Faceted crystal diamond dot", isCute = true),
+
+    // Classic & precision designs
     CLASSIC("classic", "Classic", "Sharp minimalist vector pointer"),
     NEON("neon", "Neon", "High-contrast luminous edge"),
     GLASS("glass", "Glass", "Translucent frosted optics"),
@@ -19,7 +37,8 @@ enum class CursorStyle(val id: String, val displayName: String, val description:
     CUSTOM("custom", "Custom Image", "Your uploaded cursor image");
 
     companion object {
-        fun fromId(id: String?): CursorStyle = entries.firstOrNull { it.id == id } ?: FUTURISTIC_AI
+        val CUTE_STYLES: List<CursorStyle> get() = entries.filter { it.isCute }
+        fun fromId(id: String?): CursorStyle = entries.firstOrNull { it.id == id } ?: SPARKLE_CAT
     }
 }
 
@@ -490,6 +509,8 @@ data class CursorConfig(
     val transparency: Float = 0.95f,
     /** Max concurrent task-assigned cursors allowed (1 = single cursor only; 2..5 = parallel task cursors). */
     val visualCursorCount: Int = 3,
+    /** Auto-scales visible companion cursors: 1 normal -> 2 busy -> 3 heavy workload. */
+    val autoScaleCursors: Boolean = true,
     val showActionLabels: Boolean = true,
     val showRipple: Boolean = true,
     val showShadow: Boolean = true,
@@ -602,6 +623,7 @@ data class CursorConfig(
             .put("effectI", effectIntensity.toDouble())
             .put("alpha", transparency.toDouble())
             .put("count", visualCursorCount)
+            .put("autoScale", autoScaleCursors)
             .put("labels", showActionLabels)
             .put("ripple", showRipple)
             .put("shadow", showShadow)
@@ -635,23 +657,23 @@ data class CursorConfig(
     }
 
     companion object {
-        /** Distinct non-red/non-pink/non-orange palette for parallel task cursors. */
+        /** Monochrome glass palette by default for coordinated parallel companion cursors. */
         val MULTI_CURSOR_PALETTE = listOf(
-            "#E4E4E7", // Primary Silver
-            "#3B82F6", // Blue
-            "#8B5CF6", // Purple
-            "#06B6D4", // Cyan
-            "#10B981", // Green
+            "#F4F4F5", // Primary Frost White
+            "#A1A1AA", // Companion 2 Silver
+            "#D4D4D8", // Companion 3 Pearl
+            "#71717A", // Companion 4 Slate
+            "#E4E4E7", // Companion 5 Mist
         )
 
         val COLOR_PRESETS = listOf(
             Triple("Pure White", "#FFFFFF", "#A1A1AA"),
             Triple("Silver Core", "#E4E4E7", "#71717A"),
+            Triple("Obsidian Ink", "#27272A", "#D4D4D8"),
             Triple("Neutral Grey", "#9CA3AF", "#52525B"),
             Triple("Electric Blue", "#3B82F6", "#1D4ED8"),
             Triple("Emerald Signal", "#10B981", "#047857"),
             Triple("Violet Pulse", "#8B5CF6", "#5B21B6"),
-            Triple("Ice Cyan", "#06B6D4", "#0E7490"),
         )
 
         fun fromJson(o: JSONObject?): CursorConfig {
@@ -694,6 +716,7 @@ data class CursorConfig(
                 effectIntensity = o.optDouble("effectI", 1.0).toFloat(),
                 transparency = o.optDouble("alpha", 0.95).toFloat(),
                 visualCursorCount = o.optInt("count", 3),
+                autoScaleCursors = o.optBoolean("autoScale", true),
                 showActionLabels = o.optBoolean("labels", true),
                 showRipple = o.optBoolean("ripple", true),
                 showShadow = o.optBoolean("shadow", true),
